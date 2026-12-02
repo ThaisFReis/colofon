@@ -1,7 +1,7 @@
 # Backend, Automation & Agents — the inheritance keeper
 
 **Bounty:** Caatinga Bounties · Backend, Automation & Agents (150 USDC)
-**Repository:** `<REPO_URL>` · **Video:** `<VIDEO_URL>`
+**Repository:** [github.com/ThaisFReis/heranca-stellar](https://github.com/ThaisFReis/heranca-stellar) · **Video:** `<VIDEO_URL>`
 
 ## What we built
 

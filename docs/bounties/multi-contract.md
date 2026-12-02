@@ -1,7 +1,7 @@
 # Multi-Contract & Composable DeFi — a four-contract inheritance protocol
 
 **Bounty:** Caatinga Bounties · Multi-Contract & Composable DeFi (300 USDC)
-**Repository:** `<REPO_URL>` · **Video:** `<VIDEO_URL>`
+**Repository:** [github.com/ThaisFReis/heranca-stellar](https://github.com/ThaisFReis/heranca-stellar) · **Video:** `<VIDEO_URL>`
 
 ## What we built
 

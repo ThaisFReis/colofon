@@ -1,7 +1,7 @@
 # Payments & Real-World Assets — stablecoin inheritance that works with probate in Brazil
 
 **Bounty:** Caatinga Bounties · Payments & Real-World Assets (200 USDC)
-**Repository:** `<REPO_URL>` · **Video:** `<VIDEO_URL>`
+**Repository:** [github.com/ThaisFReis/heranca-stellar](https://github.com/ThaisFReis/heranca-stellar) · **Video:** `<VIDEO_URL>`
 
 ## The problem (Latin America)
 
