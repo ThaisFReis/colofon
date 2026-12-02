@@ -1,0 +1,10 @@
+node_modules
+.artifacts
+target
+.demo/
+tools/heir-tree/target/
+
+# entradas de prova contêm o segredo do herdeiro
+circuits/**/input.json
+keeper/data/
+.env*

@@ -1,0 +1,39 @@
+
+== [22:18:17] Conta do espólio (inventariante + herdeiros) com trustline no TUSDC
+✅ Key saved with alias heranca-espolio in "/home/dalekthai/.config/stellar/identity/heranca-espolio.toml"
+✅ Account heranca-espolio funded on "Test SDF Network ; September 2015"
+
+== [22:18:32] Plano no modo espólio: inatividade 30s, carência 60s, 2 de 3 guardiões
+plano 5
+ℹ null
+
+== [22:18:42] Falha: o RPC cai por 25s (o keeper repete com backoff e se recupera sozinho)
+down
+up
+{"ok":false,"last_error":{"at":"2026-12-02T01:19:03.559Z","error":"Request failed with status code 503"}}
+
+== [22:19:07] O keeper percebe a inatividade e abre a carência (ninguém mais age)
+plano 5 em Grace (após 6s)
+
+== [22:19:14] Guardiões confirmam (2 de 3)
+ℹ null
+ℹ null
+
+== [22:19:32] Upgrade do Gatilho COM O KEEPER RODANDO (mesmo contractId, WASM novo)
+✔ Contract built: trigger
+✔ Upgrade complete
+ℹ WASM hash: c4e0266bba8633aff9705d1493ae25eaf4abf64f0ac5a4785b572809e64672a3
+{"at":"2026-12-02T01:19:53.931Z","contract":"trigger","kind":"wasm_upgraded","from":"78f04d8cd66ba6b69cff094906c9bb227158dc59201cddefbf2b061e9df86da0","to":"c4e0266bba8633aff9705d1493ae25eaf4abf64f0ac5a4785b572809e64672a3"}
+ℹ 2
+
+== [22:19:57] Carência vence; o keeper executa no contrato atualizado
+plano 5 em Executed (após 21s)
+
+== [22:20:23] Qualquer pessoa paga o espólio (destino fixo no plano)
+ℹ "1000000000"
+saldo do espólio: "1000000000" stroops
+
+== [22:20:38] Evidências: ações do keeper para o plano 5
+{"action":"execute","status":"done","attempts":1,"tx_hash":"75c704b92fb8903b7be391fb45f0ae21b3a6723419d53a537bc68a6fddc56b72","last_error":null}
+{"action":"bump","status":"done","attempts":4,"tx_hash":"1c7035f624d63575076bbeec0da237f91b9b57830c1250e2979e1db82258b51e,85226e114835d78e00ee6426bc8661d6d9a26eaaaf4976a5d561ef710c7f54e8,023bc004522275b102f7ee64aa200f79a34e56576637cee6af1f8fa0e3f4d4f6","last_error":null}
+{"action":"start_grace","status":"done","attempts":1,"tx_hash":"8d4894e17d92a90b29202b855d20f2c0613be37c1815d9e6305ed3e55d7e4a2d","last_error":null}

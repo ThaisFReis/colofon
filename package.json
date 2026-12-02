@@ -1,0 +1,25 @@
+{
+  "name": "heranca",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "zk:build": "ctg zk build heir_membership",
+    "zk:prove": "ctg zk prove heir_membership",
+    "build": "ctg build verifier && ctg build registry && ctg build vault && ctg build trigger",
+    "deploy": "ctg deploy --network testnet --source ${CAATINGA_SOURCE:-heranca-titular}",
+    "doctor": "ctg doctor",
+    "test": "ctg build verifier && cargo test --manifest-path contracts/verifier/Cargo.toml && cargo test --manifest-path contracts/vault/Cargo.toml && cargo test --manifest-path contracts/trigger/Cargo.toml && cargo test --release --manifest-path tools/heir-tree/Cargo.toml && scripts/test-circuit.sh && (cd keeper && npm test)",
+    "wire": "ctg wire --network testnet --source ${CAATINGA_SOURCE:-heranca-titular}",
+    "status": "ctg status --network testnet --strict",
+    "demo": "scripts/e2e-zk.sh",
+    "keeper": "cd keeper && npm start"
+  },
+  "devDependencies": {
+    "@caatinga/cli": "^3.14.0",
+    "@caatinga/core": "^3.14.0"
+  },
+  "dependencies": {
+    "buffer": "^6.0.3"
+  }
+}

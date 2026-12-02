@@ -1,0 +1,13 @@
+[package]
+name = "heranca-types"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.91.1"
+description = "Tipos e clientes compartilhados entre Registro, Gatilho e Cofre"
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = "27.0.6"

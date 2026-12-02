@@ -1,0 +1,15 @@
+{
+  "name": "heranca-keeper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Keeper, indexador e API de status do protocolo de herança (Caatinga Bounties)",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node --no-warnings src/main.ts",
+    "test": "node --no-warnings --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}
