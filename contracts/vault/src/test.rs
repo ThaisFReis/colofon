@@ -14,7 +14,7 @@ use registry::{Registry, RegistryClient};
 use serde_json::Value;
 use soroban_sdk::{
     crypto::bls12_381::{Bls12381G1Affine as G1Affine, Bls12381G2Affine as G2Affine, G1_SERIALIZED_SIZE, G2_SERIALIZED_SIZE},
-    testutils::{Address as _, IssuerFlags, Ledger as _, StellarAssetContract},
+    testutils::{Address as _, EnvTestConfig, IssuerFlags, Ledger as _, StellarAssetContract},
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, Env, String as SString, U256,
 };
@@ -455,4 +455,121 @@ fn sweep_is_only_for_heir_plans() {
     let cfg = PlanConfig { destination: Destination::Designated, ..zk_config(&s.env, &s.token.address) };
     let plan = s.registry.create_plan(&s.owner, &cfg);
     assert_eq!(s.vault.try_sweep(&plan), Err(Ok(VaultError::NotHeirsMode)));
+}
+
+// ---- Rounding and the payout cap, for arbitrary shares ----
+
+/// Accepts every proof, so that shares and nullifiers can be anything. Only for
+/// testing the Vault's arithmetic; the real verifier is used everywhere above.
+mod accept_all {
+    use crate::Proof;
+    use soroban_sdk::{contract, contractimpl, crypto::bls12_381::Bls12381Fr, Env, Vec};
+
+    #[contract]
+    pub struct AcceptAll;
+
+    #[contractimpl]
+    impl AcceptAll {
+        pub fn verify_proof_embedded(_env: Env, _proof: Proof, _signals: Vec<Bls12381Fr>) -> bool {
+            true
+        }
+    }
+}
+
+/// xorshift64*: fixed seed, so a failure reproduces.
+fn next(seed: &mut u64) -> u64 {
+    *seed ^= *seed >> 12;
+    *seed ^= *seed << 25;
+    *seed ^= *seed >> 27;
+    seed.wrapping_mul(0x2545_F491_4F6C_DD1D)
+}
+
+/// Property: whatever the deposit and the shares (adding up to less than, exactly
+/// or more than 100%), the Vault never pays more than was deposited, its books
+/// match the token balances, and with exactly 100% the rounding remainder is below
+/// one stroop per heir.
+#[test]
+fn payouts_never_exceed_the_deposit_for_any_shares() {
+    let mut seed = 0x00C0_10F0_u64;
+    for case in 0..200 {
+        // no ledger snapshot per case under test_snapshots/
+        let env = Env::new_with_config(EnvTestConfig { capture_snapshot_at_drop: false });
+        env.mock_all_auths();
+        env.cost_estimate().budget().reset_unlimited();
+        let admin = Address::generate(&env);
+        let owner = Address::generate(&env);
+        // Tiny deposits (everything rounds) up to the classic asset maximum.
+        let deposit: i128 = match case % 4 {
+            0 => 1 + (next(&mut seed) % 20) as i128,
+            1 => 1 + (next(&mut seed) % 10_000_000_000) as i128,
+            2 => i64::MAX as i128,
+            _ => 1 + (next(&mut seed) % i64::MAX as u64) as i128,
+        };
+        let sac = env.register_stellar_asset_contract_v2(admin.clone());
+        StellarAssetClient::new(&env, &sac.address()).mint(&owner, &deposit);
+        let registry_id = env.register(Registry, (admin.clone(),));
+        let verifier_id = env.register(accept_all::AcceptAll, ());
+        let vault_id = env.register(Vault, (admin.clone(), registry_id.clone(), verifier_id));
+        let trigger = env.register(Trigger, (admin.clone(), registry_id.clone(), vault_id.clone()));
+        let registry = RegistryClient::new(&env, &registry_id);
+        let vault = VaultClient::new(&env, &vault_id);
+        registry.set_trigger(&trigger);
+        vault.set_trigger(&trigger);
+        let plan = registry.create_plan(&owner, &zk_config(&env, &sac.address()));
+        vault.deposit(&plan, &owner, &deposit);
+        vault.release(&plan);
+
+        let heirs = 1 + (next(&mut seed) % 8) as usize;
+        let mut shares: std::vec::Vec<u32> = std::vec::Vec::new();
+        if case % 2 == 0 {
+            // exactly 10,000 bps
+            let mut left = 10_000u32;
+            for i in 0..heirs {
+                let after = (heirs - i - 1) as u32;
+                let bps = if after == 0 { left } else { 1 + (next(&mut seed) % (left - after) as u64) as u32 };
+                shares.push(bps);
+                left -= bps;
+            }
+        } else {
+            // anything, usually not 100%
+            for _ in 0..heirs {
+                shares.push(1 + (next(&mut seed) % 10_000) as u32);
+            }
+        }
+
+        let infinity = |len: usize| {
+            let mut b = std::vec![0u8; len];
+            b[0] = 0x40;
+            b
+        };
+        let proof = Proof {
+            a: G1Affine::from_array(&env, &infinity(G1_SERIALIZED_SIZE).try_into().unwrap()),
+            b: G2Affine::from_array(&env, &infinity(G2_SERIALIZED_SIZE).try_into().unwrap()),
+            c: G1Affine::from_array(&env, &infinity(G1_SERIALIZED_SIZE).try_into().unwrap()),
+        };
+        let token = TokenClient::new(&env, &sac.address());
+        let mut received: i128 = 0;
+        for (i, bps) in shares.iter().enumerate() {
+            let heir = Address::from_string(&SString::from_str(&env, H0_TO.trim()));
+            let before = token.balance(&heir);
+            let result = vault.try_claim_zk(&plan, &heir, bps, &U256::from_u32(&env, 1 + i as u32), &proof);
+            let expected = deposit * *bps as i128 / 10_000;
+            let st = vault.plan_state(&plan);
+            match result {
+                Ok(Ok(paid)) => {
+                    assert_eq!(paid, expected, "case {case}");
+                    assert_eq!(token.balance(&heir) - before, paid, "case {case}");
+                    received += paid;
+                }
+                Err(Ok(VaultError::SharesExceeded)) => assert!(received + expected > deposit, "case {case}"),
+                other => panic!("case {case}: unexpected {other:?}"),
+            }
+            assert!(st.paid <= st.frozen && st.frozen == deposit, "case {case}");
+            assert_eq!(st.paid, received, "case {case}");
+            assert_eq!(st.balance, token.balance(&vault_id), "case {case}");
+        }
+        if case % 2 == 0 {
+            assert!(deposit - received < heirs as i128, "case {case}: remainder {}", deposit - received);
+        }
+    }
 }
