@@ -1,15 +1,15 @@
 import { Buffer } from 'buffer/';
-import { Account, Address, BASE_FEE, Contract, Keypair, Networks, TransactionBuilder, nativeToScVal, scValToNative, rpc, xdr, StrKey } from '@stellar/stellar-sdk';
+import { Account, BASE_FEE, Contract, Keypair, Networks, Transaction, TransactionBuilder, scValToNative, rpc, xdr } from '@stellar/stellar-sdk';
 import { getAddress, getNetworkDetails, isConnected, requestAccess, signTransaction } from '@stellar/freighter-api';
 import artifacts from '../../caatinga.artifacts.json';
-import { amount, planId, type Snapshot, type Config, type Plan, type Status, type Vault, type Proposal } from './domain';
+import { submitTracked, recoverTracked, PendingTransaction, type PendingRecord } from './transactions.ts';
+export { PendingTransaction } from './transactions.ts';
+import { planId, type Snapshot, type Plan, type Status, type Vault, type Proposal } from './domain';
 (globalThis as unknown as { Buffer: typeof Buffer }).Buffer = Buffer;
 export const contracts = artifacts.networks.testnet.contracts;
-export const server = new rpc.Server(import.meta.env.VITE_RPC_URL || 'https://soroban-testnet.stellar.org');
+export const server = new rpc.Server(import.meta.env?.VITE_RPC_URL || 'https://soroban-testnet.stellar.org');
 const reader = Keypair.random().publicKey(); // Public simulation source only; no private key is stored or used.
-export const u64 = (n: bigint | string) => nativeToScVal(BigInt(n), { type: 'u64' });
-export const address = (s: string) => new Address(s).toScVal();
-export function validAccount(s: string) { return StrKey.isValidEd25519PublicKey(s); }
+import { u64 } from './config.ts';
 export async function read<T>(contract: string, method: string, args: xdr.ScVal[] = []): Promise<T> {
   const tx = new TransactionBuilder(new Account(reader, '0'), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET }).addOperation(new Contract(contract).call(method, ...args)).setTimeout(60).build();
   const sim = await server.simulateTransaction(tx);
@@ -45,12 +45,14 @@ async function checkWallet(expected: string) {
   if (account.error || account.address !== expected) throw new Error('A carteira mudou. Conecte novamente antes de assinar.');
   if (network.error || network.networkPassphrase !== Networks.TESTNET) throw new Error('Selecione a rede de testes da Stellar na Freighter.');
 }
-export class PendingTransaction extends Error { constructor(readonly hash: string) { super('A confirmação ainda não chegou. Consulte a transação antes de enviar outra ação.'); } }
-export async function receipt(hash: string) {
-  const result = await server.getTransaction(hash);
-  if (result.status === 'SUCCESS') return { hash, value: result.returnValue ? scValToNative(result.returnValue) : undefined };
-  if (result.status === 'FAILED') throw new Error(`A transação ${hash} foi recusada no ledger. Confira o explorador.`);
-  throw new PendingTransaction(hash);
+export async function receipt(record: PendingRecord) {
+  if (record.network && record.network !== Networks.TESTNET) throw new Error('Esta transação pertence a outra rede. Confira o registro na rede de origem.');
+  const expected = record.method === 'create_plan' ? contracts.registry.contractId : ['deposit', 'claim_estate'].includes(record.method) ? contracts.vault.contractId : contracts.trigger.contractId;
+  if (record.contract && record.contract !== expected) throw new Error('Esta transação pertence a outra versão dos contratos. Confira o explorador antes de continuar.');
+  return recoverTracked(record, { storage: localStorage, get: async () => {
+    const result = await server.getTransaction(record.hash);
+    return { ...result, value: result.status === 'SUCCESS' && result.returnValue ? scValToNative(result.returnValue) : undefined };
+  } });
 }
 export async function invoke(wallet: string, contract: string, method: string, args: xdr.ScVal[], progress: (s: string) => void) {
   await checkWallet(wallet);
@@ -63,41 +65,24 @@ export async function invoke(wallet: string, contract: string, method: string, a
   if (signed.error || !signed.signedTxXdr) throw new Error(signed.error?.message || 'Assinatura cancelada.');
   await checkWallet(wallet);
   const signedTx = TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET);
-  // Persist before send: an interrupted response must never cause an accidental duplicate creation.
-  const hash = Array.from(signedTx.hash(), n => n.toString(16).padStart(2, '0')).join('');
-  localStorage.setItem('colofon:pending', JSON.stringify({ hash, wallet, method }));
-  let sent;
-  try { sent = await server.sendTransaction(signedTx); } catch { throw new PendingTransaction(hash); }
-  if (sent.status === 'ERROR') { localStorage.removeItem('colofon:pending'); throw new Error('A rede recusou o envio. Nenhuma operação foi confirmada.'); }
-  progress('Enviando para a rede… aguardando confirmação.');
-  try {
-    const done = await server.pollTransaction(hash, { attempts: 30 });
-    if (done.status === 'NOT_FOUND') throw new PendingTransaction(hash);
-    localStorage.removeItem('colofon:pending');
-    if (done.status !== 'SUCCESS') throw new Error(`A transação ${hash} foi recusada no ledger.`);
-    return { hash, value: done.returnValue ? scValToNative(done.returnValue) : undefined };
-  } catch (e) {
-    if (e instanceof PendingTransaction) throw e;
-    if (localStorage.getItem('colofon:pending')) throw new PendingTransaction(hash);
-    throw e;
+  if (!(signedTx instanceof Transaction) || !Buffer.from(signedTx.hash()).equals(Buffer.from(prepared.hash()))) {
+    throw new Error('A carteira retornou uma transação diferente da preparada. Nada foi enviado.');
   }
-}
-export type CreateInput = { asset: string; value: string; guardians: string[]; threshold: number; inactivity: number; grace: number; challenge: number; trust: string; mode: 'Designated' | 'Trust' };
-export function validateCreate(input: CreateInput, wallet: string) {
-  if (!StrKey.isValidContract(input.asset)) throw new Error('Informe o endereço de contrato do ativo de teste.');
-  if (!input.guardians.length || input.guardians.length > 10 || input.guardians.some(g => !validAccount(g) || g === wallet) || new Set(input.guardians).size !== input.guardians.length) throw new Error('Escolha de 1 a 10 guardiões diferentes, com endereços válidos e diferentes do titular.');
-  if (!Number.isInteger(input.threshold) || input.threshold < 1 || input.threshold > input.guardians.length) throw new Error('O quórum precisa estar entre 1 e o total de guardiões.');
-  for (const days of [input.inactivity, input.grace, input.challenge]) if (!Number.isInteger(days) || days < 1 || days > 3650) throw new Error('Escolha prazos inteiros entre 1 e 3.650 dias.');
-  if (input.mode === 'Trust' && !validAccount(input.trust)) throw new Error('Informe a conta pública do trust.');
-}
-export function configScVal(input: CreateInput): xdr.ScVal {
-  const values: Record<string, xdr.ScVal> = {
-    asset: address(input.asset), destination: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(input.mode), ...(input.mode === 'Trust' ? [address(input.trust)] : [])]),
-    guardians: xdr.ScVal.scvVec(input.guardians.map(address)), threshold: nativeToScVal(input.threshold, { type: 'u32' }),
-    inactivity_secs: u64(BigInt(input.inactivity) * 86400n), grace_secs: u64(BigInt(input.grace) * 86400n), challenge_secs: u64(BigInt(input.challenge) * 86400n), claim_window_secs: u64(31536000n)
+  const hash = Array.from(signedTx.hash(), n => n.toString(16).padStart(2, '0')).join('');
+  const latest = await server.getLatestLedger();
+  const record: PendingRecord = {
+    hash, wallet, method, contract, network: Networks.TESTNET,
+    planId: method === 'create_plan' ? undefined : String(scValToNative(args[0])),
+    maxTime: Number(signedTx.timeBounds?.maxTime), startLedger: latest.sequence
   };
-  return xdr.ScVal.scvMap(Object.keys(values).sort().map(key => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val: values[key] })));
+  return submitTracked(record, { storage: localStorage,
+    send: () => server.sendTransaction(signedTx),
+    poll: async () => {
+      progress('Enviando para a rede… aguardando confirmação.');
+      const done = await server.pollTransaction(hash, { attempts: 30 });
+      return { status: done.status, value: done.status === 'SUCCESS' && done.returnValue ? scValToNative(done.returnValue) : undefined };
+    }
+  });
 }
-export const depositArgs = (id: string, wallet: string, value: string, decimals: number) => [u64(id), address(wallet), nativeToScVal(amount(value, decimals), { type: 'i128' })];
-export const hashArg = (bytes: Uint8Array) => nativeToScVal(Buffer.from(bytes), { type: 'bytes' });
-export type { Config };
+
+export { configScVal, depositArgs, hashArg, validateCreate, validAccount, address, u64, type CreateInput } from './config.ts';

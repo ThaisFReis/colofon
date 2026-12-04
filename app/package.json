@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test test/*.test.ts"
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "test:ui": "node scripts/check-screens.mjs",
+    "build:preview": "tsc --noEmit -p tsconfig.preview.json && COLOFON_PREVIEW=1 vite build"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0",

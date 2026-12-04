@@ -65,3 +65,21 @@ Na sessão inicial, passaram os testes de domínio, a regressão do keeper, a ch
 ## Fora desta fase
 
 Geração de kit/prova ZK, `sweep` pela interface, edição, encerramento, saque, notificações e relatório PDF. Na criação, há instruções mínimas para testamento e compartilhamento da consulta pública; a entrega cifrada completa é posterior. No recebimento, a trustline deve ser criada pelo responsável na carteira de destino.
+
+## Continuação de 04/12 · recuperação e verificações locais
+
+- A criação confirmada salva o ID antes de limpar o registro pendente, inclusive quando a resposta do envio se perde.
+- Uma transação expirada só libera novas tentativas quando o RPC confirma `NOT_FOUND`, reteve toda a janela de validade e já fechou um ledger posterior ao vencimento. Registros antigos sem esses metadados permanecem bloqueados até confirmação.
+- A recuperação usa o plano e o papel da transação original. Não consulta um número digitado posteriormente como se fosse o plano da operação.
+- A troca de plano/carteira limpa as confirmações e as leituras de arquivo; respostas antigas do histórico não sobrescrevem uma consulta mais recente.
+- O painel do titular fica em leitura após execução/encerramento; durante a carência, mostra o prazo correspondente em terracota.
+
+`npm run test:ui` compila uma versão SSR com a carteira indisponível e verifica o HTML das seis telas. Isso confere campos, estados, destinatário, privacidade e bloqueios iniciais de ações; **não** comprova layout no navegador, cliques nem integração com a extensão.
+
+As rotas da API são testadas pelo mesmo handler usado pelo servidor HTTP. Assim os testes de resposta, CORS, privacidade e plano inexistente não precisam abrir uma porta. A abertura real do servidor continua sem validação neste ambiente.
+
+**Keeper:** além de fornecer o histórico, ele abre a carência e executa planos elegíveis. Para acompanhar o ciclo automático, execute o keeper conforme `keeper/README.md`, com uma identidade e RPC de testnet. Sem ele, um plano não muda apenas porque a página ficou aberta: outro chamador precisa enviar as ações permitidas pelo contrato.
+
+A declaração mínima da API da carteira fica em `preview/`, incluída apenas por `tsconfig.preview.json`. O build normal precisa dos tipos do pacote oficial instalado; não usa essa declaração como substituto. `npm run build:preview` verifica e compila explicitamente o preview sem carteira.
+
+Também há testes da codificação XDR: destino espólio e trust, quórum, prazos em segundos, IDs `u64`, valores `i128` e hash do documento como bytes. Os testes financeiros locais usam transportes simulados; não movimentam ativos.

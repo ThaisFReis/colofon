@@ -11,3 +11,4 @@ keeper/data/
 
 # Frontend build output
 app/dist/
+app/.qa/

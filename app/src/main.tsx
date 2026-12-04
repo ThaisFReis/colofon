@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { amount, date, explain, hex, money, nextStep, paid, planId, short, stateNames, type Snapshot } from './domain';
 import { address, assetInfo, configScVal, connect, contracts, depositArgs, hashArg, invoke, loadPlan, PendingTransaction, read, receipt, u64, validAccount, validateCreate, type CreateInput } from './chain';
+import { FinalTransactionError, readPending, type PendingRecord } from './transactions.ts';
 import logo from '../../site/assets/colofon.svg';
 import './style.css';
 
@@ -21,17 +22,33 @@ function App() {
   const [error, setError] = useState('');
   const [details, setDetails] = useState('');
   const [lastTx, setLastTx] = useState('');
-  const [pending, setPending] = useState<{ hash: string; wallet: string; method: string } | null>(() => {
-    try { return JSON.parse(localStorage.getItem('colofon:pending') || 'null'); } catch { return null; }
-  });
+  const [journalError] = useState(() => { try { readPending(localStorage); return ''; } catch (e) { return explain(e); } });
+  const [pending, setPending] = useState<PendingRecord | null>(() => { try { return readPending(localStorage); } catch { return null; } });
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if (event.key !== 'colofon:pending') return;
+      try { setPending(readPending(localStorage)); } catch (e) { report(e); }
+    };
+    addEventListener('storage', changed); return () => removeEventListener('storage', changed);
+  }, []);
   const request = useRef(0);
   const lock = useRef(false);
   function report(e: unknown) { setError(explain(e)); setDetails(String(e)); }
   function navigate(next: View, plan = data?.id || id) { setView(next); location.hash = new URLSearchParams({ tela: next, ...(plan ? { plano: plan } : {}) }).toString(); setError(''); setMessage(''); }
   useEffect(() => {
-    const listener = () => { const q = new URLSearchParams(location.hash.slice(1)); const next = q.get('tela'); if (next && ['publico', 'titular', 'criar', 'confirmar', 'designar', 'receber'].includes(next)) setView(next as View); const n = q.get('plano'); if (n && n !== id) { setId(n); void refresh(n); } };
-    addEventListener('hashchange', listener); return () => removeEventListener('hashchange', listener);
-  }, [id]);
+    const listener = () => {
+      const q = new URLSearchParams(location.hash.slice(1));
+      const next = q.get('tela');
+      if (!next || !['publico', 'titular', 'criar', 'confirmar', 'designar', 'receber'].includes(next)) return;
+      setView(next as View);
+      const n = q.get('plano') || '';
+      setId(n);
+      if (n && n !== data?.id) void refresh(n);
+      else if (!n) { ++request.current; setData(null); setLoading(false); }
+    };
+    addEventListener('hashchange', listener);
+    return () => removeEventListener('hashchange', listener);
+  }, [data?.id]);
   async function refresh(plan = id) {
     const current = ++request.current;
     setLoading(true); setError(''); setData(null);
@@ -41,14 +58,12 @@ function App() {
   }
   useEffect(() => { if (id) void refresh(id); }, []);
   async function run(action: () => Promise<void>) {
-    if (lock.current || pending) return;
+    if (lock.current || pending || journalError) return;
     lock.current = true; setBusy(true); setError(''); setMessage(''); setLastTx('');
     try { await action(); }
     catch (e) {
-      if (e instanceof PendingTransaction) {
-        const raw = localStorage.getItem('colofon:pending'); if (raw) setPending(JSON.parse(raw));
-        setLastTx(e.hash);
-      }
+      try { const record = readPending(localStorage); setPending(record); if (record) setLastTx(record.hash); } catch { /* Preserve the original actionable error. */ }
+      if (e instanceof PendingTransaction) setLastTx(e.hash);
       report(e);
     } finally { lock.current = false; setBusy(false); }
   }
@@ -64,37 +79,38 @@ function App() {
     if (!pending || lock.current) return;
     lock.current = true; setBusy(true); setError('');
     try {
-      const result = await receipt(pending.hash);
+      const result = await receipt(pending);
       if (pending.method === 'create_plan') {
         const newId = String(result.value); planId(newId);
         localStorage.setItem('colofon:created-plan', newId); setId(newId); navigate('titular', newId); await refresh(newId);
-      } else if (id) await refresh(id);
+      } else if (pending.planId || id) { const plan = pending.planId || id; setId(plan); const recoveredView: View = ({ check_in: 'titular', deposit: 'titular', confirm_death: 'confirmar', propose_estate: 'designar', approve_estate: 'designar', contest_estate: 'designar', claim_estate: 'receber' } as Record<string, View>)[pending.method] || 'publico'; navigate(recoveredView, plan); await refresh(plan); }
       setLastTx(result.hash); setMessage('Transação confirmada. Confira o saldo antes de continuar.');
       localStorage.removeItem('colofon:pending'); setPending(null);
     } catch (e) {
       report(e);
       // Only a definitive ledger failure permits a new submission.
-      if (!(e instanceof PendingTransaction) && String(e).includes('recusada no ledger')) { localStorage.removeItem('colofon:pending'); setPending(null); }
+      if (e instanceof FinalTransactionError) { localStorage.removeItem('colofon:pending'); setPending(null); }
     } finally { lock.current = false; setBusy(false); }
   }
-  const disabled = busy || loading || !!pending;
+  const disabled = busy || loading || !!pending || !!journalError;
   return <>
     <a className="skip" href="#conteudo">Pular para o conteúdo</a>
-    <header className="mast"><a className="brand" href={import.meta.env.VITE_SITE_URL || './site/index.html'}><img src={logo} alt=""/>Colofon</a><span className="edition">Seu plano, em ordem.</span><button className="wallet secondary" disabled={busy || loading} onClick={() => void run(async () => { setWallet(await connect()); setMessage('Carteira conectada na rede de testes.'); })}>{wallet ? short(wallet) + ' · Trocar' : 'Conectar Freighter'}</button></header>
+    <header className="mast"><a className="brand" href={import.meta.env.VITE_SITE_URL || './site/index.html'}><img src={logo} alt=""/>Colofon</a><span className="edition">Seu plano, em ordem.</span><button className="wallet secondary" disabled={disabled} onClick={() => void run(async () => { setWallet(await connect()); setMessage('Carteira conectada na rede de testes.'); })}>{wallet ? short(wallet) + ' · Trocar' : 'Conectar Freighter'}</button></header>
     <div className="network">Stellar · Rede de testes <span>Use apenas ativos de teste.</span></div>
     <nav className="tabs" aria-label="Seu papel no plano">{views.map(([key, label]) => <button key={key} aria-current={view === key || (key === 'confirmar' && view === 'designar') ? 'page' : undefined} disabled={disabled} onClick={() => navigate(key)}>{label}</button>)}<button className="create-link" disabled={disabled} onClick={() => navigate('criar')}>Criar plano <span>↗</span></button></nav>
     <main id="conteudo">
       <div className="page-heading"><p className="eyebrow">{view === 'publico' ? 'Registro público' : view === 'criar' ? 'Organizar em vida' : 'Acompanhar o plano'}</p><h1>{({ publico: 'Um plano, às claras.', titular: 'Seu plano está por aqui.', criar: 'Deixe tudo em ordem.', confirmar: 'Cuidar também é conferir.', designar: 'O destino, com cuidado.', receber: 'Receber pelo espólio.' })[view]}</h1><p className="intro">{({ publico: 'Consulte o estado e os registros de um plano. Não é preciso conectar uma carteira.', titular: 'Um sinal seu renova o prazo. Confira o cofre e mantenha seu plano em dia.', criar: 'Escolha o destino, as pessoas de confiança e os prazos do seu plano.', confirmar: 'Confira os prazos e as informações antes de confirmar o falecimento.', designar: 'Os guardiões conferem o documento e aprovam a mesma conta do espólio.', receber: 'Acompanhe a designação e confira quando os ativos podem ser recebidos.' })[view]}</p></div>
       {view !== 'criar' && <form className="lookup" onSubmit={e => { e.preventDefault(); location.hash = new URLSearchParams({ tela: view, plano: id }).toString(); void refresh(); }}><label htmlFor="plan-id">Número do plano</label><div><input id="plan-id" inputMode="numeric" pattern="[1-9][0-9]*" required value={id} disabled={disabled} onChange={e => { setId(e.target.value); setData(null); ++request.current; }}/><button disabled={disabled}>{loading ? 'Consultando…' : 'Consultar plano'}</button></div></form>}
       <div aria-live="polite" aria-atomic="true">{message && <p className="notice">{message}</p>}{lastTx && <p className="transaction"><Tx hash={lastTx}/></p>}{error && <div className="notice error" role="alert"><p>{error}</p><details><summary>Detalhes técnicos</summary><pre>{details}</pre></details></div>}</div>
+      {journalError && <p className="notice error" role="alert">{journalError}</p>}
       {pending && <aside className="notice"><h2>Há uma transação aguardando confirmação.</h2><p>Confira o resultado antes de enviar outra operação, inclusive após recarregar a página.</p><Tx hash={pending.hash}/><button className="secondary" disabled={busy} onClick={() => void recover()}>Consultar confirmação</button></aside>}
-      {view === 'criar' ? <Create wallet={wallet} disabled={disabled} run={run} call={call} progress={setMessage} complete={async newId => { setId(newId); navigate('titular', newId); await refresh(newId); }}/>
+      {view === 'criar' ? <Create key={wallet} wallet={wallet} disabled={disabled} run={run} call={call} progress={setMessage} complete={async newId => { setId(newId); navigate('titular', newId); await refresh(newId); }}/>
       : loading ? <p className="empty" role="status">Consultando os contratos na Stellar…</p>
       : data ? <><PlanSummary data={data}/>{view === 'publico' ? <History id={data.id}/>
-        : view === 'titular' ? <Owner data={data} wallet={wallet} disabled={disabled} action={planAction}/>
-        : view === 'confirmar' ? <Guardian data={data} wallet={wallet} disabled={disabled} action={planAction} designate={() => navigate('designar')}/>
-        : view === 'designar' ? <Estate data={data} wallet={wallet} disabled={disabled} action={planAction}/>
-        : <Receive data={data} disabled={disabled || !wallet} action={planAction}/>}
+        : view === 'titular' ? <Owner key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction}/>
+        : view === 'confirmar' ? <Guardian key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} designate={() => navigate('designar')}/>
+        : view === 'designar' ? <Estate key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction}/>
+        : <Receive key={data.id} data={data} disabled={disabled || !wallet} action={planAction}/>}
         {view !== 'publico' && <button className="text-button" disabled={disabled} onClick={() => navigate('publico')}>Ver página pública do plano ↗</button>}
         <p className="updated">Consulta de {new Date(data.at).toLocaleString('pt-BR')}. <button className="text-button" disabled={disabled} onClick={() => void refresh()}>Atualizar dados</button></p>
       </> : <div className="empty"><p>Informe o número do plano para acompanhar seus registros.</p>{view === 'titular' && <button className="secondary" disabled={disabled} onClick={() => navigate('criar')}>Ainda não tenho plano</button>}</div>}
@@ -113,7 +129,10 @@ function Owner({ data: s, wallet, disabled, action }: ScreenProps) {
   const [validation, setValidation] = useState('');
   const owner = wallet === s.plan.owner;
   const active = s.status.state === 0 || s.status.state === 1;
-  return <section className="section"><p className="eyebrow">Titular</p><h2>Um sinal seu faz diferença.</h2>{!owner && <p className="notice">{wallet ? 'Esta carteira não é titular deste plano.' : 'Conecte a carteira do titular para fazer check-in.'}</p>}<div className="owner-check"><div className="day-number">{Math.max(0, Math.ceil((Number(s.status.last_check_in + s.plan.config.inactivity_secs) - Date.now() / 1000) / 86400))}<small>dias até o check-in</small></div><div><button disabled={disabled || !owner || !active} onClick={() => void action('check_in', [u64(s.id)])}>{s.status.state === 1 ? 'Estou aqui: cancelar a carência' : 'Estou aqui (check-in)'}</button><p>Seu check-in antes da execução reativa o plano e apaga as confirmações dos guardiões.</p></div></div>
+  if (!active) return <section className="section"><p className="eyebrow">Titular</p><h2>{s.status.state === 2 ? 'O plano foi executado.' : 'O plano está encerrado.'}</h2><p>Este painel está em modo de consulta. {s.status.state === 2 ? 'O check-in não pode mais reativar o plano.' : 'O plano não pode ser reativado; o titular mantém o direito de sacar o saldo não liberado.'}</p></section>;
+  const inGrace = s.status.state === 1;
+  const deadline = inGrace ? s.status.grace_started + s.plan.config.grace_secs : s.status.last_check_in + s.plan.config.inactivity_secs;
+  return <section className="section"><p className="eyebrow">Titular</p><h2>Um sinal seu faz diferença.</h2>{!owner && <p className="notice">{wallet ? 'Esta carteira não é titular deste plano.' : 'Conecte a carteira do titular para fazer check-in.'}</p>}<div className="owner-check"><div className={inGrace ? "day-number grace-number" : "day-number"}>{Math.max(0, Math.ceil((Number(deadline) - Date.now() / 1000) / 86400))}<small>{inGrace ? "dias até o fim da carência" : "dias até o check-in"}</small><small>Até {date(deadline)}</small></div><div><button disabled={disabled || !owner || !active} onClick={() => void action('check_in', [u64(s.id)])}>{s.status.state === 1 ? 'Estou aqui: cancelar a carência' : 'Estou aqui (check-in)'}</button><p>Seu check-in antes da execução reativa o plano e apaga as confirmações dos guardiões.</p></div></div>
       {active && !s.vault.released && <form className="deposit" onSubmit={e => { e.preventDefault(); setValidation(''); try { void action('deposit', depositArgs(s.id, wallet, value, s.asset.decimals), contracts.vault.contractId); } catch (e) { setValidation(explain(e)); } }}><h3>{s.vault.balance === 0n ? 'Falta depositar no cofre.' : 'Adicionar ao cofre'}</h3><label htmlFor="deposit-value">Valor em {s.asset.symbol}</label><div className="inline"><input id="deposit-value" value={value} inputMode="decimal" required onChange={e => setValue(e.target.value)} disabled={disabled || !owner}/><button disabled={disabled || !owner}>Depositar</button></div>{validation && <p role="alert">{validation}</p>}<p>Uma nova assinatura. O depósito não cria outro plano.</p></form>}
       <div className="delivery"><h3>Instruções para quem fica</h3><p>Cite no testamento apenas o número do plano, a rede e o contrato público. Revise a referência com seu advogado.</p><blockquote>Plano nº {s.id} do protocolo Colofon, na rede de testes da Stellar. Registro: <span className="identifier">{contracts.registry.contractId}</span>.</blockquote><p>Entregue o link público aos guardiões e ao inventariante. Não inclua chaves ou segredos no testamento.</p><a href={'#' + new URLSearchParams({ tela: 'publico', plano: s.id }).toString()}>Abrir referência pública ↗</a></div>
     </section>;
@@ -135,8 +154,10 @@ function Estate({ data: s, wallet, disabled, action }: ScreenProps) {
   const [reason, setReason] = useState('');
   const fileVersion = useRef(0);
   const p = s.proposal;
+  useEffect(() => () => { ++fileVersion.current; }, []);
   useEffect(() => { ++fileVersion.current; setDoc(null); setFilename(''); setReplace(false); setContest(false); setReason(''); }, [s.id, wallet, p ? hex(p.doc_hash) : '', p?.account]);
-  const eligible = s.status.state === 2 && s.plan.config.destination[0] !== 'Trust' && s.plan.config.guardians.includes(wallet) && !s.estate;
+  const finalProposal = !!p && p.ready_at > 0n && Number(p.ready_at) <= Math.floor(Date.now() / 1000);
+  const eligible = !finalProposal && s.status.state === 2 && s.plan.config.destination[0] !== 'Trust' && s.plan.config.guardians.includes(wallet) && !s.estate;
   const matching = !!doc && !!p && hex(doc) === hex(p.doc_hash);
   async function file(e: React.ChangeEvent<HTMLInputElement>) {
     const version = ++fileVersion.current; setDoc(null); setNotice(''); const f = e.target.files?.[0]; setFilename(f?.name || '');
@@ -144,7 +165,7 @@ function Estate({ data: s, wallet, disabled, action }: ScreenProps) {
     if (f.size > 25 * 1024 * 1024) { setNotice('Escolha um documento de até 25 MB.'); return; }
     try { const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer())); if (version === fileVersion.current) setDoc(digest); } catch { if (version === fileVersion.current) setNotice('Não foi possível ler o documento.'); }
   }
-  return <section className="section"><p className="eyebrow">Designação do espólio</p><h2>Uma conta, o mesmo documento.</h2><p>O documento fica neste navegador. Só seu hash é registrado na rede.</p>{!eligible && <p className="notice">{s.estate ? 'A designação já é definitiva.' : 'É preciso ser guardião, com o plano executado e sem destino fixo.'}</p>}
+  return <section className="section"><p className="eyebrow">Designação do espólio</p><h2>Uma conta, o mesmo documento.</h2><p>O documento fica neste navegador. Só seu hash é registrado na rede.</p>{!eligible && <p className="notice">{s.estate || finalProposal ? 'A designação já é definitiva. Atualize a consulta para conferir o recebimento.' : 'É preciso ser guardião, com o plano executado e sem destino fixo.'}</p>}
     {p && <div className="document"><h3>Proposta registrada</h3><p className="identifier">{p.account}</p><p className="identifier">SHA-256 · {hex(p.doc_hash)}</p><p>{p.approvals.length} de {s.plan.config.threshold} aprovações.</p>{p.ready_at > 0n && <p>Contestação até {date(p.ready_at)}.</p>}</div>}
     <label htmlFor="document-file">{p ? 'Carregue a cópia recebida para conferir ou propor outra conta' : 'Documento que nomeia o inventariante ou executor'}</label><input id="document-file" type="file" disabled={disabled || !eligible} onChange={e => void file(e)}/>{filename && <p>{filename}</p>}{doc && <p className="identifier">SHA-256 · {hex(doc)}</p>}{p && doc && <p className={matching ? 'match' : 'mismatch'} role="status">{matching ? '✓ O documento confere com a proposta.' : 'O documento não confere. A aprovação continua bloqueada.'}</p>}{notice && <p role="alert">{notice}</p>}
     {p && <><button disabled={disabled || !eligible || !matching || p.approvals.includes(wallet) || p.ready_at > 0n} onClick={() => void action('approve_estate', [u64(s.id), address(wallet), address(p.account), hashArg(p.doc_hash)])}>{p.approvals.includes(wallet) ? 'Sua aprovação está registrada' : 'Aprovar esta conta e documento'}</button><div className="contest"><label htmlFor="contest-reason">Motivo da contestação (fica apenas nesta página)</label><textarea id="contest-reason" value={reason} disabled={disabled || !eligible} onChange={e => setReason(e.target.value)}/><label className="check"><input type="checkbox" checked={contest} disabled={disabled || !eligible} onChange={e => setContest(e.target.checked)}/>Entendo que a contestação cancela a proposta e suas aprovações.</label><button className="danger" disabled={disabled || !eligible || !contest || !reason.trim()} onClick={() => void action('contest_estate', [u64(s.id), address(wallet)])}>Contestar proposta</button></div></>}
@@ -154,11 +175,13 @@ function Estate({ data: s, wallet, disabled, action }: ScreenProps) {
 function Receive({ data: s, disabled, action }: Omit<ScreenProps, 'wallet'>) {
   const [fileHash, setFileHash] = useState('');
   const [error, setError] = useState('');
-  useEffect(() => { setFileHash(''); setError(''); }, [s.id]);
+  const fileVersion = useRef(0);
+  useEffect(() => () => { ++fileVersion.current; }, []);
+  useEffect(() => { ++fileVersion.current; setFileHash(''); setError(''); }, [s.id, s.proposal?.account, s.proposal ? hex(s.proposal.doc_hash) : '']);
   const privateMode = s.plan.config.destination[0] === 'Heirs';
   const trust = s.plan.config.destination[0] === 'Trust';
   const canReceive = !!s.estate && s.status.state === 2 && !privateMode && s.vault.balance > 0n;
-  return <section className="section"><p className="eyebrow">Recebimento</p><h2>O valor segue ao destino registrado.</h2><p>Qualquer carteira pode pagar a taxa. Os ativos só vão para a conta registrada; a carteira que envia não pode escolher outro destino.</p><dl className="detail-list"><dt>Conta de destino</dt><dd className="identifier">{s.estate?.[0] || s.proposal?.account || 'Aguardando proposta dos guardiões'}</dd><dt>Valor disponível</dt><dd>{money(s.vault.balance, s.asset.decimals)} {s.asset.symbol}</dd></dl>{!trust && s.proposal && <><p className="identifier">Documento · {hex(s.proposal.doc_hash)}</p><label htmlFor="receive-document">Conferir uma cópia do documento</label><input id="receive-document" type="file" disabled={disabled} onChange={async e => { setFileHash(''); setError(''); const f = e.target.files?.[0]; if (!f) return; if (f.size > 25 * 1024 * 1024) { setError('Escolha um documento de até 25 MB.'); return; } try { setFileHash(hex(new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer())))); } catch { setError('Não foi possível ler o arquivo.'); } }}/>{fileHash && <p role="status">{fileHash === hex(s.proposal.doc_hash) ? '✓ O documento confere.' : 'O documento não confere com a proposta.'}</p>}{error && <p role="alert">{error}</p>}</>}{privateMode ? <p className="notice">Este é um plano de partes privadas. O recebimento e a transferência das partes não reclamadas serão disponibilizados na fase seguinte.</p> : <><p>{nextStep(s)}</p><button disabled={disabled || !canReceive} onClick={() => void action('claim_estate', [u64(s.id)], contracts.vault.contractId)}>{paid(s) ? 'Pagamento concluído' : trust ? 'Receber na conta do trust' : 'Receber no espólio'}</button></>}<p>Se a conta ainda não aceita o ativo, o responsável pela conta deve criar a trustline na carteira de destino antes do recebimento.</p></section>;
+  return <section className="section"><p className="eyebrow">Recebimento</p><h2>O valor segue ao destino registrado.</h2><p>Qualquer carteira pode pagar a taxa. Os ativos só vão para a conta registrada; a carteira que envia não pode escolher outro destino.</p><dl className="detail-list"><dt>Conta de destino</dt><dd className="identifier">{s.estate?.[0] || s.proposal?.account || 'Aguardando proposta dos guardiões'}</dd><dt>Valor disponível</dt><dd>{money(s.vault.balance, s.asset.decimals)} {s.asset.symbol}</dd></dl>{!trust && s.proposal && <><p className="identifier">Documento · {hex(s.proposal.doc_hash)}</p><label htmlFor="receive-document">Conferir uma cópia do documento</label><input id="receive-document" type="file" disabled={disabled} onChange={async e => { const version = ++fileVersion.current; setFileHash(''); setError(''); const f = e.target.files?.[0]; if (!f) return; if (f.size > 25 * 1024 * 1024) { setError('Escolha um documento de até 25 MB.'); return; } try { const digest = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))); if (version === fileVersion.current) setFileHash(digest); } catch { if (version === fileVersion.current) setError('Não foi possível ler o arquivo.'); } }}/>{fileHash && <p role="status">{fileHash === hex(s.proposal.doc_hash) ? '✓ O documento confere.' : 'O documento não confere com a proposta.'}</p>}{error && <p role="alert">{error}</p>}</>}{privateMode ? <p className="notice">Este é um plano de partes privadas. O recebimento e a transferência das partes não reclamadas serão disponibilizados na fase seguinte.</p> : <><p>{nextStep(s)}</p><button disabled={disabled || !canReceive} onClick={() => void action('claim_estate', [u64(s.id)], contracts.vault.contractId)}>{paid(s) ? 'Pagamento concluído' : trust ? 'Receber na conta do trust' : 'Receber no espólio'}</button></>}<p>Se a conta ainda não aceita o ativo, o responsável pela conta deve criar a trustline na carteira de destino antes do recebimento.</p></section>;
 }
 function Create({ wallet, disabled, run, call, progress, complete }: { wallet: string; disabled: boolean; run: (f: () => Promise<void>) => Promise<void>; call: (c: string, m: string, a: Parameters<typeof invoke>[3]) => ReturnType<typeof invoke>; progress: (s: string) => void; complete: (id: string) => Promise<void> }) {
   const [input, setInput] = useState<CreateInput>({ asset: '', value: '', guardians: [''], threshold: 1, inactivity: 90, grace: 30, challenge: 14, trust: '', mode: 'Designated' });
@@ -198,8 +221,19 @@ type EventRow = { id: string; ledger: number; name: string; tx_hash?: string; cl
 function History({ id }: { id: string }) {
   const [events, setEvents] = useState<EventRow[] | null>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => { const controller = new AbortController(); setEvents(null); setFailed(false); const timeout = setTimeout(() => controller.abort(), 10000); fetch(`${import.meta.env.VITE_KEEPER_API || '/api'}/plans/${id}/events`, { signal: controller.signal }).then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(rows => { if (!Array.isArray(rows)) throw new Error(); setEvents(rows); }).catch(() => { if (!controller.signal.aborted) setFailed(true); else setFailed(true); }).finally(() => clearTimeout(timeout)); return () => { clearTimeout(timeout); controller.abort(); }; }, [id]);
+  useEffect(() => {
+    const controller = new AbortController(); let active = true;
+    setEvents(null); setFailed(false);
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    fetch(`${import.meta.env.VITE_KEEPER_API || '/api'}/plans/${id}/events`, { signal: controller.signal })
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(rows => { if (!Array.isArray(rows)) throw new Error(); if (active) setEvents(rows); })
+      .catch(() => { if (active) setFailed(true); })
+      .finally(() => clearTimeout(timeout));
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
+  }, [id]);
   const names: Record<string, string> = { plan_created: 'Plano criado', deposited: 'Depósito no cofre', withdrawn: 'Saque do cofre', checked_in: 'Check-in realizado', grace_started: 'Carência aberta', death_confirmed: 'Falecimento confirmado por guardião', executed: 'Plano executado', released: 'Cofre liberado', estate_proposed: 'Conta do espólio proposta', estate_approved: 'Proposta aprovada por guardião', estate_contested: 'Proposta contestada', claimed_estate: 'Pagamento ao espólio', claimed_zk: 'Parte recebida', swept: 'Restante enviado ao espólio', revoked: 'Plano encerrado', plan_updated: 'Plano atualizado' };
   return <section className="section history"><p className="eyebrow">Registros da rede</p><h2>O caminho até aqui.</h2>{failed ? <p className="notice">O histórico está indisponível. O resumo acima foi consultado diretamente nos contratos; tente consultar o histórico novamente mais tarde.</p> : events === null ? <p role="status">Consultando o histórico…</p> : !events.length ? <p>Nenhum evento foi encontrado pelo indexador. Isso não significa que o plano não tenha histórico na rede.</p> : <ol>{events.map(e => <li key={e.id}><span className="event-date">{e.closed_at ? new Date(e.closed_at).toLocaleString('pt-BR') : `Ledger ${e.ledger}`}</span><div><h3>{names[e.name] || 'Evento do contrato'}</h3>{e.tx_hash && /^[a-f\d]{64}$/i.test(e.tx_hash) ? <Tx hash={e.tx_hash}/> : <a href={`https://stellar.expert/explorer/testnet/ledger/${e.ledger}`} target="_blank" rel="noreferrer">Ver ledger {e.ledger} ↗</a>}</div></li>)}</ol>}<p className="privacy">O histórico depende da cobertura do indexador e pode estar incompleto.</p></section>;
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+export { App, PlanSummary, Owner, Guardian, Estate, Receive, Create };
+if (typeof document !== 'undefined') createRoot(document.getElementById('root')!).render(<App/>);

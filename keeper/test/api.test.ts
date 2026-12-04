@@ -1,9 +1,7 @@
 // Status API against a fake chain: no network.
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { startApi } from "../src/api.ts";
+import { createApiHandler } from "../src/api.ts";
 import { ContractError } from "../src/chain.ts";
 
 const status = { state: 2, last_check_in: 1n, grace_started: 2n, confirmations: ["GA"] };
@@ -24,15 +22,14 @@ async function get(path: string, read: (method: string) => unknown) {
     artifacts: { current: { registry: {}, trigger: {}, vault: {} } },
     chain: { read: async (_id: string, method: string) => read(method) },
   };
-  const server = startApi(keeper, 0);
-  await once(server, "listening");
-  try {
-    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`);
-    return { code: res.status, cors: res.headers.get("access-control-allow-origin"), text: await res.text() };
-  } finally {
-    server.close();
-    server.closeAllConnections();
-  }
+  let code = 0;
+  let headers: Record<string, string> = {};
+  let text = "";
+  await createApiHandler(keeper)({ method: "GET", url: path }, {
+    writeHead(status, nextHeaders) { code = status; headers = nextHeaders; },
+    end(body) { text = body; },
+  });
+  return { code, cors: headers["access-control-allow-origin"], text };
 }
 
 test("api: a plan carries the estate account and proposal, with CORS and without the heirs root", async () => {
@@ -59,4 +56,14 @@ test("api: unknown plan is 404, network failure is 502", async () => {
   assert.equal(missing.cors, "*");
   const down = await get("/plans/1", () => { throw new Error("fetch failed"); });
   assert.equal(down.code, 502);
+});
+
+
+test("api: invalid IDs and suffixes never read a contract", async () => {
+  for (const path of ["/plans/1.5", "/plans/01", "/plans/9007199254740993", "/plans/1/unexpected", "/plans/1/events/extra"]) {
+    let calls = 0;
+    const result = await get(path, () => { calls++; });
+    assert.ok(result.code === 400 || result.code === 404);
+    assert.equal(calls, 0);
+  }
 });
