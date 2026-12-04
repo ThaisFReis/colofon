@@ -8,3 +8,6 @@ tools/heir-tree/target/
 circuits/**/input.json
 keeper/data/
 .env*
+
+# Frontend build output
+app/dist/

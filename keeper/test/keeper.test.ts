@@ -143,3 +143,14 @@ test("sweep is due only for heir plans with a rest after the claim window", () =
   assert.equal(sweepDue(heirs, { ...vault, paid: 100n }, 1500), false);
   assert.equal(sweepDue(heirs, { ...vault, released: false }, 1500), false);
 });
+
+test("event index preserves transaction and timestamp metadata for the public timeline", () => {
+  const db = new Db(":memory:");
+  db.saveEvents([{ id: "event-1", ledger: 123, contractId: "C", name: "estate_proposed", planId: 12n, data: { account: "G" }, txHash: "a".repeat(64), closedAt: "2026-12-04T00:00:00Z" }], "cursor-1", "public-history");
+  const row = db.planEvents(12)[0];
+  assert.equal(row.tx_hash, "a".repeat(64));
+  assert.equal(row.closed_at, "2026-12-04T00:00:00Z");
+  assert.equal(db.get("public-history"), "cursor-1");
+  db.saveEvents([{ id: "event-2", ledger: 124, contractId: "C", name: "checked_in", planId: 12n, data: {} }], "cursor-2", "public-history");
+  assert.equal(db.planEvents(12)[1].tx_hash, null);
+});

@@ -39,6 +39,10 @@ export class Db {
         key TEXT PRIMARY KEY, plan_id INTEGER, action TEXT, status TEXT, tx_hash TEXT, fee TEXT,
         attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, updated_at TEXT);
     `);
+    // Backward-compatible migration: historical rows keep null metadata.
+    const columns = new Set((this.db.prepare("PRAGMA table_info(events)").all() as any[]).map(r => r.name));
+    if (!columns.has("tx_hash")) this.db.exec("ALTER TABLE events ADD COLUMN tx_hash TEXT");
+    if (!columns.has("closed_at")) this.db.exec("ALTER TABLE events ADD COLUMN closed_at TEXT");
   }
 
   get(key: string): string | undefined {
@@ -53,9 +57,9 @@ export class Db {
   saveEvents(events: ChainEvent[], cursor: string, cursorKey: string): void {
     this.db.exec("BEGIN");
     try {
-      const ins = this.db.prepare("INSERT OR IGNORE INTO events(id, ledger, contract_id, name, plan_id, data) VALUES(?,?,?,?,?,?)");
+      const ins = this.db.prepare("INSERT OR IGNORE INTO events(id, ledger, contract_id, name, plan_id, data, tx_hash, closed_at) VALUES(?,?,?,?,?,?,?,?)");
       for (const e of events) {
-        ins.run(e.id, e.ledger, e.contractId, e.name, e.planId === null ? null : Number(e.planId), json(e.data));
+        ins.run(e.id, e.ledger, e.contractId, e.name, e.planId === null ? null : Number(e.planId), json(e.data), e.txHash ?? null, e.closedAt ?? null);
         if (e.name === "plan_created" && e.planId !== null) {
           this.db
             .prepare("INSERT OR IGNORE INTO plans(plan_id, owner, created_ledger, updated_at) VALUES(?,?,?,?)")
