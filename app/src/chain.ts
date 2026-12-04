@@ -1,6 +1,7 @@
 import { Buffer } from 'buffer/';
 import { Account, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, Transaction, TransactionBuilder, scValToNative, rpc, xdr } from '@stellar/stellar-sdk';
 import { getAddress, getNetworkDetails, isConnected, requestAccess, signTransaction } from '@stellar/freighter-api';
+import { AppError, L } from './i18n.ts';
 import artifacts from '../../caatinga.artifacts.json';
 import { submitTracked, recoverTracked, PendingTransaction, type PendingRecord } from './transactions.ts';
 export { PendingTransaction } from './transactions.ts';
@@ -17,38 +18,38 @@ export async function read<T>(contract: string, method: string, args: xdr.ScVal[
   const tx = new TransactionBuilder(new Account(reader, '0'), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET }).addOperation(new Contract(contract).call(method, ...args)).setTimeout(60).build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
-  if (!sim.result) throw new Error('A rede não retornou o resultado da consulta.');
+  if (!sim.result) throw new AppError(L('A rede não retornou o resultado da consulta.', 'The network returned no result for the query.'));
   return scValToNative(sim.result.retval) as T;
 }
 export async function assetInfo(asset: string) {
   const [symbol, decimals, name] = await Promise.all([read<string>(asset, 'symbol'), read<number>(asset, 'decimals'), read<string>(asset, 'name')]);
-  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) throw new Error('Precisão do ativo não suportada.');
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) throw new AppError(L('Precisão do ativo não suportada.', 'Unsupported asset precision.'));
   return { symbol, decimals, classic: classicAsset(name) };
 }
 export async function loadPlan(id: string): Promise<Snapshot> {
   const key = planId(id);
   const plan = await readPlan(key);
   const [[status, vault, proposal, estate], asset] = await Promise.all([readLifecycle(key), assetInfo(plan.config.asset)]);
-  if (![0, 1, 2, 3].includes(status.state)) throw new Error('Estado do plano não reconhecido.');
+  if (![0, 1, 2, 3].includes(status.state)) throw new AppError(L('Estado do plano não reconhecido.', 'Unrecognized plan state.'));
   return { id, plan, status, vault, proposal: proposal ?? null, estate: estate ?? null, asset, at: Date.now() };
 }
 export async function connect() {
   const installed = await isConnected();
-  if (!installed.isConnected || installed.error) throw new Error('Instale ou desbloqueie a Freighter para continuar.');
+  if (!installed.isConnected || installed.error) throw new AppError(L('Instale ou desbloqueie a Freighter para continuar.', 'Install or unlock Freighter to continue.'));
   const access = await requestAccess();
-  if (access.error || !access.address) throw new Error(access.error?.message || 'A carteira não autorizou o acesso.');
+  if (access.error || !access.address) throw access.error?.message ? new Error(access.error.message) : new AppError(L('A carteira não autorizou o acesso.', 'The wallet did not authorize access.'));
   await checkWallet(access.address);
   return access.address;
 }
 async function checkWallet(expected: string) {
   const [account, network] = await Promise.all([getAddress(), getNetworkDetails()]);
-  if (account.error || account.address !== expected) throw new Error('A carteira mudou. Conecte novamente antes de assinar.');
-  if (network.error || network.networkPassphrase !== Networks.TESTNET) throw new Error('Selecione a rede de testes da Stellar na Freighter.');
+  if (account.error || account.address !== expected) throw new AppError(L('A carteira mudou. Conecte novamente antes de assinar.', 'The wallet changed. Connect again before signing.'));
+  if (network.error || network.networkPassphrase !== Networks.TESTNET) throw new AppError(L('Selecione a rede de testes da Stellar na Freighter.', 'Select the Stellar testnet in Freighter.'));
 }
 export async function receipt(record: PendingRecord) {
-  if (record.network && record.network !== Networks.TESTNET) throw new Error('Esta transação pertence a outra rede. Confira o registro na rede de origem.');
+  if (record.network && record.network !== Networks.TESTNET) throw new AppError(L('Esta transação pertence a outra rede. Confira o registro na rede de origem.', 'This transaction belongs to another network. Check it on the original network.'));
   const expected = record.method === 'create_plan' ? contracts.registry.contractId : ['deposit', 'claim_estate', 'claim_zk', 'sweep'].includes(record.method) ? contracts.vault.contractId : contracts.trigger.contractId;
-  if (record.contract && record.contract !== expected) throw new Error('Esta transação pertence a outra versão dos contratos. Confira o explorador antes de continuar.');
+  if (record.contract && record.contract !== expected) throw new AppError(L('Esta transação pertence a outra versão dos contratos. Confira o explorador antes de continuar.', 'This transaction belongs to another version of the contracts. Check the explorer before continuing.'));
   return recoverTracked(record, { storage: localStorage, get: async () => {
     const result = await server.getTransaction(record.hash);
     return { ...result, value: result.status === 'SUCCESS' && result.returnValue ? scValToNative(result.returnValue) : undefined };
@@ -62,33 +63,33 @@ export async function addTrustline(wallet: string, code: string, issuer: string,
   await checkWallet(wallet);
   const tx = new TransactionBuilder(await server.getAccount(wallet), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(Operation.changeTrust({ asset: new Asset(code, issuer) })).setTimeout(180).build();
-  progress('Confira a trustline na Freighter e assine para continuar.');
+  progress(L('Confira a trustline na Freighter e assine para continuar.', 'Review the trustline in Freighter and sign to continue.'));
   const signed = await signTransaction(tx.toXDR(), { networkPassphrase: Networks.TESTNET, address: wallet });
-  if (signed.error || !signed.signedTxXdr) throw new Error(signed.error?.message || 'Assinatura cancelada.');
+  if (signed.error || !signed.signedTxXdr) throw signed.error?.message ? new Error(signed.error.message) : new AppError(L('Assinatura cancelada.', 'Signature cancelled.'));
   await checkWallet(wallet);
   const signedTx = TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET);
   if (!(signedTx instanceof Transaction) || !Buffer.from(signedTx.hash()).equals(Buffer.from(tx.hash()))) {
-    throw new Error('A carteira retornou uma transação diferente da preparada. Nada foi enviado.');
+    throw new AppError(L('A carteira retornou uma transação diferente da preparada. Nada foi enviado.', 'The wallet returned a transaction different from the prepared one. Nothing was sent.'));
   }
   const sent = await server.sendTransaction(signedTx);
-  if (sent.status === 'ERROR') throw new Error('A rede recusou a trustline. Confira o XLM da conta e tente novamente.');
-  progress('Enviando para a rede… aguardando confirmação.');
+  if (sent.status === 'ERROR') throw new AppError(L('A rede recusou a trustline. Confira o XLM da conta e tente novamente.', 'The network refused the trustline. Check the account\'s XLM and try again.'));
+  progress(L('Enviando para a rede… aguardando confirmação.', 'Sending to the network… waiting for confirmation.'));
   const done = await server.pollTransaction(sent.hash, { attempts: 30 });
-  if (done.status !== 'SUCCESS') throw new Error('A trustline não foi confirmada. Confira a carteira antes de tentar de novo.');
+  if (done.status !== 'SUCCESS') throw new AppError(L('A trustline não foi confirmada. Confira a carteira antes de tentar de novo.', 'The trustline was not confirmed. Check the wallet before trying again.'));
 }
 export async function invoke(wallet: string, contract: string, method: string, args: xdr.ScVal[], progress: (s: string) => void) {
   await checkWallet(wallet);
-  progress('Preparando a transação e conferindo as regras do plano…');
+  progress(L('Preparando a transação e conferindo as regras do plano…', 'Preparing the transaction and checking the plan rules…'));
   const account = await server.getAccount(wallet);
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET }).addOperation(new Contract(contract).call(method, ...args)).setTimeout(180).build();
   const prepared = await server.prepareTransaction(tx);
-  progress('Confira a transação na Freighter e assine para continuar.');
+  progress(L('Confira a transação na Freighter e assine para continuar.', 'Review the transaction in Freighter and sign to continue.'));
   const signed = await signTransaction(prepared.toXDR(), { networkPassphrase: Networks.TESTNET, address: wallet });
-  if (signed.error || !signed.signedTxXdr) throw new Error(signed.error?.message || 'Assinatura cancelada.');
+  if (signed.error || !signed.signedTxXdr) throw signed.error?.message ? new Error(signed.error.message) : new AppError(L('Assinatura cancelada.', 'Signature cancelled.'));
   await checkWallet(wallet);
   const signedTx = TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET);
   if (!(signedTx instanceof Transaction) || !Buffer.from(signedTx.hash()).equals(Buffer.from(prepared.hash()))) {
-    throw new Error('A carteira retornou uma transação diferente da preparada. Nada foi enviado.');
+    throw new AppError(L('A carteira retornou uma transação diferente da preparada. Nada foi enviado.', 'The wallet returned a transaction different from the prepared one. Nothing was sent.'));
   }
   const hash = Array.from(signedTx.hash(), n => n.toString(16).padStart(2, '0')).join('');
   const latest = await server.getLatestLedger();
@@ -100,7 +101,7 @@ export async function invoke(wallet: string, contract: string, method: string, a
   return submitTracked(record, { storage: localStorage,
     send: () => server.sendTransaction(signedTx),
     poll: async () => {
-      progress('Enviando para a rede… aguardando confirmação.');
+      progress(L('Enviando para a rede… aguardando confirmação.', 'Sending to the network… waiting for confirmation.'));
       const done = await server.pollTransaction(hash, { attempts: 30 });
       return { status: done.status, value: done.status === 'SUCCESS' && done.returnValue ? scValToNative(done.returnValue) : undefined };
     }

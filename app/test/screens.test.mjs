@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { PlanSummary, Owner, Guardian, Estate, Receive, Heir, Create } from '../.qa/main.js';
+import { PlanSummary, Owner, Guardian, Estate, Receive, Heir, Create, setLang } from '../.qa/main.js';
 const base = () => ({ id: '12', plan: { owner: 'GOWNER', config: { asset: 'CASSET', destination: ['Designated'], guardians: ['GA', 'GB', 'GC'], threshold: 2, inactivity_secs: 7776000n, grace_secs: 2592000n, challenge_secs: 1209600n, claim_window_secs: 31536000n } }, status: { state: 0, last_check_in: 1796342400n, grace_started: 1796342400n, confirmations: [] }, vault: { balance: 10000000000n, frozen: 0n, paid: 0n, released: false, released_at: 0n, swept: false }, proposal: null, estate: null, asset: { symbol: 'TUSDC', decimals: 7 }, at: 1796342400000 });
 const action = async () => { throw new Error('SSR must not send a transaction'); };
 const render = (Screen, data, wallet = '', extras = {}) => renderToStaticMarkup(createElement(Screen, { data, wallet, disabled: false, action, ...extras }));
@@ -57,4 +57,22 @@ test('T15 opens only for an executed private plan, and T18 sweeps only after the
   assert.match(render(Receive, s), /<button>Enviar o restante ao espólio/);
   s.vault.swept = true; s.vault.paid = s.vault.frozen; s.vault.balance = 0n;
   assert.match(render(Receive, s), /já foi enviado ao espólio/);
+});
+test('every screen renders in English with no Portuguese left behind', () => {
+  globalThis.localStorage = { getItem: () => null };
+  setLang('en');
+  try {
+    const s = base();
+    const html = [render(PlanSummary, s), render(Owner, s, 'GOWNER')];
+    s.status.state = 1; html.push(render(Owner, s), render(Guardian, s, 'GA', { designate: action }));
+    s.status.state = 2; s.vault.released = true; s.vault.frozen = s.vault.balance;
+    s.proposal = { account: 'GESTATE', doc_hash: new Uint8Array(32).fill(7), approvals: ['GA'], ready_at: 0n };
+    html.push(render(PlanSummary, s), render(Estate, s, 'GB'), render(Receive, s), render(Heir, s, '', { run: action, progress: action }));
+    s.plan.config.destination = ['Heirs', 1n]; s.vault.released_at = 1n;
+    html.push(render(PlanSummary, s), render(Receive, s), render(Heir, s, 'GHEIR', { run: action, progress: action }));
+    html.push(renderToStaticMarkup(createElement(Create, { wallet: '', disabled: false, run: action, call: action, progress: action, complete: action })));
+    const text = html.join(' ').replace(/<[^>]*>/g, ' ');
+    assert.match(text, /two signatures/);
+    assert.doesNotMatch(text, /[ãõçáéíóúâêô]|\b(plano|conta|cofre|herdeiros?|titular|prazo|espólio|não|você|de|da|com|para|que)\b/i);
+  } finally { setLang('pt'); }
 });

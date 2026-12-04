@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toPlan, classicAsset, amount, money, nextStep, paid, planId, explain, type Snapshot } from '../src/domain.ts';
+import { AppError, detectLang, setLang } from '../src/i18n.ts';
 const base = (): Snapshot => ({ id: '12', plan: { owner: 'owner', config: { asset: 'asset', destination: ['Designated'], guardians: ['a', 'b', 'c'], threshold: 2, inactivity_secs: 90n, grace_secs: 30n, challenge_secs: 14n, claim_window_secs: 365n } }, status: { state: 0, last_check_in: 100n, grace_started: 0n, confirmations: [] }, vault: { balance: 1000n, frozen: 0n, paid: 0n, released: false, released_at: 0n, swept: false }, proposal: null, estate: null, asset: { symbol: 'TUSDC', decimals: 7 }, at: 0 });
 test('amounts remain exact beyond Number precision and reject ambiguous input', () => {
   assert.equal(amount('1234567890123456789,1234567', 7), 12345678901234567891234567n);
@@ -47,4 +48,35 @@ test('destinations from the generated bindings keep their value', () => {
   const read = (destination: { tag: string; values?: unknown[] }) => toPlan({ owner: 'G', config: { ...config, destination } }).config.destination;
   assert.deepEqual(read({ tag: 'Designated', values: undefined }), ['Designated']);
   assert.deepEqual(read({ tag: 'Heirs', values: [7n] }), ['Heirs', 7n]);
+});
+
+test('English changes the wording and the number format, and never reads "1,000" as 1', () => {
+  setLang('en');
+  try {
+    assert.equal(money(12345678901n, 7), '1,234.5678901');
+    assert.equal(amount('1000.5', 7), 10005000000n);
+    assert.throws(() => amount('1,000', 7), /thousands separator/);
+    const s = base(); assert.match(nextStep(s, 150), /Next check-in/);
+    s.status.state = 1; s.status.grace_started = 200n; s.status.confirmations = ['a'];
+    assert.match(nextStep(s, 215), /1 guardian confirmation still needed/);
+    assert.match(explain(new Error('Error(Contract, #312)')), /proposal has changed/);
+    // App messages that mention the network or a cancellation are not rewritten.
+    assert.equal(explain(new AppError('The network refused the submission.')), 'The network refused the submission.');
+    assert.match(explain(new Error('User rejected')), /signature was cancelled/);
+  } finally { setLang('pt'); }
+});
+
+test('the link wins over the saved language, which wins over the browser', () => {
+  assert.equal(detectLang('?lang=en', 'pt', 'pt-BR'), 'en');
+  assert.equal(detectLang('', 'pt', 'en-US'), 'pt');
+  assert.equal(detectLang('?lang=fr', null, 'pt-PT'), 'pt');
+  assert.equal(detectLang('', null, 'es-AR'), 'en');
+});
+
+test('in Portuguese a dotted thousand is refused, not read as a small decimal', () => {
+  for (const value of ['1.000', '12.500', '1.000.000']) assert.throws(() => amount(value, 7), /separador de milhar/);
+  assert.equal(amount('1000', 7), 10000000000n);
+  assert.equal(amount('1,000', 7), 10000000n);
+  assert.equal(amount('0.125', 7), 1250000n);
+  assert.equal(amount('1.5', 7), 15000000n);
 });
