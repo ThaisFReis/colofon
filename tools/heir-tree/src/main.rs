@@ -4,6 +4,7 @@
 //! the same host function code the contract uses on-chain.
 //!
 //!   heir-tree plan  --plan-id <u64> --heirs <bps:ADDRESS,bps:ADDRESS,...> --out <plan.json>
+//!                   [--forced-heirs <ADDRESS,...>]   (warns if together they get less than half)
 //!   heir-tree input --plan <plan.json> --heir <i> --out <input.json>
 //!                   [--recipient <G...|C...>]   (another recipient: simulates a leaked secret)
 //!                   [--tamper root|bps|nullifier|recipient_hash]
@@ -119,6 +120,14 @@ fn args() -> (String, HashMap<String, String>) {
     (cmd, map)
 }
 
+/// Brazilian forced heirship (Civil Code arts. 1.845-1.846): descendants,
+/// ascendants and the spouse are owed half of the estate. Returns the bps that go to
+/// them. It only sees this plan, not the rest of the estate, so it can only warn.
+/// The list stays off-chain: on the contract it would expose the family.
+fn forced_share(heirs: &[(u32, String)], forced: &[&str]) -> u32 {
+    heirs.iter().filter(|(_, r)| forced.contains(&r.as_str())).map(|(b, _)| b).sum()
+}
+
 fn main() {
     let (cmd, a) = args();
     let env = env();
@@ -133,6 +142,17 @@ fn main() {
                 })
                 .collect();
             assert_eq!(heirs.iter().map(|h| h.0).sum::<u32>(), 10_000, "bps must sum to 10000");
+            if let Some(list) = a.get("forced-heirs") {
+                let forced: Vec<&str> = list.split(',').map(str::trim).collect();
+                let share = forced_share(&heirs, &forced);
+                if share < 5_000 {
+                    eprintln!(
+                        "warning: the forced heirs listed receive {share} of 10000 bps in this plan; Brazilian law \
+                         reserves half of the estate for them (Civil Code arts. 1.845-1.846). Check with a lawyer \
+                         whether the rest of the estate covers it."
+                    );
+                }
+            }
             let secrets: Vec<U256> = heirs.iter().map(|_| random_secret(&env)).collect();
             let leaves: Vec<U256> = secrets
                 .iter()
@@ -241,6 +261,14 @@ mod tests {
             }
             assert_eq!(cur, levels[DEPTH][0]);
         }
+    }
+
+    #[test]
+    fn forced_share_counts_only_the_listed_heirs() {
+        let heirs = [(4_000, H0.to_string()), (6_000, H1.to_string())];
+        assert_eq!(forced_share(&heirs, &[H0]), 4_000);
+        assert_eq!(forced_share(&heirs, &[H0, H1]), 10_000);
+        assert_eq!(forced_share(&heirs, &["GSOMEONEELSE"]), 0);
     }
 
     #[test]

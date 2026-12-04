@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { estateContents, keygen, open, seal } from "./seal.mjs";
+import { envelope, estateContents, keygen, kitContents, open, seal } from "./seal.mjs";
 
 const plan = {
   plan_id: "7",
@@ -63,6 +63,17 @@ test("a browser can open the package with WebCrypto", async () => {
     { name: "AES-GCM", iv: bytes(pkg.nonce), additionalData: Buffer.from(pkg.format) },
     key, Buffer.concat([bytes(pkg.data), bytes(pkg.tag)]));
   assert.deepEqual(JSON.parse(Buffer.from(clear).toString("utf8")), contents);
+});
+
+test("a kit carries only its own heir's secret", () => {
+  const input = { plan_id: "7", secret: plan.heirs[1].secret, path_elements: ["1"] };
+  const kit = kitContents(plan, 1, input, { contract: "CREGISTRY", network: "testnet" });
+  assert.equal(kit.recipient, "GHEIRTWO");
+  assert.ok(!JSON.stringify(kit).includes(plan.heirs[0].secret));
+  assert.ok(!envelope(kit).includes(plan.heirs[0].secret) && envelope(kit).includes("GHEIRTWO"));
+  const k = keygen();
+  assert.deepEqual(open(seal(kit, k.publicKey), k.privateKeyPem), kit);
+  assert.throws(() => kitContents(plan, 2, input, {}), /no heir 2/);
 });
 
 test("a malformed public key is refused", () => {
