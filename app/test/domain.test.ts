@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classicAsset, amount, money, nextStep, paid, planId, explain, type Snapshot } from '../src/domain.ts';
+import { toPlan, classicAsset, amount, money, nextStep, paid, planId, explain, type Snapshot } from '../src/domain.ts';
 const base = (): Snapshot => ({ id: '12', plan: { owner: 'owner', config: { asset: 'asset', destination: ['Designated'], guardians: ['a', 'b', 'c'], threshold: 2, inactivity_secs: 90n, grace_secs: 30n, challenge_secs: 14n, claim_window_secs: 365n } }, status: { state: 0, last_check_in: 100n, grace_started: 0n, confirmations: [] }, vault: { balance: 1000n, frozen: 0n, paid: 0n, released: false, released_at: 0n, swept: false }, proposal: null, estate: null, asset: { symbol: 'TUSDC', decimals: 7 }, at: 0 });
 test('amounts remain exact beyond Number precision and reject ambiguous input', () => {
   assert.equal(amount('1234567890123456789,1234567', 7), 12345678901234567891234567n);
@@ -40,4 +40,11 @@ test('only classic assets expose an issuer, and the trustline error does not bla
   assert.deepEqual(classicAsset(`TUSDC:${issuer}`), { code: 'TUSDC', issuer });
   for (const name of ['native', 'My Token', 'TUSDC:notanaddress']) assert.equal(classicAsset(name), null);
   assert.match(explain(new Error('HostError: Error(Contract, #13)')), /sua carteira.*conta de destino/);
+});
+
+test('destinations from the generated bindings keep their value', () => {
+  const config = base().plan.config;
+  const read = (destination: { tag: string; values?: unknown[] }) => toPlan({ owner: 'G', config: { ...config, destination } }).config.destination;
+  assert.deepEqual(read({ tag: 'Designated', values: undefined }), ['Designated']);
+  assert.deepEqual(read({ tag: 'Heirs', values: [7n] }), ['Heirs', 7n]);
 });

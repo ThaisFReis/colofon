@@ -4,12 +4,15 @@ import { getAddress, getNetworkDetails, isConnected, requestAccess, signTransact
 import artifacts from '../../caatinga.artifacts.json';
 import { submitTracked, recoverTracked, PendingTransaction, type PendingRecord } from './transactions.ts';
 export { PendingTransaction } from './transactions.ts';
-import { planId, classicAsset, type Snapshot, type Plan, type Status, type Vault, type Proposal } from './domain';
+import { planId, classicAsset, type Snapshot } from './domain';
 (globalThis as unknown as { Buffer: typeof Buffer }).Buffer = Buffer;
 export const contracts = artifacts.networks.testnet.contracts;
-export const server = new rpc.Server(import.meta.env?.VITE_RPC_URL || 'https://soroban-testnet.stellar.org');
+import { RPC_URL, readPlan, readLifecycle } from './contracts.ts';
+export { isNullifierUsed } from './contracts.ts';
+export const server = new rpc.Server(RPC_URL);
 const reader = Keypair.random().publicKey(); // Public simulation source only; no private key is stored or used.
 import { u64 } from './config.ts';
+/** Token (SAC) queries only: the asset is chosen per plan and has no generated binding. */
 export async function read<T>(contract: string, method: string, args: xdr.ScVal[] = []): Promise<T> {
   const tx = new TransactionBuilder(new Account(reader, '0'), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET }).addOperation(new Contract(contract).call(method, ...args)).setTimeout(60).build();
   const sim = await server.simulateTransaction(tx);
@@ -23,12 +26,9 @@ export async function assetInfo(asset: string) {
   return { symbol, decimals, classic: classicAsset(name) };
 }
 export async function loadPlan(id: string): Promise<Snapshot> {
-  const args = [u64(planId(id))];
-  const plan = await read<Plan>(contracts.registry.contractId, 'get_plan', args);
-  const [status, vault, proposal, estate, asset] = await Promise.all([
-    read<Status>(contracts.trigger.contractId, 'state', args), read<Vault>(contracts.vault.contractId, 'plan_state', args),
-    read<Proposal | null>(contracts.trigger.contractId, 'estate_proposal', args), read<[string, Uint8Array] | null>(contracts.trigger.contractId, 'estate_of', args), assetInfo(plan.config.asset)
-  ]);
+  const key = planId(id);
+  const plan = await readPlan(key);
+  const [[status, vault, proposal, estate], asset] = await Promise.all([readLifecycle(key), assetInfo(plan.config.asset)]);
   if (![0, 1, 2, 3].includes(status.state)) throw new Error('Estado do plano não reconhecido.');
   return { id, plan, status, vault, proposal: proposal ?? null, estate: estate ?? null, asset, at: Date.now() };
 }

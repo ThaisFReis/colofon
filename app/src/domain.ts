@@ -4,6 +4,11 @@ export type Status = { state: number; last_check_in: bigint; grace_started: bigi
 export type Vault = { balance: bigint; frozen: bigint; paid: bigint; released: boolean; released_at: bigint; swept: boolean };
 export type Proposal = { account: string; doc_hash: Uint8Array; approvals: string[]; ready_at: bigint };
 export type Snapshot = { id: string; plan: Plan; status: Status; vault: Vault; proposal: Proposal | null; estate: [string, Uint8Array] | null; asset: { symbol: string; decimals: number; classic?: { code: string; issuer: string } | null }; at: number };
+export type BindingPlan = { owner: string; config: Omit<Config, 'destination'> & { destination: { tag: string; values?: readonly unknown[] } } };
+/** The generated bindings describe a Rust enum as `{ tag, values }`; the app uses `[tag, ...values]`. */
+export function toPlan({ owner, config }: BindingPlan): Plan {
+  return { owner, config: { ...config, destination: [config.destination.tag, ...(config.destination.values ?? [])] } };
+}
 export const stateNames = ['Ativo', 'Carência', 'Executado', 'Encerrado'];
 /** A classic asset's contract reports `name()` as `CODE:ISSUER`; other tokens do not. */
 export function classicAsset(name: string): { code: string; issuer: string } | null {

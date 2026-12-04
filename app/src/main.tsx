@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { nativeToScVal } from '@stellar/stellar-sdk';
 import { amount, date, explain, hex, money, nextStep, paid, planId, short, stateNames, sweepBlock, type Snapshot } from './domain';
-import { addTrustline, address, assetInfo, configScVal, connect, contracts, depositArgs, hashArg, invoke, loadPlan, PendingTransaction, read, receipt, u64, validAccount, validateCreate, type CreateInput } from './chain';
+import { addTrustline, address, assetInfo, configScVal, connect, contracts, depositArgs, hashArg, invoke, isNullifierUsed, loadPlan, PendingTransaction, read, receipt, u64, validAccount, validateCreate, type CreateInput } from './chain';
 import { checkClaim, claimArgs, parseProof, type HeirProof } from './claim.ts';
 import { FinalTransactionError, readPending, type PendingRecord } from './transactions.ts';
 import logo from '../../site/assets/colofon.svg';
@@ -222,7 +221,7 @@ function Heir({ data: s, wallet, disabled, action, run, progress }: ScreenProps 
     if (!proof) throw new Error('Carregue os arquivos da prova.');
     if (!validAccount(recipient) && !/^C[A-Z2-7]{55}$/.test(recipient)) throw new Error('Informe a conta que a prova paga.');
     const value = checkClaim(proof, { id: s.id, root: root as bigint, frozen: s.vault.frozen, paid: s.vault.paid }, recipient);
-    if (await read<boolean>(contracts.vault.contractId, 'is_nullifier_used', [u64(s.id), nativeToScVal(proof.nullifier, { type: 'u256' })])) throw new Error('Esta parte já foi recebida.');
+    if (await isNullifierUsed(BigInt(s.id), proof.nullifier)) throw new Error('Esta parte já foi recebida.');
     try { await read<bigint>(s.plan.config.asset, 'balance', [address(recipient)]); }
     catch (e) { if (/#13\b/.test(String(e))) setNeedsTrust(true); throw e; }
     setReady(value); progress('Prova conferida. Revise o valor e a conta antes de assinar.');
