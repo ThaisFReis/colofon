@@ -1,85 +1,74 @@
-# Colofon · app (fase 1)
+# Colofon · app (phase 1)
 
-React + Vite, com seis telas: consulta pública (T3), titular/check-in (T4), criação (T5), confirmação de óbito (T12), designação (T13) e recebimento pelo espólio (T18). Visual baseado na landing aprovada, sem alterações nos arquivos de `site/`.
+React + Vite, six screens: public plan page (T3), owner and check-in (T4), plan creation (T5), death
+confirmation (T12), estate designation (T13) and payment to the estate (T18). The look follows the
+landing page; `site/` is not changed. The interface is in Portuguese (pt-BR) only for now.
 
-## Executar
+## Run
 
-Node 24+:
+Node 24+, and the [Freighter](https://www.freighter.app/) extension set to **testnet** to sign.
 
 ```sh
 cd app
-npm install
+npm ci
 npm run dev -- --port 5173
 ```
 
-Abra http://127.0.0.1:5173. A navegação e o número do plano ficam no fragmento da URL, por exemplo `/#tela=publico&plano=1`. Para criar um plano, conecte Freighter na **testnet**. A aplicação nunca solicita uma chave privada.
+Open http://127.0.0.1:5173. The screen and plan number live in the URL fragment, for example
+`/#tela=publico&plano=1` (screens: `publico`, `titular`, `criar`, `confirmar`, `designar`,
+`receber`). The app never asks for a private key.
 
-Os IDs vêm de `../caatinga.artifacts.json`, seção testnet. As leituras usam simulação sem assinatura. A assinatura e o envio utilizam Freighter, com conferência de conta e passphrase antes e depois da assinatura. Estado e elegibilidade são consultados novamente pelo contrato na simulação da ação.
+Contract IDs come from `../caatinga.artifacts.json` (testnet). Reads use simulation without a
+signature. Signing goes through Freighter, with the account and network checked before and after, and
+the signed transaction must be the one that was prepared. Token symbol, precision and issuer come
+from the asset contract; amounts are integers.
 
-A consulta inclui `estate_proposal` e `estate_of`: exige contratos com essas funções publicados. Este trabalho não faz deploy nem migra os contratos. Metadados do ativo (símbolo/precisão) vêm do contrato SAC; os valores são calculados com inteiros.
+## History
 
-### Preview local sem dependência da carteira
+Plan data does not depend on the keeper. The history uses `/api/plans/:id/events`, proxied in
+development to `http://127.0.0.1:8787`: start the keeper (see its README) to see events. Without it
+the app says the history is unavailable and still shows the on-chain summary. Rows indexed before the
+keeper stored transaction hashes show only the ledger.
 
-O ambiente de desenvolvimento desta entrega não conseguiu acessar o registry npm nem abrir sockets locais. Para permitir revisão local, as dependências disponíveis foram ligadas por symlinks a instalações já presentes na máquina. Esses links são locais e ignorados pelo Git; use `npm install` em uma instalação limpa.
+## Configuration
 
-A dependência Freighter não estava disponível no cache. Enquanto ela não for instalada, é possível visualizar e consultar planos com:
+- `VITE_RPC_URL`: **testnet** RPC, default `https://soroban-testnet.stellar.org`.
+- `VITE_KEEPER_API`: history API, default `/api`. If it is on another origin, the keeper must allow it
+  (`CORS_ORIGIN`).
+- `VITE_SITE_URL`: landing page address. By default Vite serves a copy of `site/` under `/site/`, and
+  the build copies it to `dist/site/`.
 
-```sh
-cd /home/dalekthai/Documentos/Workspace/Bounties/Caatinga/heranca-fase1
-COLOFON_PREVIEW=1 /home/dalekthai/.nvm/versions/node/v24.14.1/bin/node app/node_modules/vite/bin/vite.js app --port 5173 --host 127.0.0.1
-```
+The `/api` proxy exists only in development; in production, proxy it or set `VITE_KEEPER_API`.
 
-`COLOFON_PREVIEW=1` substitui exclusivamente a integração da carteira por uma mensagem de indisponibilidade. Não simula conexão, assinatura, saldo ou transação. Não use esse modo para validar o ciclo financeiro. Não há dados fictícios exibidos como dados reais.
+## Recovering a transaction
 
-## Histórico
+The hash and method of a signed contract call are stored locally **before** it is sent. If the
+response is lost or confirmation takes too long, new actions are blocked and the app offers to look the
+hash up; nothing is resubmitted automatically. The ID of a new plan is saved before the deposit, so a
+failed deposit can be resumed from the owner screen instead of creating another plan.
 
-As leituras do plano não dependem do keeper. O histórico usa `/api/plans/:id/events`, com proxy de desenvolvimento para `http://127.0.0.1:8787`. Inicie o keeper conforme seu README se desejar eventos. Sem keeper, o app informa que o histórico está indisponível e mantém o resumo da rede.
-
-O indexador passa a guardar `txHash` e `ledgerClosedAt`; linhas históricas sem metadados mostram o ledger, sem inventar hashes ou datas. O banco existente recebe duas colunas opcionais. A cobertura histórica continua limitada ao que foi indexado.
-
-## Configuração
-
-- `VITE_RPC_URL`: RPC **de testnet**, padrão `https://soroban-testnet.stellar.org`.
-- `VITE_KEEPER_API`: endereço da API de histórico, padrão `/api`. Se externo, o servidor precisa permitir a origem.
-- `VITE_SITE_URL`: endereço da landing. No padrão, Vite serve uma cópia das páginas existentes em `/site/`; o build copia `site/` para `dist/site/` sem editar o original.
-
-Para hospedar sob subdiretório, configurar `VITE_SITE_URL` para a landing desejada. Em produção, configurar proxy `/api` para o keeper ou definir `VITE_KEEPER_API`; o proxy de Vite é apenas de desenvolvimento.
-
-## Recuperação de transações
-
-O hash e o método da transação assinada são guardados localmente **antes** do envio. Se a resposta do envio se perder ou a confirmação demorar, novas ações ficam bloqueadas e o app oferece consulta do hash. Não reenvia criação ou depósito automaticamente. Uma transação não encontrada exige conferir o explorador; não há botão que descarte uma transação possivelmente pendente.
-
-O ID do plano criado é persistido antes do depósito. Se o depósito falhar ou a página for fechada, o painel permite consultar o saldo e realizar um depósito separado. A recuperação de criação pendente usa o valor retornado pela transação confirmada.
-
-## Validação
+## Checks
 
 ```sh
-npm test
-npm run build
+npm test            # domain, argument encoding, transaction recovery (no network)
+npm run test:ui     # server-side rendering of the six screens
+npm run build       # type check and production build
 ```
 
-Na raiz do projeto, a regressão do keeper é `node --test keeper/test/*.test.ts` (Node 24).
+`npm run build:preview` builds without the wallet package, for environments that cannot install it.
+It does not simulate a wallet and must not be used to validate anything that signs.
 
-Na sessão inicial, passaram os testes de domínio, a regressão do keeper, a checagem TypeScript e o build **com a carteira indisponível em modo preview**. O SDK local do Vite é 8.2.1; o manifesto solicita 8.3.8 e precisa de instalação limpa e lockfile quando o npm estiver acessível. Não houve QA visual no navegador, integração real com Freighter ou transação enviada por essas telas. O ciclo completo ainda não deve ser considerado entregue.
+### Verified on testnet (2026-12-04)
 
-## Fora desta fase
+With Freighter, by hand: create and deposit, check-in, extra deposit, death confirmation, estate
+designation and payment to the estate
+([`3020d6ea…`](https://stellar.expert/explorer/testnet/tx/3020d6ea7a8001628ae82aa6b76133b1e8d179cf49f17b1391d535fd57c6166e)).
+The plan used for the last three steps was created from the command line with periods of minutes.
 
-Geração de kit/prova ZK, `sweep` pela interface, edição, encerramento, saque, notificações e relatório PDF. Na criação, há instruções mínimas para testamento e compartilhamento da consulta pública; a entrega cifrada completa é posterior. No recebimento, a trustline deve ser criada pelo responsável na carteira de destino.
+Not tested by hand: contest and proposal replacement, trust destination, the "create trustline"
+button, a cancelled signature, switching account or network, small screens and keyboard navigation.
 
-## Continuação de 04/12 · recuperação e verificações locais
+## Not in this phase
 
-- A criação confirmada salva o ID antes de limpar o registro pendente, inclusive quando a resposta do envio se perde.
-- Uma transação expirada só libera novas tentativas quando o RPC confirma `NOT_FOUND`, reteve toda a janela de validade e já fechou um ledger posterior ao vencimento. Registros antigos sem esses metadados permanecem bloqueados até confirmação.
-- A recuperação usa o plano e o papel da transação original. Não consulta um número digitado posteriormente como se fosse o plano da operação.
-- A troca de plano/carteira limpa as confirmações e as leituras de arquivo; respostas antigas do histórico não sobrescrevem uma consulta mais recente.
-- O painel do titular fica em leitura após execução/encerramento; durante a carência, mostra o prazo correspondente em terracota.
-
-`npm run test:ui` compila uma versão SSR com a carteira indisponível e verifica o HTML das seis telas. Isso confere campos, estados, destinatário, privacidade e bloqueios iniciais de ações; **não** comprova layout no navegador, cliques nem integração com a extensão.
-
-As rotas da API são testadas pelo mesmo handler usado pelo servidor HTTP. Assim os testes de resposta, CORS, privacidade e plano inexistente não precisam abrir uma porta. A abertura real do servidor continua sem validação neste ambiente.
-
-**Keeper:** além de fornecer o histórico, ele abre a carência e executa planos elegíveis. Para acompanhar o ciclo automático, execute o keeper conforme `keeper/README.md`, com uma identidade e RPC de testnet. Sem ele, um plano não muda apenas porque a página ficou aberta: outro chamador precisa enviar as ações permitidas pelo contrato.
-
-A declaração mínima da API da carteira fica em `preview/`, incluída apenas por `tsconfig.preview.json`. O build normal precisa dos tipos do pacote oficial instalado; não usa essa declaração como substituto. `npm run build:preview` verifica e compila explicitamente o preview sem carteira.
-
-Também há testes da codificação XDR: destino espólio e trust, quórum, prazos em segundos, IDs `u64`, valores `i128` e hash do documento como bytes. Os testes financeiros locais usam transportes simulados; não movimentam ativos.
+Heir kit and ZK proof, `sweep` from the interface, editing, closing, withdrawal, notifications and the
+PDF report.
