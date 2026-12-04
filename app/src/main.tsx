@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { nativeToScVal } from '@stellar/stellar-sdk';
 import { amount, date, explain, hex, money, nextStep, paid, planId, short, stateName, sweepBlock, type Snapshot } from './domain';
-import { addTrustline, address, assetInfo, configScVal, connect, contracts, depositArgs, hashArg, invoke, loadPlan, PendingTransaction, read, receipt, u64, validAccount, validateCreate, type CreateInput } from './chain';
+import { addTrustline, address, assetInfo, configScVal, connect, contracts, depositArgs, hashArg, invoke, isNullifierUsed, loadPlan, PendingTransaction, read, receipt, u64, validAccount, validateCreate, type CreateInput } from './chain';
 import { checkClaim, claimArgs, parseProof, type HeirProof } from './claim.ts';
 import { FinalTransactionError, readPending, type PendingRecord } from './transactions.ts';
 import { AppError, detectLang, L, LANG_KEY, lang, locale, setLang, type Lang } from './i18n.ts';
@@ -244,7 +243,7 @@ function Heir({ data: s, wallet, disabled, action, run, progress }: ScreenProps 
     if (!proof) throw new AppError(L('Carregue os arquivos da prova.', 'Load the proof files.'));
     if (!validAccount(recipient) && !/^C[A-Z2-7]{55}$/.test(recipient)) throw new AppError(L('Informe a conta que a prova paga.', 'Enter the account the proof pays.'));
     const value = checkClaim(proof, { id: s.id, root: root as bigint, frozen: s.vault.frozen, paid: s.vault.paid }, recipient);
-    if (await read<boolean>(contracts.vault.contractId, 'is_nullifier_used', [u64(s.id), nativeToScVal(proof.nullifier, { type: 'u256' })])) throw new AppError(L('Esta parte já foi recebida.', 'This share has already been claimed.'));
+    if (await isNullifierUsed(BigInt(s.id), proof.nullifier)) throw new AppError(L('Esta parte já foi recebida.', 'This share has already been claimed.'));
     try { await read<bigint>(s.plan.config.asset, 'balance', [address(recipient)]); }
     catch (e) { if (/#13\b/.test(String(e))) setNeedsTrust(true); throw e; }
     setReady(value); progress(L('Prova conferida. Revise o valor e a conta antes de assinar.', 'Proof checked. Review the amount and account before signing.'));

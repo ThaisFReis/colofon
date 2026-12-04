@@ -5,6 +5,11 @@ export type Status = { state: number; last_check_in: bigint; grace_started: bigi
 export type Vault = { balance: bigint; frozen: bigint; paid: bigint; released: boolean; released_at: bigint; swept: boolean };
 export type Proposal = { account: string; doc_hash: Uint8Array; approvals: string[]; ready_at: bigint };
 export type Snapshot = { id: string; plan: Plan; status: Status; vault: Vault; proposal: Proposal | null; estate: [string, Uint8Array] | null; asset: { symbol: string; decimals: number; classic?: { code: string; issuer: string } | null }; at: number };
+export type BindingPlan = { owner: string; config: Omit<Config, 'destination'> & { destination: { tag: string; values?: readonly unknown[] } } };
+/** The generated bindings describe a Rust enum as `{ tag, values }`; the app uses `[tag, ...values]`. */
+export function toPlan({ owner, config }: BindingPlan): Plan {
+  return { owner, config: { ...config, destination: [config.destination.tag, ...(config.destination.values ?? [])] } };
+}
 export const stateName = (state: number) => [L('Ativo', 'Active'), L('Carência', 'Grace period'), L('Executado', 'Executed'), L('Encerrado', 'Closed')][state];
 /** A classic asset's contract reports `name()` as `CODE:ISSUER`; other tokens do not. */
 export function classicAsset(name: string): { code: string; issuer: string } | null {
@@ -17,7 +22,9 @@ export function planId(value: string): bigint {
 }
 export function amount(value: string, decimals: number): bigint {
   // A comma is the decimal mark in Portuguese only: in English "1,000" must not become 1.
-  const normalized = lang() === 'pt' ? value.trim().replace(',', '.') : value.trim();
+  // In Portuguese "1.000" means a thousand: refuse it instead of reading it as 1.
+  const thousands = lang() === 'pt' && /^[1-9]\d{0,2}(\.\d{3})+$/.test(value.trim());
+  const normalized = thousands ? '' : lang() === 'pt' ? value.trim().replace(',', '.') : value.trim();
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18 || !/^\d+(\.\d+)?$/.test(normalized)) throw new AppError(L('Informe um valor positivo, sem separador de milhar.', 'Enter a positive amount, without a thousands separator.'));
   const [whole, fraction = ''] = normalized.split('.');
   if (fraction.length > decimals) throw new AppError(L(`Use no máximo ${decimals} casas decimais.`, `Use at most ${decimals} decimal places.`));

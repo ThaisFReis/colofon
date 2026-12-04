@@ -28,8 +28,12 @@ Open http://127.0.0.1:5173. The screen and plan number live in the URL fragment,
 `/#tela=publico&plano=1` (screens: `publico`, `titular`, `criar`, `confirmar`, `designar`,
 `parte`, `receber`). The app never asks for a private key.
 
-Contract IDs come from `../caatinga.artifacts.json` (testnet). Reads use simulation without a
-signature. Signing goes through Freighter, with the account and network checked before and after, and
+Contract IDs come from `../caatinga.artifacts.json` (testnet). Contract reads go through
+[`@caatinga/client`](https://caatinga.xyz/docs/client/caatinga-client) with the bindings in
+`../bindings` (`src/contracts.ts`); they need no wallet. Token queries use plain simulation, since each
+plan chooses its asset. Signing does not use the client: `src/chain.ts` journals every transaction
+before sending it. `package.json` overrides the client's optional Freighter peer (see
+[`../docs/friction-log.md`](../docs/friction-log.md)). Signing goes through Freighter, with the account and network checked before and after, and
 the signed transaction must be the one that was prepared. Token symbol, precision and issuer come
 from the asset contract; amounts are integers.
 
