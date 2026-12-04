@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { amount, money, nextStep, paid, planId, explain, type Snapshot } from '../src/domain.ts';
+import { classicAsset, amount, money, nextStep, paid, planId, explain, type Snapshot } from '../src/domain.ts';
 const base = (): Snapshot => ({ id: '12', plan: { owner: 'owner', config: { asset: 'asset', destination: ['Designated'], guardians: ['a', 'b', 'c'], threshold: 2, inactivity_secs: 90n, grace_secs: 30n, challenge_secs: 14n, claim_window_secs: 365n } }, status: { state: 0, last_check_in: 100n, grace_started: 0n, confirmations: [] }, vault: { balance: 1000n, frozen: 0n, paid: 0n, released: false, released_at: 0n, swept: false }, proposal: null, estate: null, asset: { symbol: 'TUSDC', decimals: 7 }, at: 0 });
 test('amounts remain exact beyond Number precision and reject ambiguous input', () => {
   assert.equal(amount('1234567890123456789,1234567', 7), 12345678901234567891234567n);
@@ -33,4 +33,11 @@ test('contract errors are explained in plain language', () => {
   assert.match(explain(new Error('Error(Contract, #312)')), /proposta mudou/);
   assert.match(explain(new Error('Error(Contract, #302)')), /não existe/);
   assert.match(explain(new Error('User rejected')), /cancelada/);
+});
+
+test('only classic assets expose an issuer, and the trustline error does not blame one side', () => {
+  const issuer = 'GCAJBEN3CR55G6RCJCNENX5NT6PJOFE7JBT5O5VGKQ75VVZJ27CJWZZM';
+  assert.deepEqual(classicAsset(`TUSDC:${issuer}`), { code: 'TUSDC', issuer });
+  for (const name of ['native', 'My Token', 'TUSDC:notanaddress']) assert.equal(classicAsset(name), null);
+  assert.match(explain(new Error('HostError: Error(Contract, #13)')), /sua carteira.*conta de destino/);
 });

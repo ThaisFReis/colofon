@@ -5,6 +5,11 @@ export type Vault = { balance: bigint; frozen: bigint; paid: bigint; released: b
 export type Proposal = { account: string; doc_hash: Uint8Array; approvals: string[]; ready_at: bigint };
 export type Snapshot = { id: string; plan: Plan; status: Status; vault: Vault; proposal: Proposal | null; estate: [string, Uint8Array] | null; asset: { symbol: string; decimals: number }; at: number };
 export const stateNames = ['Ativo', 'Carência', 'Executado', 'Encerrado'];
+/** A classic asset's contract reports `name()` as `CODE:ISSUER`; other tokens do not. */
+export function classicAsset(name: string): { code: string; issuer: string } | null {
+  const m = /^([A-Za-z0-9]{1,12}):(G[A-Z2-7]{55})$/.exec(name);
+  return m ? { code: m[1], issuer: m[2] } : null;
+}
 export function planId(value: string): bigint {
   if (!/^[1-9]\d*$/.test(value) || BigInt(value) > 18446744073709551615n) throw new Error('Informe um número de plano válido.');
   return BigInt(value);
@@ -48,7 +53,7 @@ export function nextStep(s: Snapshot, now = Math.floor(Date.now() / 1000)): stri
   return `Prazo de contestação: ${date(p.ready_at)}. Atualize a consulta ao fim do prazo.`;
 }
 export const errors: Record<number, string> = {
-  13: 'A conta de destino ainda não aceita este ativo. Crie a trustline na carteira do destino.',
+  13: 'Falta a trustline deste ativo. No depósito, é a sua carteira que precisa aceitá-lo; no recebimento, é a conta de destino.',
   104: 'O valor precisa ser positivo.', 105: 'O saldo do cofre é insuficiente.', 106: 'O cofre já foi liberado.', 107: 'O plano ainda não foi executado.',
   115: 'Não há saldo a receber.', 116: 'O espólio ainda não está designado ou está no prazo de contestação.', 117: 'O prazo dos herdeiros terminou.', 118: 'O prazo dos herdeiros ainda está aberto.',
   202: 'Este plano não existe nesta rede.', 206: 'Confira os guardiões: de 1 a 10, sem repetição e diferentes do titular.', 207: 'Confira o número de confirmações.', 208: 'Os prazos precisam ser positivos.', 209: 'O plano só pode ser editado enquanto estiver ativo.',

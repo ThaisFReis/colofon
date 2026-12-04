@@ -1,10 +1,10 @@
 import { Buffer } from 'buffer/';
-import { Account, BASE_FEE, Contract, Keypair, Networks, Transaction, TransactionBuilder, scValToNative, rpc, xdr } from '@stellar/stellar-sdk';
+import { Account, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, Transaction, TransactionBuilder, scValToNative, rpc, xdr } from '@stellar/stellar-sdk';
 import { getAddress, getNetworkDetails, isConnected, requestAccess, signTransaction } from '@stellar/freighter-api';
 import artifacts from '../../caatinga.artifacts.json';
 import { submitTracked, recoverTracked, PendingTransaction, type PendingRecord } from './transactions.ts';
 export { PendingTransaction } from './transactions.ts';
-import { planId, type Snapshot, type Plan, type Status, type Vault, type Proposal } from './domain';
+import { planId, classicAsset, type Snapshot, type Plan, type Status, type Vault, type Proposal } from './domain';
 (globalThis as unknown as { Buffer: typeof Buffer }).Buffer = Buffer;
 export const contracts = artifacts.networks.testnet.contracts;
 export const server = new rpc.Server(import.meta.env?.VITE_RPC_URL || 'https://soroban-testnet.stellar.org');
@@ -18,9 +18,9 @@ export async function read<T>(contract: string, method: string, args: xdr.ScVal[
   return scValToNative(sim.result.retval) as T;
 }
 export async function assetInfo(asset: string) {
-  const [symbol, decimals] = await Promise.all([read<string>(asset, 'symbol'), read<number>(asset, 'decimals')]);
+  const [symbol, decimals, name] = await Promise.all([read<string>(asset, 'symbol'), read<number>(asset, 'decimals'), read<string>(asset, 'name')]);
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) throw new Error('Precisão do ativo não suportada.');
-  return { symbol, decimals };
+  return { symbol, decimals, classic: classicAsset(name) };
 }
 export async function loadPlan(id: string): Promise<Snapshot> {
   const args = [u64(planId(id))];
@@ -53,6 +53,28 @@ export async function receipt(record: PendingRecord) {
     const result = await server.getTransaction(record.hash);
     return { ...result, value: result.status === 'SUCCESS' && result.returnValue ? scValToNative(result.returnValue) : undefined };
   } });
+}
+/**
+ * Lets the wallet hold a classic asset. Not journaled like contract calls: signing
+ * a second changeTrust for the same asset is harmless.
+ */
+export async function addTrustline(wallet: string, code: string, issuer: string, progress: (s: string) => void) {
+  await checkWallet(wallet);
+  const tx = new TransactionBuilder(await server.getAccount(wallet), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(Operation.changeTrust({ asset: new Asset(code, issuer) })).setTimeout(180).build();
+  progress('Confira a trustline na Freighter e assine para continuar.');
+  const signed = await signTransaction(tx.toXDR(), { networkPassphrase: Networks.TESTNET, address: wallet });
+  if (signed.error || !signed.signedTxXdr) throw new Error(signed.error?.message || 'Assinatura cancelada.');
+  await checkWallet(wallet);
+  const signedTx = TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET);
+  if (!(signedTx instanceof Transaction) || !Buffer.from(signedTx.hash()).equals(Buffer.from(tx.hash()))) {
+    throw new Error('A carteira retornou uma transação diferente da preparada. Nada foi enviado.');
+  }
+  const sent = await server.sendTransaction(signedTx);
+  if (sent.status === 'ERROR') throw new Error('A rede recusou a trustline. Confira o XLM da conta e tente novamente.');
+  progress('Enviando para a rede… aguardando confirmação.');
+  const done = await server.pollTransaction(sent.hash, { attempts: 30 });
+  if (done.status !== 'SUCCESS') throw new Error('A trustline não foi confirmada. Confira a carteira antes de tentar de novo.');
 }
 export async function invoke(wallet: string, contract: string, method: string, args: xdr.ScVal[], progress: (s: string) => void) {
   await checkWallet(wallet);
