@@ -1,6 +1,6 @@
 # Compliance and risk assumptions
 
-Version of 01/12/2026, for testnet. This document summarizes legal research with sources; **it is not
+Version of 04/12/2026, for testnet. This document summarizes legal research with sources; **it is not
 a legal opinion**. The points in the section "Only a lawyer can settle" need legal advice in Brazil and the US
 before any use with real money.
 
@@ -11,7 +11,10 @@ before any use with real money.
 2. **Unilateral and revocable act.** The plan is declared by the owner alone, who can change or
    cancel it while it is active. The heirs do not sign or accept anything during the owner's lifetime.
 3. **Estate account (conta do espólio) by default.** Released funds go to an account controlled by the
-   estate administrator (inventariante) in Brazil or the executor in the US, and by the heirs. Direct distribution is the exception.
+   estate administrator (inventariante) in Brazil or the executor in the US, and by the heirs. Because
+   that person is only appointed after the death, the guardians designate the account then (see
+   "Designation after death"). A revocable living trust can be fixed in advance. Direct distribution is
+   the exception, and unclaimed shares go to the estate account.
 4. **Non-custodial.** No team member holds a key over the funds, chooses guardians or
    charges a fee on the amount held. Maintenance functions (`start_grace`, `execute`, `bump`) can be
    called by anyone.
@@ -19,13 +22,32 @@ before any use with real money.
    authorized provider of their choice. The app shows options; it does not act as an intermediary.
 6. **Testnet.** Test assets only. No real funds.
 
+## Designation after death
+
+| Element | What it is | What it is not |
+| --- | --- | --- |
+| Who designates | The owner's guardians, by the plan's quorum, only after execution | A court. The contracts do not know whether anyone was appointed |
+| Document hash | SHA-256 of the document that gives authority over the account (termo de compromisso de inventariante, BR; letters testamentary, US). The file never goes on-chain | A verification. Nothing checks the file's content, authenticity or that it names that account; anyone holding a copy can compare the hash |
+| Contest window | Any guardian can drop the proposal before it is final | A remedy for heirs, who have no on-chain role. Their remedy is in court, against persons, not against the transaction |
+| Finality | After the window the account cannot be changed | Reversible by a later court order |
+
+Consequences:
+
+- **Colluding guardians** who reach the quorum, with nobody contesting, can name their own account. The
+  owner should choose guardians who are not all interested in the estate; for mainnet, consider
+  requiring the estate administrator's own signature.
+- **Timing.** The appointment can take weeks. The funds wait in the Vault; nothing expires for estate plans.
+- **Unclaimed shares** (direct distribution) go to the estate account after the claim window, so they
+  enter the probate inventory instead of staying locked. An heir who missed the window must then claim
+  from the estate. The window should be long enough for that not to be a trap.
+
 ## Brazil
 
 ### Succession
 
 | Topic | Status | Consequence for the product |
 | --- | --- | --- |
-| Saisine (CC art. 1.784) and 50% forced heirship share (legítima) (arts. 1.845–1.846) | Confirmed | The inheritance passes to the heirs at death and must go through the probate inventory. The app warns when the split violates the forced heirship share |
+| Saisine (CC art. 1.784) and 50% forced heirship share (legítima) (arts. 1.845–1.846) | Confirmed | The inheritance passes to the heirs at death and must go through the probate inventory. The `heir-tree` command-line tool warns when the forced heirs it is given get less than half of the plan; it cannot see the rest of the estate |
 | **Ban on succession pacts (pacto sucessório) (CC art. 426)**: "the inheritance of a living person cannot be the object of a contract" | Confirmed; scope debated in legal scholarship | Hence assumption 2: the plan is a unilateral and revocable declaration, with no acceptance by the heirs |
 | **Form of the will** (arts. 1.857 and 1.862) | Confirmed | Paying the heirs directly according to the plan may be read as a last-will disposition without legal form. Direct distribution only with a public will (testamento público) that provides for it, or after a formal partition (formal de partilha) or a court-approved settlement (acordo homologado) |
 | Collation and advance on the forced heirship share (colação, adiantamento de legítima) (arts. 544, 2.002) | Confirmed in a secondary source | Unequal payments go into the report so the partition (partilha) can account for them |
@@ -60,7 +82,7 @@ BCB statement confirms it. What increases the risk, and how the product responds
 
 | Factor | Risk | Design response |
 | --- | --- | --- |
-| Conversion to reais via an anchor | High (exchange and foreign exchange, Res. 521) | Outside the app; the heir uses an authorized provider on their own |
+| Conversion to reais via an anchor | High (exchange and foreign exchange, Res. 521) | Outside the app; the heir uses an authorized provider on their own. `keeper/tools/anchor-withdraw.mjs` is a testnet demonstration against Stellar's test anchor, not a service |
 | Admin key with upgrade | High (control of an instrument) | Testnet: single admin, documented. Mainnet: multisig with a timelock, without the team as sole signer, or immutable contracts |
 | Keeper operated by the team | Medium | Public functions; anyone can run the keeper (open source) |
 | Fee on the amount held | Medium | Do not charge on the amount held in custody |
@@ -70,8 +92,17 @@ BCB statement confirms it. What increases the risk, and how the product responds
 ### LGPD
 
 No personal data is kept on-chain in plain text: the heirs appear only as a Merkle root.
-Hashes can still be pseudonymized personal data. Off-chain data about heirs and guardians
-is encrypted and under the owner's control; record the legal basis and processing before mainnet.
+Hashes, including the hash of the appointing document, can still be pseudonymized personal data.
+Off-chain:
+
+- the heir list and the heir kits are encrypted by `tools/seal` and stay under the owner's control
+  (a printed kit is **not** encrypted);
+- `plan.json`, which holds every heir secret, is a local file with owner-only permissions, not encrypted;
+- **e-mail notices are optional, and then whoever runs the keeper holds the contacts in a plain file.**
+  That operator processes personal data: it needs a legal basis, consent from the guardians and a way
+  to delete it.
+
+Record the legal basis and processing before mainnet.
 
 ## United States
 

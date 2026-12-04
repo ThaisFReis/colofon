@@ -12,6 +12,8 @@ contracts, wiring, and errors that cross the boundary. Risks of the ZK flow are 
 | **Incompatible data format** | The Registry gains a field in `PlanConfig` and is updated with `ctg upgrade`; the Trigger and the Vault, still on the old format, fail to decode the `Plan` (Soroban structs are maps with fixed keys). | All contracts use the types from the `heranca-types` crate: a change breaks the build of all of them at the same time. Operational rule: if `heranca-types` changes, run `ctg upgrade` on all four in the same window and run `ctg regression`/`npm test`. New fields only with a default value, or in a new versioned struct. |
 | **Malicious or buggy upgrade** | A compromised admin replaces the Trigger's WASM with one that calls `vault.release` on any plan, or the verifier's with one that accepts any proof. | Testnet: single admin (the deploy identity). Mainnet: multisig admin with a timelock, notice to owners and an exit right (`revoke` + `withdraw`) before the upgrade takes effect; or contracts frozen after the audit. |
 | **New ID breaks the wiring** | `ctg deploy --upgrade` gives the Trigger a new ID, but the Registry and the Vault still point to the old one (`set_trigger` does not swap). | To change code, use `ctg upgrade` (same ID, wiring preserved). A new ID for a dependency requires redeploying whatever depends on it: that is what we did when introducing the Trigger (`ctg deploy --upgrade` on the whole graph, with history in `caatinga.artifacts.json`). |
+| **Trigger upgrade redirects estate payments** | The Vault pays whatever account `trigger.estate_of` returns. A replaced Trigger could name any account, without touching the Vault. | Same admin controls as above. The Trigger is as sensitive as the Vault: an audit and a timelock must cover both. |
+| **`estate_of` changes its signature** | The Trigger is upgraded and returns another type; the Vault fails to decode it and `claim_estate`/`sweep` revert. | Safe failure (nothing moves). Types come from the shared crates; upgrade both in the same window. |
 | **Circuit key changes** | Changing the circuit produces a new verification key; old proofs stop being valid and the verifier must be updated. | `ctg zk build --embed-vk` → `ctg build verifier` → `ctg upgrade verifier` (same ID). `ctg status` flags when the key has changed since the last proof. |
 
 ## 2. Reentrancy
@@ -42,6 +44,27 @@ calling `vault.release`; the Vault writes `paid`, `balance` (and the nullifier o
 The negative tests require a **host authorization** failure (`Err(Err(_))`), not a contract rule
 error, so they do not pass by accident.
 
+### The Vault depends on the Trigger to pay estates
+
+Before v2 the Vault only took one order from the Trigger (`release`). Now it also **asks** it who the
+estate account is, in `claim_estate` and `sweep`:
+
+| What the Trigger answers | What the Vault does | Test |
+| --- | --- | --- |
+| `None` (not executed, no proposal, or contest window still open) | `EstateNotReady` (#116); the balance stays | `estate_not_ready_before_window_or_without_threshold` |
+| An account | Pays `frozen − paid` to it; the caller cannot choose another | `designated_estate_pays_after_threshold_and_challenge_window` |
+| The call itself fails (instance archived, not linked) | The transaction reverts | — |
+
+The designation rules (who may propose, quorum, contest window) live only in the Trigger. The Vault
+does not re-check them, so a bug there is a bug in who gets paid. Failure modes of the designation
+itself, none of which the contracts resolve:
+
+- **Wrong or lost final account.** After `ready_at` it cannot be changed. A claim pays it; if nobody
+  holds its key, the funds are gone, and if it cannot receive the asset (no trustline) they stay in the
+  Vault until it can.
+- **One guardian can stall.** Any single guardian may contest, or propose again and reset the
+  approvals, as long as no proposal is final.
+
 ## 4. Wiring
 
 - **Window between deploy and wire:** before `ctg wire`, the Registry has no Trigger
@@ -62,9 +85,9 @@ it came from. In the tests, SAC error 11 (deauthorized balance) was read as the 
 | Range | Contract |
 | --- | --- |
 | 1–13 | SAC (asset) |
-| 101–115 | Vault |
+| 101–119 | Vault |
 | 201–210 | Registry |
-| 301–308 | Trigger |
+| 301–312 | Trigger |
 
 ## 6. The asset as a dependency
 
