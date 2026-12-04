@@ -43,7 +43,7 @@ const keeper = new Keeper(artifacts, chain, db, log, {
 });
 
 const port = Number(env.PORT ?? 8787);
-const api = startApi(keeper, port);
+const api = startApi(keeper, port, env.CORS_ORIGIN ?? "*");
 const intervalMs = Number(env.INTERVAL_MS ?? 10_000);
 log.info("keeper_started", { network, rpc: rpcUrl, keeper: keypair.publicKey(), port, interval_ms: intervalMs });
 

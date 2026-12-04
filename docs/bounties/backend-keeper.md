@@ -66,7 +66,7 @@ on its own [`29e6edec…`](https://stellar.expert/explorer/testnet/tx/29e6edec37
 
 ## Tests
 
-`cd keeper && npm test` — 12 tests, no network: decision per state (deadline, warning, grace,
+`cd keeper && npm test` — 15 tests, no network: decision per state (deadline, warning, grace,
 threshold, invalid guardian), contract error extraction, backoff, no retry on contract errors,
 action idempotency, reprocessed events don't duplicate, WASM/ID changes in artifacts, broken
 artifacts file, and no resend after an accepted transaction.
