@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - uses: stellar/stellar-cli@v28.0.0
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            contracts/*/target
+            tools/heir-tree/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.toml') }}
+      - name: Install circom 2.2.2
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$HOME/.local/bin/circom" https://github.com/iden3/circom/releases/download/v2.2.2/circom-linux-amd64
+          chmod +x "$HOME/.local/bin/circom"
+      - run: npm ci
+      - run: npm ci
+        working-directory: keeper
+      # Only the witness generator is needed by the tests. No ceremony runs here,
+      # so the committed verification key and proof fixtures stay as they are.
+      - name: Compile the circuit
+        run: |
+          mkdir -p .artifacts/zk/heir_membership
+          circom circuits/heir_membership/main.circom --wasm --prime bls12381 -o .artifacts/zk/heir_membership
+      - run: npm test
+
+  testnet:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - uses: stellar/stellar-cli@v28.0.0
+      - run: npm ci
+      - name: Throwaway testnet identity (read-only use)
+        run: stellar keys generate ci --network testnet --fund
+      # Never deploys: CI has no authority over the published contracts.
+      - name: Regression recipe (build, bindings, smoke)
+        run: npx ctg regression --network testnet --source ci --skip-test --skip-deploy
+      - name: Doctor and smoke
+        run: npx ctg ci run --network testnet --source ci
