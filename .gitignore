@@ -4,7 +4,7 @@ target
 .demo/
 tools/heir-tree/target/
 
-# entradas de prova contêm o segredo do herdeiro
+# proof inputs contain the heir's secret
 circuits/**/input.json
 keeper/data/
 .env*

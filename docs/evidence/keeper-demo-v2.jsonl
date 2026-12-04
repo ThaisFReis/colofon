@@ -1,0 +1,108 @@
+
+> heranca-keeper@0.1.0 start
+> node --no-warnings src/main.ts
+
+{"t":"2026-12-04T02:14:51.709Z","level":"info","event":"artifacts_loaded","network":"testnet","contracts":{"verifier":{"contractId":"CDPWXTHIWDVX54EKMDI6HA3Y3GDAQ3YCPR4RR4SZUSBG5HQ4FU7P743O","wasmHash":"25adf4c5df0ccbdacc8310938210809d9b0b6213a44da5bfca46cf66c8ba9807","deployedAt":"2026-12-02T00:40:59.001Z"},"registry":{"contractId":"CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5","wasmHash":"731f2062bcd92135250a2b39197fe25676d668e5d6f257d62f69f970c567cd72","deployedAt":"2026-12-04T02:09:48.240Z"},"vault":{"contractId":"CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H","wasmHash":"de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5","deployedAt":"2026-12-04T02:10:13.382Z"},"trigger":{"contractId":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","wasmHash":"f52c44b88c8d507716087258e772bf4089fa102e7ff6e0f22b5d9543caafd14c","deployedAt":"2026-12-04T02:10:38.740Z"}}}
+{"t":"2026-12-04T02:14:51.826Z","level":"info","event":"keeper_started","network":"testnet","rpc":"http://127.0.0.1:8001","keeper":"GAFNMQCTFSRIBH7GCVZ7JJ6JNXYC73SH4VSBQR3YV242VZGWHGELHFVA","port":8787,"interval_ms":5000}
+{"t":"2026-12-04T02:15:27.632Z","level":"warn","event":"retry","what":"getEvents","attempt":1,"delay_ms":398,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:28.038Z","level":"warn","event":"retry","what":"getEvents","attempt":2,"delay_ms":1059,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:29.103Z","level":"warn","event":"retry","what":"getEvents","attempt":3,"delay_ms":2483,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:31.589Z","level":"warn","event":"retry","what":"getEvents","attempt":4,"delay_ms":4127,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:35.723Z","level":"error","event":"tick_failed","at":"2026-12-04T02:15:35.723Z","error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:37.630Z","level":"warn","event":"retry","what":"getEvents","attempt":1,"delay_ms":547,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:38.179Z","level":"warn","event":"retry","what":"getEvents","attempt":2,"delay_ms":1109,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:39.292Z","level":"warn","event":"retry","what":"getEvents","attempt":3,"delay_ms":2090,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:41.387Z","level":"warn","event":"retry","what":"getEvents","attempt":4,"delay_ms":3623,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:45.016Z","level":"error","event":"tick_failed","at":"2026-12-04T02:15:45.016Z","error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:47.635Z","level":"warn","event":"retry","what":"getEvents","attempt":1,"delay_ms":448,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:48.086Z","level":"warn","event":"retry","what":"getEvents","attempt":2,"delay_ms":1126,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:15:49.218Z","level":"warn","event":"retry","what":"getEvents","attempt":3,"delay_ms":1863,"error":"Request failed with status code 503"}
+{"t":"2026-12-04T02:16:02.863Z","level":"info","event":"event","name":"checked_in","plan_id":"1","ledger":6065334}
+{"t":"2026-12-04T02:16:02.863Z","level":"info","event":"event","name":"plan_created","plan_id":"1","ledger":6065334}
+{"t":"2026-12-04T02:16:02.863Z","level":"info","event":"event","name":"deposited","plan_id":"1","ledger":6065337}
+{"t":"2026-12-04T02:16:02.863Z","level":"info","event":"event","name":"grace_started","plan_id":"1","ledger":6065344}
+{"t":"2026-12-04T02:16:02.863Z","level":"info","event":"event","name":"death_confirmed","plan_id":"1","ledger":6065346}
+{"t":"2026-12-04T02:16:02.863Z","level":"info","event":"event","name":"death_confirmed","plan_id":"1","ledger":6065349}
+{"t":"2026-12-04T02:16:02.863Z","level":"info","event":"event","name":"released","plan_id":"1","ledger":6065357}
+{"t":"2026-12-04T02:16:02.863Z","level":"info","event":"event","name":"executed","plan_id":"1","ledger":6065357}
+{"t":"2026-12-04T02:16:07.881Z","level":"info","event":"event","name":"claimed_zk","plan_id":"1","ledger":6065361}
+{"t":"2026-12-04T02:16:07.881Z","level":"info","event":"event","name":"claimed_zk","plan_id":"1","ledger":6065365}
+{"t":"2026-12-04T02:16:07.881Z","level":"info","event":"event","name":"checked_in","plan_id":"2","ledger":6065373}
+{"t":"2026-12-04T02:16:07.881Z","level":"info","event":"event","name":"plan_created","plan_id":"2","ledger":6065373}
+{"t":"2026-12-04T02:16:07.882Z","level":"info","event":"event","name":"deposited","plan_id":"2","ledger":6065375}
+{"t":"2026-12-04T02:16:08.872Z","level":"info","event":"tx_sent","method":"start_grace","contract":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","tx":"235b63dd99c17f71738b5761a7d0e5faf9869b77552f74d8f253597fd3f267c4"}
+{"t":"2026-12-04T02:16:13.737Z","level":"info","event":"action_done","plan_id":2,"action":"start_grace","tx":"235b63dd99c17f71738b5761a7d0e5faf9869b77552f74d8f253597fd3f267c4","fee":"4134"}
+{"t":"2026-12-04T02:16:14.300Z","level":"info","event":"tx_sent","method":"bump","contract":"CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5","tx":"3b68524103b2c7a93a235ba2c440492212febffaa74abda4f39f6f5c02564005"}
+{"t":"2026-12-04T02:16:18.013Z","level":"info","event":"bump_done","plan_id":2,"contract":"registry","tx":"3b68524103b2c7a93a235ba2c440492212febffaa74abda4f39f6f5c02564005","fee":"1827"}
+{"t":"2026-12-04T02:16:18.532Z","level":"info","event":"tx_sent","method":"bump","contract":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","tx":"c075bd151d73c0cce976ce5c6a90592aaeb54da0f81a61c4078984b7724273fe"}
+{"t":"2026-12-04T02:16:23.236Z","level":"info","event":"bump_done","plan_id":2,"contract":"trigger","tx":"c075bd151d73c0cce976ce5c6a90592aaeb54da0f81a61c4078984b7724273fe","fee":"533823648"}
+{"t":"2026-12-04T02:16:23.662Z","level":"info","event":"tx_sent","method":"bump","contract":"CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H","tx":"d1da0bb3428bc69f1e7ef1506ea36836739895702a59354e2f2c4cbdcdb0f488"}
+{"t":"2026-12-04T02:16:28.351Z","level":"info","event":"bump_done","plan_id":2,"contract":"vault","tx":"d1da0bb3428bc69f1e7ef1506ea36836739895702a59354e2f2c4cbdcdb0f488","fee":"605124999"}
+{"t":"2026-12-04T02:16:38.084Z","level":"info","event":"event","name":"grace_started","plan_id":"2","ledger":6065385}
+{"t":"2026-12-04T02:16:38.084Z","level":"info","event":"event","name":"death_confirmed","plan_id":"2","ledger":6065388}
+{"t":"2026-12-04T02:16:38.084Z","level":"info","event":"event","name":"death_confirmed","plan_id":"2","ledger":6065390}
+{"t":"2026-12-04T02:17:03.945Z","level":"info","event":"artifact_change","at":"2026-12-04T02:17:03.945Z","contract":"trigger","kind":"wasm_upgraded","from":"f52c44b88c8d507716087258e772bf4089fa102e7ff6e0f22b5d9543caafd14c","to":"c9d9b9ac3805c23e8b34a35655c97c6827fae24c5f16ed9b4fff5e170339dfaa"}
+{"t":"2026-12-04T02:17:15.875Z","level":"info","event":"tx_sent","method":"execute","contract":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","tx":"64b5434f378bac271fc64ab5860f9e4dd4ecdb43afd3dc9cd362e9639dfc1bc5"}
+{"t":"2026-12-04T02:17:18.315Z","level":"info","event":"action_done","plan_id":2,"action":"execute","tx":"64b5434f378bac271fc64ab5860f9e4dd4ecdb43afd3dc9cd362e9639dfc1bc5","fee":"6484"}
+{"t":"2026-12-04T02:17:22.863Z","level":"info","event":"event","name":"released","plan_id":"2","ledger":6065398}
+{"t":"2026-12-04T02:17:22.863Z","level":"info","event":"event","name":"executed","plan_id":"2","ledger":6065398}
+{"t":"2026-12-04T02:17:42.891Z","level":"info","event":"event","name":"estate_proposed","plan_id":"2","ledger":6065402}
+{"t":"2026-12-04T02:17:42.892Z","level":"info","event":"event","name":"estate_approved","plan_id":"2","ledger":6065402}
+{"t":"2026-12-04T02:17:54.872Z","level":"info","event":"event","name":"estate_approved","plan_id":"2","ledger":6065404}
+{"t":"2026-12-04T02:18:39.572Z","level":"info","event":"keeper_stopping","signal":"SIGTERM"}
+
+> heranca-keeper@0.1.0 start
+> node --no-warnings src/main.ts
+
+{"t":"2026-12-04T02:19:33.708Z","level":"info","event":"artifacts_loaded","network":"testnet","contracts":{"verifier":{"contractId":"CDPWXTHIWDVX54EKMDI6HA3Y3GDAQ3YCPR4RR4SZUSBG5HQ4FU7P743O","wasmHash":"25adf4c5df0ccbdacc8310938210809d9b0b6213a44da5bfca46cf66c8ba9807","deployedAt":"2026-12-02T00:40:59.001Z"},"registry":{"contractId":"CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5","wasmHash":"731f2062bcd92135250a2b39197fe25676d668e5d6f257d62f69f970c567cd72","deployedAt":"2026-12-04T02:09:48.240Z"},"vault":{"contractId":"CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H","wasmHash":"de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5","deployedAt":"2026-12-04T02:10:13.382Z"},"trigger":{"contractId":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","wasmHash":"c9d9b9ac3805c23e8b34a35655c97c6827fae24c5f16ed9b4fff5e170339dfaa","deployedAt":"2026-12-04T02:17:03.737Z"}}}
+{"t":"2026-12-04T02:19:33.713Z","level":"info","event":"keeper_started","network":"testnet","rpc":"https://soroban-testnet.stellar.org","keeper":"GAFNMQCTFSRIBH7GCVZ7JJ6JNXYC73SH4VSBQR3YV242VZGWHGELHFVA","port":8787,"interval_ms":5000}
+{"t":"2026-12-04T02:19:36.278Z","level":"info","event":"event","name":"claimed_estate","plan_id":"2","ledger":6065420}
+{"t":"2026-12-04T02:19:51.610Z","level":"info","event":"event","name":"checked_in","plan_id":"3","ledger":6065428}
+{"t":"2026-12-04T02:19:51.611Z","level":"info","event":"event","name":"plan_created","plan_id":"3","ledger":6065428}
+{"t":"2026-12-04T02:19:52.565Z","level":"info","event":"tx_sent","method":"bump","contract":"CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5","tx":"295a68b3c729e2234e78ab9a4916237e0db02b050456ff0da01c61c0aa3fdd54"}
+{"t":"2026-12-04T02:19:54.626Z","level":"info","event":"keeper_stopping","signal":"SIGTERM"}
+
+> heranca-keeper@0.1.0 start
+> node --no-warnings src/main.ts
+
+{"t":"2026-12-04T02:20:01.306Z","level":"info","event":"artifacts_loaded","network":"testnet","contracts":{"verifier":{"contractId":"CDPWXTHIWDVX54EKMDI6HA3Y3GDAQ3YCPR4RR4SZUSBG5HQ4FU7P743O","wasmHash":"25adf4c5df0ccbdacc8310938210809d9b0b6213a44da5bfca46cf66c8ba9807","deployedAt":"2026-12-02T00:40:59.001Z"},"registry":{"contractId":"CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5","wasmHash":"731f2062bcd92135250a2b39197fe25676d668e5d6f257d62f69f970c567cd72","deployedAt":"2026-12-04T02:09:48.240Z"},"vault":{"contractId":"CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H","wasmHash":"de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5","deployedAt":"2026-12-04T02:10:13.382Z"},"trigger":{"contractId":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","wasmHash":"c9d9b9ac3805c23e8b34a35655c97c6827fae24c5f16ed9b4fff5e170339dfaa","deployedAt":"2026-12-04T02:17:03.737Z"}}}
+{"t":"2026-12-04T02:20:01.310Z","level":"info","event":"keeper_started","network":"testnet","rpc":"https://soroban-testnet.stellar.org","keeper":"GAFNMQCTFSRIBH7GCVZ7JJ6JNXYC73SH4VSBQR3YV242VZGWHGELHFVA","port":8787,"interval_ms":5000}
+{"t":"2026-12-04T02:20:02.769Z","level":"info","event":"tx_sent","method":"bump","contract":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","tx":"c8abe32918e58d6ce726006ba1a820e7491d98bddc09113193b105e562128e2b"}
+{"t":"2026-12-04T02:20:08.558Z","level":"info","event":"bump_done","plan_id":3,"contract":"trigger","tx":"c8abe32918e58d6ce726006ba1a820e7491d98bddc09113193b105e562128e2b","fee":"532396816"}
+{"t":"2026-12-04T02:20:08.981Z","level":"info","event":"tx_sent","method":"bump","contract":"CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H","tx":"8a2228dca3d37864b8544776f7af2bdee7701ade790d916b9082bc57638abf19"}
+{"t":"2026-12-04T02:20:13.613Z","level":"info","event":"bump_done","plan_id":3,"contract":"vault","tx":"8a2228dca3d37864b8544776f7af2bdee7701ade790d916b9082bc57638abf19","fee":"2365"}
+{"t":"2026-12-04T02:20:22.040Z","level":"info","event":"tx_sent","method":"start_grace","contract":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","tx":"0b2fb7a06c1236de3a72df6851b1c7d9ca08a03a422e2266be85a2e3c930ab30"}
+{"t":"2026-12-04T02:20:28.928Z","level":"info","event":"action_done","plan_id":3,"action":"start_grace","tx":"0b2fb7a06c1236de3a72df6851b1c7d9ca08a03a422e2266be85a2e3c930ab30","fee":"4135"}
+{"t":"2026-12-04T02:20:34.111Z","level":"info","event":"event","name":"grace_started","plan_id":"3","ledger":6065436}
+{"t":"2026-12-04T02:20:34.112Z","level":"info","event":"event","name":"checked_in","plan_id":"4","ledger":6065437}
+{"t":"2026-12-04T02:20:34.112Z","level":"info","event":"event","name":"plan_created","plan_id":"4","ledger":6065437}
+{"t":"2026-12-04T02:20:36.682Z","level":"info","event":"notify","plan_id":3,"kind":"guardians_confirm","reason":"grace period until 1796350847"}
+{"t":"2026-12-04T02:20:37.647Z","level":"info","event":"tx_sent","method":"bump","contract":"CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5","tx":"6a7d9d0ef52c4a1ce3441a5c657d8dd7f79de5d6fa004c1201fddaa3fe751eb6"}
+{"t":"2026-12-04T02:20:43.831Z","level":"info","event":"bump_done","plan_id":4,"contract":"registry","tx":"6a7d9d0ef52c4a1ce3441a5c657d8dd7f79de5d6fa004c1201fddaa3fe751eb6","fee":"1827"}
+{"t":"2026-12-04T02:20:44.435Z","level":"info","event":"tx_sent","method":"bump","contract":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","tx":"b99d394bb585509f93f7017f83d952303932e9df8f4688fafedcbeaa63bfcb3e"}
+{"t":"2026-12-04T02:20:48.036Z","level":"info","event":"bump_done","plan_id":4,"contract":"trigger","tx":"b99d394bb585509f93f7017f83d952303932e9df8f4688fafedcbeaa63bfcb3e","fee":"3402"}
+{"t":"2026-12-04T02:20:48.443Z","level":"info","event":"tx_sent","method":"bump","contract":"CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H","tx":"98cbf81ce608c354b0ac438c1f82091fa8ea49b48036c8fbc5ce103ec1e5a681"}
+{"t":"2026-12-04T02:20:53.181Z","level":"info","event":"bump_done","plan_id":4,"contract":"vault","tx":"98cbf81ce608c354b0ac438c1f82091fa8ea49b48036c8fbc5ce103ec1e5a681","fee":"2365"}
+{"t":"2026-12-04T02:20:53.869Z","level":"info","event":"event","name":"deposited","plan_id":"4","ledger":6065441}
+{"t":"2026-12-04T02:20:59.629Z","level":"info","event":"notify","plan_id":3,"kind":"guardians_confirm","reason":"awaiting guardians (0/2)"}
+{"t":"2026-12-04T02:21:00.026Z","level":"info","event":"notify","plan_id":4,"kind":"owner_check_in_soon","reason":"awaiting check-in until 1796350862"}
+{"t":"2026-12-04T02:21:07.250Z","level":"info","event":"tx_sent","method":"start_grace","contract":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","tx":"7fcde9c18131745118eeedaff7c738340275e92858a5a072adaab29d49e0ed54"}
+{"t":"2026-12-04T02:21:13.169Z","level":"info","event":"action_done","plan_id":4,"action":"start_grace","tx":"7fcde9c18131745118eeedaff7c738340275e92858a5a072adaab29d49e0ed54","fee":"4135"}
+{"t":"2026-12-04T02:21:13.756Z","level":"info","event":"event","name":"grace_started","plan_id":"4","ledger":6065445}
+{"t":"2026-12-04T02:21:14.673Z","level":"info","event":"notify","plan_id":4,"kind":"guardians_confirm","reason":"grace period until 1796350892"}
+{"t":"2026-12-04T02:21:23.923Z","level":"info","event":"event","name":"death_confirmed","plan_id":"4","ledger":6065447}
+{"t":"2026-12-04T02:21:33.806Z","level":"info","event":"event","name":"death_confirmed","plan_id":"4","ledger":6065449}
+{"t":"2026-12-04T02:21:35.115Z","level":"info","event":"tx_sent","method":"execute","contract":"CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A","tx":"453e068256238ec52cf5c33f02cf23cb42d8c6101b6894c9eda6892685bc1ad4"}
+{"t":"2026-12-04T02:21:38.763Z","level":"info","event":"action_done","plan_id":4,"action":"execute","tx":"453e068256238ec52cf5c33f02cf23cb42d8c6101b6894c9eda6892685bc1ad4","fee":"6485"}
+{"t":"2026-12-04T02:21:43.999Z","level":"info","event":"event","name":"released","plan_id":"4","ledger":6065450}
+{"t":"2026-12-04T02:21:43.999Z","level":"info","event":"event","name":"executed","plan_id":"4","ledger":6065450}
+{"t":"2026-12-04T02:21:53.818Z","level":"info","event":"event","name":"estate_proposed","plan_id":"4","ledger":6065453}
+{"t":"2026-12-04T02:21:53.818Z","level":"info","event":"event","name":"estate_approved","plan_id":"4","ledger":6065453}
+{"t":"2026-12-04T02:21:54.730Z","level":"info","event":"tx_sent","method":"bump","contract":"CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5","tx":"e1481e130e71fb33ad49be8bd2f8da58ee86578d2cb751f83d2740be591b2436"}
+{"t":"2026-12-04T02:21:58.531Z","level":"info","event":"bump_done","plan_id":3,"contract":"registry","tx":"e1481e130e71fb33ad49be8bd2f8da58ee86578d2cb751f83d2740be591b2436","fee":"1827"}
+{"t":"2026-12-04T02:22:03.783Z","level":"info","event":"event","name":"estate_approved","plan_id":"4","ledger":6065455}
+{"t":"2026-12-04T02:22:38.852Z","level":"warn","event":"retry","what":"read get_plan","attempt":1,"delay_ms":406,"error":"Account not found: GAFNMQCTFSRIBH7GCVZ7JJ6JNXYC73SH4VSBQR3YV242VZGWHGELHFVA"}
+{"t":"2026-12-04T02:22:41.786Z","level":"info","event":"tx_sent","method":"sweep","contract":"CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H","tx":"29e6edec374630e13bf4b6bd30bf7cac4c6b984b136aa6d8d037cc24d2fb6d66"}
+{"t":"2026-12-04T02:22:43.226Z","level":"info","event":"action_done","plan_id":4,"action":"sweep","tx":"29e6edec374630e13bf4b6bd30bf7cac4c6b984b136aa6d8d037cc24d2fb6d66","fee":"9849"}
+{"t":"2026-12-04T02:22:43.855Z","level":"info","event":"event","name":"swept","plan_id":"4","ledger":6065463}
+{"t":"2026-12-04T02:22:51.460Z","level":"info","event":"keeper_stopping","signal":"SIGTERM"}

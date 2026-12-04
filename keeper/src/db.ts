@@ -1,6 +1,6 @@
-// Estado local do keeper (SQLite embutido do Node). A fonte da verdade é sempre
-// a blockchain: este banco guarda só o cursor do indexador, os eventos já
-// lidos e o registro de ações, que impede enviar a mesma ação duas vezes.
+// Keeper local state (Node's built-in SQLite). The source of truth is always
+// the blockchain: this database only keeps the indexer cursor, the events
+// already read and the action log, which prevents sending the same action twice.
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -49,7 +49,7 @@ export class Db {
     this.db.prepare("INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
   }
 
-  /** Grava eventos e o cursor na mesma transação: reprocessar é inofensivo (id único). */
+  /** Writes events and the cursor in the same transaction: reprocessing is harmless (unique id). */
   saveEvents(events: ChainEvent[], cursor: string, cursorKey: string): void {
     this.db.exec("BEGIN");
     try {
@@ -97,8 +97,8 @@ export class Db {
   }
 
   /**
-   * Reserva uma ação. Retorna false se ela já foi concluída ou está em voo:
-   * é o que impede o keeper (ou duas instâncias dele) de enviar duas vezes.
+   * Reserves an action. Returns false if it is already completed or in flight:
+   * this is what stops the keeper (or two instances of it) from sending twice.
    */
   claimAction(key: string, planId: number, action: string, inFlightMs = 120_000): boolean {
     const now = new Date();

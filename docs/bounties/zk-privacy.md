@@ -48,8 +48,8 @@ reads the root from the Registry, takes `plan_id` from the call and computes
 | Use `ctg zk init` / `ctg zk build` | Project scaffolded with `ctg zk init --minimal`; `ctg zk build heir_membership --embed-vk --allow-dev-ceremony`; `ctg zk prove`; `ctg zk invoke`; `ctg estimate verify` (58.3M of 400M instructions, 14.6%) |
 | Original circuit | `circuits/heir_membership/main.circom` (Merkle membership + recipient-bound leaf + nullifier) |
 | Verifier deployed to testnet with Caatinga | `ctg deploy` → verifier [`CDPWXTHI…743O`](https://stellar.expert/explorer/testnet/contract/CDPWXTHIWDVX54EKMDI6HA3Y3GDAQ3YCPR4RR4SZUSBG5HQ4FU7P743O), embedded VK, upgraded in place with `ctg upgrade verifier` |
-| **Valid proof accepted on-chain** | [`3883828f…`](https://stellar.expert/explorer/testnet/tx/3883828fba57fa1531565c77d6b30c2fd4a82cbeb0e6405fe9eaea1f19dea295) — `vault.claim_zk` → `verify_proof_embedded` → `true` → 60% paid (plan 2); also [`9f83d90a…`](https://stellar.expert/explorer/testnet/tx/9f83d90a11f9b98529975e709f5c24210657f30e45af1b77f6b63af871eca6bb) and [`e420c268…`](https://stellar.expert/explorer/testnet/tx/e420c26800238d27a83809a5280e669401329ed68654f5a2dc7dd029cac808ed) (plan 4, 60% + 40%) |
-| **Invalid proof rejected on-chain** | [`7df3b668…`](https://stellar.expert/explorer/testnet/tx/7df3b668a6a39b2dcb32f09db5480625ec642ef474b7c0f6606f26e815171a41) — **failed in ledger 6030493**: diagnostic events show `verify_proof_embedded` → `false` → `Error(Contract, #110)` InvalidProof. Sent with `keeper/tools/onchain-claim.mjs` (simulates with the valid proof for footprint/resources, submits the tampered one, because `stellar contract invoke` won't submit a transaction whose simulation fails). Also via `ctg zk invoke` with a tampered `public.json` → `CAATINGA_ZK_VERIFICATION_FAILED` |
+| **Valid proof accepted on-chain** | [`46bd5f7a…`](https://stellar.expert/explorer/testnet/tx/46bd5f7a9647faeb963cae27aeb0551b10b3c6328b0a98d645c7cfc1931cbc72) — `vault.claim_zk` → `verify_proof_embedded` → `true` → 60% paid (plan 5); also [`230cd067…`](https://stellar.expert/explorer/testnet/tx/230cd0673dcda130383cc68f856df837bb952479eed3ad794637ba0820a053d2) and [`d99e7d36…`](https://stellar.expert/explorer/testnet/tx/d99e7d363d8e99f1168717785f876f4bb7c07b2dfc8ff741590e6cdc1c2cd943) (plan 1, 60% + 40%) |
+| **Invalid proof rejected on-chain** | [`57a9742c…`](https://stellar.expert/explorer/testnet/tx/57a9742c931521e25e320d953f3b435bc0090c2536b56cab0c7cb07fb778d22d) — **failed in ledger 6065502**: diagnostic events show `verify_proof_embedded` → `false` → `Error(Contract, #110)` InvalidProof. Sent with `keeper/tools/onchain-claim.mjs` (simulates with the valid proof for footprint/resources, submits the tampered one, because `stellar contract invoke` won't submit a transaction whose simulation fails). Also via `ctg zk invoke` with a tampered `public.json` → `CAATINGA_ZK_VERIFICATION_FAILED` |
 | Threat model | [`docs/zk-threat-model.md`](../zk-threat-model.md): what the proof guarantees and doesn't, trust assumptions, 27 threats with mitigation and evidence, residual privacy leaks |
 | Automated invalid-proof test | `scripts/test-circuit.sh` (8 cases: leaked secret with attacker address, other heir's address, tampered root/bps/nullifier/recipient — witness does not exist); `contracts/vault` tests with real proofs: swapped recipient, inflated share, forged nullifier, **non-canonical nullifier (`n + r`)**, other plan, other heir's proof, replay |
 | Reproducible deployment | [`README.md`](../../README.md#deploy-limpo-testnet) and `scripts/e2e-zk.sh` |
@@ -60,23 +60,26 @@ reads the root from the Registry, takes `plan_id` from the call and computes
 The first `claim_zk` converted the nullifier with `Fr::from_u256`, which reduces modulo r, but used
 the raw `U256` as the storage key. Since `nullifier + r` still fits in 256 bits, the same proof
 verified twice under two different keys: a 40% heir could take 80%. Fixed by requiring canonical
-nullifiers (`NonCanonicalNullifier`, #112), with a test reproducing the attack; the testnet Vault was
-upgraded with `ctg upgrade vault` and the same attempt now fails with #112.
+nullifiers (`NonCanonicalNullifier`, #112), with a test reproducing the attack; the first testnet Vault was
+upgraded with `ctg upgrade vault`, and the same attempt then failed with #112.
 
-## Testnet run (`scripts/e2e-zk.sh`, plan 4)
+## Testnet run (`scripts/e2e-zk.sh`, plan 1)
 
 Real lifecycle through the Trigger contract, then ZK claims — log in
-[`docs/evidence/e2e-zk-plan4.txt`](../evidence/e2e-zk-plan4.txt):
+[`docs/evidence/e2e-zk-v2-plan1.txt`](../evidence/e2e-zk-v2-plan1.txt):
 
 | Step | Result |
 | --- | --- |
-| `create_plan` (only the root goes on-chain) | [`989d5df4…`](https://stellar.expert/explorer/testnet/tx/989d5df4fcf25ed048f000d2c2d8d270f48991176ff98e0ede23537982d53af4) |
-| deposit 1,000 TUSDC | [`3c3dd485…`](https://stellar.expert/explorer/testnet/tx/3c3dd48555ac6bf9bde23b55f8818f1043da4ed2ad154c6fc2869a7f84755fed) |
+| `create_plan` (only the root goes on-chain) | [`ebf9de02…`](https://stellar.expert/explorer/testnet/tx/ebf9de028cf1c3ec649306f2ba04b7c7299c1247b3b27f7106be0e6be981c4c1) |
+| deposit 1,000 TUSDC | [`392f9376…`](https://stellar.expert/explorer/testnet/tx/392f937693f7fa503243bae8d5027f8023f7b984cb7b9962601ae4ed81349ab1) |
 | `start_grace` too early | #305 TooEarly |
-| `start_grace` / guardian confirms / `execute` | [`fcd26dbd…`](https://stellar.expert/explorer/testnet/tx/fcd26dbd9d8b427abae40a749383d2fb1b56353e652c95992d7939937e01b98f) / [`4e3a6eac…`](https://stellar.expert/explorer/testnet/tx/4e3a6eac6da657c8654ca2df2dcfe6b422a674812a4a0133afcdcd38be4bb45d) / [`40f473eb…`](https://stellar.expert/explorer/testnet/tx/40f473ebad683ccdf4e985c1fbd06f67b724e165caff6b08b98b893217a6d2b2) |
+| `start_grace` / guardian confirms / `execute` | [`bd292bb7…`](https://stellar.expert/explorer/testnet/tx/bd292bb7d76d0ac2e4f5c60f23ed501ee5ae0120b9d14b4fb13ea35d738a1d44) / [`0d54aaee…`](https://stellar.expert/explorer/testnet/tx/0d54aaee2823f08914be33141a9ff0d778e97b5ad680b2cb6fa7c5e5ee2e4d1c) / [`1d38f5b9…`](https://stellar.expert/explorer/testnet/tx/1d38f5b90b9bcdb30441ca4ae41f6aef3137ac795b010a71e89c1533351d25bc) |
 | attacker with heir 1's leaked secret tries to prove for their own address | impossible — no witness exists |
 | tampered proof / replay / heir 2 without trustline | #110 / #109 / SAC #13 (nothing recorded) |
 | heir 1 (sent by a third party) / heir 2 after trustline | 600 / 400 TUSDC |
+
+A share that is never claimed does not stay locked: after the claim window `vault.sweep` sends it to
+the estate account the guardians designated ([`29e6edec…`](https://stellar.expert/explorer/testnet/tx/29e6edec374630e13bf4b6bd30bf7cac4c6b984b136aa6d8d037cc24d2fb6d66)).
 
 ## Reproduce
 
@@ -93,5 +96,5 @@ PLAN_ID=<next> scripts/e2e-zk.sh           # full lifecycle + ZK claims on testn
 
 Dev single-party ceremony (testnet only; mainnet needs `ctg zk import-ceremony`); share sums are not
 verifiable on-chain (the Vault caps total payouts); if an heir loses the registered wallet the share
-is stuck after execution (recommend passkey smart wallets with guardian recovery); amount and address
+cannot be redirected after execution and only reaches the estate through `sweep` (recommend passkey smart wallets with guardian recovery); amount and address
 become public at claim time.

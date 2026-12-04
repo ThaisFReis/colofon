@@ -112,18 +112,30 @@
                     },
                     {
                       "key": {
-                        "symbol": "beneficiaries_root"
+                        "symbol": "challenge_secs"
                       },
                       "val": {
-                        "u256": "0"
+                        "u64": "604800"
                       }
                     },
                     {
                       "key": {
-                        "symbol": "estate"
+                        "symbol": "claim_window_secs"
                       },
                       "val": {
-                        "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMDR4"
+                        "u64": "15552000"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "destination"
+                      },
+                      "val": {
+                        "vec": [
+                          {
+                            "symbol": "Designated"
+                          }
+                        ]
                       }
                     },
                     {
@@ -457,18 +469,30 @@
                         },
                         {
                           "key": {
-                            "symbol": "beneficiaries_root"
+                            "symbol": "challenge_secs"
                           },
                           "val": {
-                            "u256": "0"
+                            "u64": "604800"
                           }
                         },
                         {
                           "key": {
-                            "symbol": "estate"
+                            "symbol": "claim_window_secs"
                           },
                           "val": {
-                            "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMDR4"
+                            "u64": "15552000"
+                          }
+                        },
+                        {
+                          "key": {
+                            "symbol": "destination"
+                          },
+                          "val": {
+                            "vec": [
+                              {
+                                "symbol": "Designated"
+                              }
+                            ]
                           }
                         },
                         {
@@ -639,6 +663,22 @@
                   {
                     "key": {
                       "symbol": "released"
+                    },
+                    "val": {
+                      "bool": false
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "released_at"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "swept"
                     },
                     "val": {
                       "bool": false

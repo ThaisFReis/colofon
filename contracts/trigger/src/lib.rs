@@ -1,24 +1,30 @@
-//! Gatilho: decide quando um plano pode ser executado.
+//! Trigger: decides when a plan can be executed.
 //!
-//! Ciclo: Active → (inatividade vence) Grace → (carência vence + maioria dos
-//! guardiões) Executed. Qualquer check-in do titular durante a carência volta
-//! para Active e apaga as confirmações; o titular pode revogar enquanto ativo
-//! ou em carência. Só o Gatilho autoriza o Cofre a liberar (`vault.release`).
+//! Lifecycle: Active → (inactivity expires) Grace → (grace expires + majority of
+//! guardians) Executed. Any check-in by the owner during grace goes back
+//! to Active and clears the confirmations; the owner can revoke while active
+//! or in grace. Only the Trigger authorizes the Vault to release (`vault.release`).
 //!
-//! `start_grace`, `execute` e `bump` não exigem assinatura: qualquer pessoa (em
-//! geral o keeper) pode chamá-las, e o contrato só aceita quando as regras do
-//! plano permitem. Nenhuma ação crítica depende de um operador.
+//! After execution the guardians designate the estate account: one proposes it
+//! with the hash of the document that appoints its controller, the others approve
+//! that exact account, and it only counts after a contest window. Once the window
+//! passes the designation is final. `Trust` plans skip this: the account is fixed.
+//!
+//! `start_grace`, `execute` and `bump` require no signature: anyone (usually
+//! the keeper) can call them, and the contract only accepts when the plan's
+//! rules allow it. No critical action depends on an operator.
 #![no_std]
-use heranca_types::{PlanState, PlanStatus, RegistryClient, VaultClient};
+use heranca_types::{Destination, Plan, PlanState, PlanStatus, RegistryClient, VaultClient};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, vec, Address, BytesN, Env,
+    Vec,
 };
 
-// TTL: ver o comentário no Registro (instância e código só em `bump`).
-const TTL_THRESHOLD: u32 = 518_400; // ~30 dias
-const TTL_EXTEND: u32 = 3_110_400; // ~180 dias
+// TTL: see the comment in the Registry (instance and code only in `bump`).
+const TTL_THRESHOLD: u32 = 518_400; // ~30 days
+const TTL_EXTEND: u32 = 3_110_400; // ~180 days
 
-/// Faixa 300+ (Cofre 100+, Registro 200+, SAC 1–13).
+/// Range 300+ (Vault 100+, Registry 200+, SAC 1–13).
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -31,6 +37,10 @@ pub enum TriggerError {
     NotGuardian = 306,
     AlreadyConfirmed = 307,
     ThresholdNotMet = 308,
+    FixedDestination = 309,
+    NoProposal = 310,
+    EstateAlreadyFinal = 311,
+    ProposalMismatch = 312,
 }
 
 #[derive(Clone)]
@@ -40,6 +50,45 @@ pub enum DataKey {
     Registry,
     Vault,
     Status(u64),
+    Estate(u64),
+}
+
+/// Estate account under designation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct EstateProposal {
+    pub account: Address,
+    /// sha256 of the appointing document. The document never goes on-chain.
+    pub doc_hash: BytesN<32>,
+    pub approvals: Vec<Address>,
+    /// 0 while the threshold is not met; otherwise when the contest window ends.
+    pub ready_at: u64,
+}
+
+#[contractevent(topics = ["estate_proposed"])]
+pub struct EstateProposed {
+    #[topic]
+    pub plan_id: u64,
+    pub guardian: Address,
+    pub account: Address,
+    pub doc_hash: BytesN<32>,
+}
+
+#[contractevent(topics = ["estate_approved"])]
+pub struct EstateApproved {
+    #[topic]
+    pub plan_id: u64,
+    pub guardian: Address,
+    pub approvals: u32,
+    pub threshold: u32,
+    pub ready_at: u64,
+}
+
+#[contractevent(topics = ["estate_contested"])]
+pub struct EstateContested {
+    #[topic]
+    pub plan_id: u64,
+    pub guardian: Address,
 }
 
 #[contractevent(topics = ["checked_in"])]
@@ -84,17 +133,17 @@ pub struct Trigger;
 
 #[contractimpl]
 impl Trigger {
-    /// Registro e Cofre chegam pelo construtor (`deployArgs` com
-    /// `${contracts.<nome>.contractId}` no `caatinga.config.ts`).
+    /// Registry and Vault come in through the constructor (`deployArgs` with
+    /// `${contracts.<name>.contractId}` in `caatinga.config.ts`).
     pub fn __constructor(env: Env, admin: Address, registry: Address, vault: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Registry, &registry);
         env.storage().instance().set(&DataKey::Vault, &vault);
     }
 
-    /// Versão do código. Sobe a cada `ctg upgrade` do Gatilho (o ID não muda).
+    /// Code version. Goes up on every `ctg upgrade` of the Trigger (the ID does not change).
     pub fn version(_env: Env) -> u32 {
-        2
+        3
     }
 
     pub fn admin(env: Env) -> Result<Address, TriggerError> {
@@ -109,7 +158,7 @@ impl Trigger {
         env.storage().instance().get(&DataKey::Vault).unwrap()
     }
 
-    /// Só o Registro registra (chamado dentro de `create_plan`).
+    /// Only the Registry registers (called inside `create_plan`).
     pub fn register(env: Env, plan_id: u64, owner: Address) -> Result<(), TriggerError> {
         Self::registry(env.clone()).require_auth();
         let _ = owner;
@@ -128,8 +177,8 @@ impl Trigger {
         Ok(())
     }
 
-    /// Prova de vida do titular. Na carência, cancela a contagem e apaga as
-    /// confirmações dos guardiões.
+    /// Owner's proof of life. During grace, cancels the countdown and clears the
+    /// guardians' confirmations.
     pub fn check_in(env: Env, plan_id: u64) -> Result<(), TriggerError> {
         let plan = RegistryClient::new(&env, &Self::registry(env.clone())).get_plan(&plan_id);
         plan.owner.require_auth();
@@ -147,8 +196,8 @@ impl Trigger {
         Ok(())
     }
 
-    /// Abre a carência quando o prazo de inatividade venceu. Qualquer pessoa
-    /// pode chamar; repetir com o plano já em carência não muda nada.
+    /// Opens the grace period once the inactivity period has expired. Anyone
+    /// can call it; repeating it with the plan already in grace changes nothing.
     pub fn start_grace(env: Env, plan_id: u64) -> Result<(), TriggerError> {
         let plan = RegistryClient::new(&env, &Self::registry(env.clone())).get_plan(&plan_id);
         let mut st = load(&env, plan_id)?;
@@ -168,7 +217,7 @@ impl Trigger {
         Ok(())
     }
 
-    /// Um guardião confirma o óbito. Só vale durante a carência.
+    /// A guardian confirms the death. Only valid during grace.
     pub fn confirm_death(env: Env, plan_id: u64, guardian: Address) -> Result<(), TriggerError> {
         guardian.require_auth();
         let plan = RegistryClient::new(&env, &Self::registry(env.clone())).get_plan(&plan_id);
@@ -194,8 +243,8 @@ impl Trigger {
         Ok(())
     }
 
-    /// Executa o plano: carência vencida + maioria dos guardiões. Marca
-    /// `Executed` antes de chamar o Cofre. Qualquer pessoa pode chamar.
+    /// Executes the plan: grace expired + majority of guardians. Marks
+    /// `Executed` before calling the Vault. Anyone can call it.
     pub fn execute(env: Env, plan_id: u64) -> Result<(), TriggerError> {
         let plan = RegistryClient::new(&env, &Self::registry(env.clone())).get_plan(&plan_id);
         let mut st = load(&env, plan_id)?;
@@ -206,7 +255,7 @@ impl Trigger {
         if now < st.grace_started.saturating_add(plan.config.grace_secs) {
             return Err(TriggerError::TooEarly);
         }
-        // Conta só quem ainda é guardião: o titular pode ter trocado a lista.
+        // Only count current guardians: the owner may have changed the list.
         let valid = st.confirmations.iter().filter(|g| plan.config.guardians.contains(g)).count() as u32;
         if valid < plan.config.threshold {
             return Err(TriggerError::ThresholdNotMet);
@@ -218,8 +267,8 @@ impl Trigger {
         Ok(())
     }
 
-    /// O titular encerra o plano (ativo ou em carência). Depois disso o Cofre
-    /// nunca libera, e o titular saca o saldo com `vault.withdraw`.
+    /// The owner ends the plan (active or in grace). After that the Vault
+    /// never releases, and the owner withdraws the balance with `vault.withdraw`.
     pub fn revoke(env: Env, plan_id: u64) -> Result<(), TriggerError> {
         let plan = RegistryClient::new(&env, &Self::registry(env.clone())).get_plan(&plan_id);
         plan.owner.require_auth();
@@ -233,15 +282,98 @@ impl Trigger {
         Ok(())
     }
 
+    /// A guardian proposes the estate account. Replaces any proposal that is not
+    /// final yet; the proposer counts as the first approval.
+    pub fn propose_estate(
+        env: Env,
+        plan_id: u64,
+        guardian: Address,
+        account: Address,
+        doc_hash: BytesN<32>,
+    ) -> Result<(), TriggerError> {
+        let plan = Self::designating_guardian(&env, plan_id, &guardian)?;
+        if load_estate(&env, plan_id).is_some_and(|p| is_final(&env, &p)) {
+            return Err(TriggerError::EstateAlreadyFinal);
+        }
+        let mut proposal = EstateProposal {
+            account: account.clone(),
+            doc_hash: doc_hash.clone(),
+            approvals: vec![&env],
+            ready_at: 0,
+        };
+        EstateProposed { plan_id, guardian: guardian.clone(), account, doc_hash }.publish(&env);
+        add_approval(&env, plan_id, &plan, &mut proposal, guardian);
+        Ok(())
+    }
+
+    /// Another guardian approves. The account and hash are part of what the
+    /// guardian signs, so a proposal swapped in the meantime does not get the vote.
+    pub fn approve_estate(
+        env: Env,
+        plan_id: u64,
+        guardian: Address,
+        account: Address,
+        doc_hash: BytesN<32>,
+    ) -> Result<(), TriggerError> {
+        let plan = Self::designating_guardian(&env, plan_id, &guardian)?;
+        let mut proposal = load_estate(&env, plan_id).ok_or(TriggerError::NoProposal)?;
+        if is_final(&env, &proposal) {
+            return Err(TriggerError::EstateAlreadyFinal);
+        }
+        if proposal.account != account || proposal.doc_hash != doc_hash {
+            return Err(TriggerError::ProposalMismatch);
+        }
+        if proposal.approvals.contains(&guardian) {
+            return Err(TriggerError::AlreadyConfirmed);
+        }
+        add_approval(&env, plan_id, &plan, &mut proposal, guardian);
+        Ok(())
+    }
+
+    /// Any guardian drops a proposal that is not final yet; it starts over.
+    pub fn contest_estate(env: Env, plan_id: u64, guardian: Address) -> Result<(), TriggerError> {
+        Self::designating_guardian(&env, plan_id, &guardian)?;
+        let proposal = load_estate(&env, plan_id).ok_or(TriggerError::NoProposal)?;
+        if is_final(&env, &proposal) {
+            return Err(TriggerError::EstateAlreadyFinal);
+        }
+        env.storage().persistent().remove(&DataKey::Estate(plan_id));
+        EstateContested { plan_id, guardian }.publish(&env);
+        Ok(())
+    }
+
+    /// Account the Vault may pay as the estate, with the document hash (zeros for
+    /// `Trust`). `None` until the plan is executed and the designation is final.
+    pub fn estate_of(env: Env, plan_id: u64) -> Option<(Address, BytesN<32>)> {
+        if load(&env, plan_id).ok()?.state != PlanState::Executed {
+            return None;
+        }
+        let plan = RegistryClient::new(&env, &Self::registry(env.clone())).get_plan(&plan_id);
+        if let Destination::Trust(account) = plan.config.destination {
+            return Some((account, BytesN::from_array(&env, &[0; 32])));
+        }
+        load_estate(&env, plan_id)
+            .filter(|p| is_final(&env, p))
+            .map(|p| (p.account, p.doc_hash))
+    }
+
+    /// Proposal in progress or final, if any.
+    pub fn estate_proposal(env: Env, plan_id: u64) -> Option<EstateProposal> {
+        load_estate(&env, plan_id)
+    }
+
     pub fn state(env: Env, plan_id: u64) -> Result<PlanStatus, TriggerError> {
         load(&env, plan_id)
     }
 
-    /// Renova o TTL do estado do plano, da instância e do código. Sem
-    /// autorização; quem chama (o keeper) paga o aluguel do contrato.
+    /// Renews the TTL of the plan state, the instance and the code. No
+    /// authorization; the caller (the keeper) pays the contract's rent.
     pub fn bump(env: Env, plan_id: u64) -> Result<(), TriggerError> {
         let st = load(&env, plan_id)?;
         save(&env, plan_id, &st);
+        if let Some(proposal) = load_estate(&env, plan_id) {
+            save_estate(&env, plan_id, &proposal);
+        }
         env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
         Ok(())
     }
@@ -251,6 +383,56 @@ impl Trigger {
         env.deployer().update_current_contract_wasm(new_wasm_hash);
         Ok(())
     }
+}
+
+impl Trigger {
+    /// Common checks for designation calls: signature, executed plan, destination
+    /// that needs designating, and a guardian of the plan.
+    fn designating_guardian(env: &Env, plan_id: u64, guardian: &Address) -> Result<Plan, TriggerError> {
+        guardian.require_auth();
+        let plan = RegistryClient::new(env, &Self::registry(env.clone())).get_plan(&plan_id);
+        if load(env, plan_id)?.state != PlanState::Executed {
+            return Err(TriggerError::WrongState);
+        }
+        if matches!(plan.config.destination, Destination::Trust(_)) {
+            return Err(TriggerError::FixedDestination);
+        }
+        if !plan.config.guardians.contains(guardian) {
+            return Err(TriggerError::NotGuardian);
+        }
+        Ok(plan)
+    }
+}
+
+fn add_approval(env: &Env, plan_id: u64, plan: &Plan, proposal: &mut EstateProposal, guardian: Address) {
+    proposal.approvals.push_back(guardian.clone());
+    let approvals = proposal.approvals.len();
+    if proposal.ready_at == 0 && approvals >= plan.config.threshold {
+        proposal.ready_at = env.ledger().timestamp().saturating_add(plan.config.challenge_secs);
+    }
+    save_estate(env, plan_id, proposal);
+    EstateApproved {
+        plan_id,
+        guardian,
+        approvals,
+        threshold: plan.config.threshold,
+        ready_at: proposal.ready_at,
+    }
+    .publish(env);
+}
+
+fn is_final(env: &Env, p: &EstateProposal) -> bool {
+    p.ready_at != 0 && env.ledger().timestamp() >= p.ready_at
+}
+
+fn load_estate(env: &Env, plan_id: u64) -> Option<EstateProposal> {
+    env.storage().persistent().get(&DataKey::Estate(plan_id))
+}
+
+fn save_estate(env: &Env, plan_id: u64, p: &EstateProposal) {
+    let key = DataKey::Estate(plan_id);
+    env.storage().persistent().set(&key, p);
+    env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
 }
 
 fn load(env: &Env, plan_id: u64) -> Result<PlanStatus, TriggerError> {

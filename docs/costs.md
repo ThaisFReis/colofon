@@ -1,15 +1,15 @@
-# Custos de transação
+# Transaction costs
 
-Medido na testnet em 01/12/2026, com Caatinga 3.14.0 e Stellar CLI 28.1.0. Valores em stroops
-(1 XLM = 10.000.000 stroops). A taxa de inclusão é 100 stroops no testnet; na mainnet a mediana
-de inclusão para Soroban estava em 200 stroops (`getFeeStats`, mesma data). O preço do XLM em
-moeda local não entra aqui: multiplique pela cotação do dia.
+Measured on testnet on 01/12/2026, with Caatinga 3.14.0 and Stellar CLI 28.1.0. Values in stroops
+(1 XLM = 10,000,000 stroops). The inclusion fee is 100 stroops on testnet; on mainnet the median
+inclusion fee for Soroban was 200 stroops (`getFeeStats`, same date). The XLM price in
+local currency is not included here: multiply by the day's rate.
 
-Fontes dos números:
+Sources of the numbers:
 
-- **Estimativa antes de gastar:** `ctg estimate deploy <contrato>` e `ctg estimate verify`.
-- **Taxa realmente cobrada:** `scripts/costs-from-horizon.py`, que lê no Horizon a `fee_charged` de
-  cada chamada da demo (`scripts/e2e-zk.sh`, plano 4) e agrupa por função.
+- **Estimate before spending:** `ctg estimate deploy <contract>` and `ctg estimate verify`.
+- **Fee actually charged:** `scripts/costs-from-horizon.py`, which reads from Horizon the `fee_charged` of
+  each demo call (`scripts/e2e-zk.sh`, plan 4) and groups it by function.
 
 ## Deploy (`ctg estimate deploy`)
 
@@ -19,84 +19,88 @@ for c in verifier registry vault trigger; do
 done
 ```
 
-| Contrato | WASM | Taxa de recurso | Total estimado | XLM |
+| Contract | WASM | Resource fee | Estimated total | XLM |
 | --- | ---: | ---: | ---: | ---: |
-| verifier | 8,3 KB | 52.639 | 52.739 | 0,0053 |
-| registry | 9,9 KB | 62.161 | 62.261 | 0,0062 |
-| vault | 14,6 KB | 93.938 | 94.038 | 0,0094 |
-| trigger | 9,8 KB | 85.354 | 85.454 | 0,0085 |
-| **Total** | | | **294.492** | **0,029** |
+| verifier | 8.3 KB | 52,639 | 52,739 | 0.0053 |
+| registry | 11.0 KB | 63,864 | 63,964 | 0.0064 |
+| vault | 16.8 KB | 96,675 | 96,775 | 0.0097 |
+| trigger | 15.9 KB | 87,818 | 87,918 | 0.0088 |
+| **Total** | | | **301,396** | **0.030** |
 
-## Verificação da prova (`ctg estimate verify`)
+## Proof verification (`ctg estimate verify`)
 
 ```bash
 npx ctg estimate verify heir_membership --network testnet
 ```
 
-| Recurso | Uso | Limite por transação | % |
+| Resource | Usage | Per-transaction limit | % |
 | --- | ---: | ---: | ---: |
-| CPU | 58,3 M instruções | 400 M | 14,6% |
-| Memória | 294 KB | 40.960 KB | 0,7% |
+| CPU | 58.3 M instructions | 400 M | 14.6% |
+| Memory | 294 KB | 40,960 KB | 0.7% |
 
-O custo depende só do número de sinais públicos (5), não do tamanho do circuito nem da
-profundidade da árvore.
+The cost depends only on the number of public signals (5), not on the circuit size or the
+tree depth.
 
-## Operações do ciclo de vida (taxa cobrada)
+## Lifecycle operations (fee charged)
 
-| Quem paga | Operação | Taxa cobrada | XLM |
+| Who pays | Operation | Fee charged | XLM |
 | --- | --- | ---: | ---: |
-| Titular | `registry.create_plan` (inclui `trigger.register`) | 4.431.130 | 0,443 |
-| Titular | `vault.deposit` (cria o saldo do plano e o do Cofre na SAC) | 1.243.106 | 0,124 |
-| Keeper (qualquer pessoa) | `trigger.start_grace` | 4.073 | 0,0004 |
-| Guardião | `trigger.confirm_death` | 238.352 | 0,024 |
-| Keeper (qualquer pessoa) | `trigger.execute` (inclui `vault.release`) | 6.371 | 0,0006 |
-| Herdeiro ou relayer | `vault.claim_zk` (prova Groth16 + transferência) | 796.510 | 0,080 |
+| Owner | `registry.create_plan` (includes `trigger.register`) | 4,986,134 | 0.499 |
+| Owner | `vault.deposit` (creates the plan's balance and the Vault's balance in the SAC) | 1,588,825 | 0.159 |
+| Keeper (anyone) | `trigger.start_grace` | 4,134 | 0.0004 |
+| Guardian | `trigger.confirm_death` | 245,639 | 0.025 |
+| Keeper (anyone) | `trigger.execute` (includes `vault.release`) | 6,467 | 0.0006 |
+| Heir or relayer | `vault.claim_zk` (Groth16 proof + transfer) | 819,963 | 0.082 |
+| Guardian | `trigger.propose_estate` | 1,803,478 | 0.180 |
+| Guardian | `trigger.approve_estate` | 246,302 | 0.025 |
+| Keeper (anyone) | `vault.claim_estate` | 9,845 | 0.0010 |
+| Keeper (anyone) | `vault.sweep` | 9,849 | 0.0010 |
 
-Por plano, no modo ZK com 2 herdeiros e 2 guardiões confirmando: **≈ 0,78 XLM no total**, sendo
-0,57 do titular, 0,05 dos guardiões, 0,16 dos herdeiros e menos de 0,001 do keeper.
+Per plan, with 2 heirs and 2 guardians confirming: **≈ 0.87 XLM in total**, of which 0.66 is paid by
+the owner, 0.05 by the guardians, 0.16 by the heirs and less than 0.001 by the keeper. With a
+designated estate instead of heir proofs it is ≈ 0.91 XLM: the heirs pay nothing, and the guardians
+pay 0.25 (confirmations plus designation).
 
-O `claim_estate` (modo espólio) não foi enviado à testnet nesta rodada; nos testes ele faz uma
-leitura do plano e uma transferência, sem verificação de prova, então deve custar menos que o
-`claim_zk`.
+Most of the cost of `create_plan`, `deposit` and `claim_zk` is **rent** for the new entries
+(plan, balance, nullifier), paid upfront for 180 days, not processing.
 
-A maior parte de `create_plan`, `deposit` e `claim_zk` é **aluguel** (rent) das entradas novas
-(plano, saldo, nullifier), pago adiantado por 180 dias, e não processamento.
+## Rent for the contracts' code and instance
 
-## Aluguel do código e da instância dos contratos
+Measured on the first testnet deployment (smaller WASM files); the current ones are somewhat larger.
 
-Toda entrada na Soroban tem prazo de vida (TTL); o máximo da rede é ~180 dias. Renovar o código e
-a instância de um contrato custa proporcionalmente ao tamanho do WASM:
+Every entry on Soroban has a time to live (TTL); the network maximum is ~180 days. Renewing the code and
+the instance of a contract costs in proportion to the WASM size:
 
-| Contrato | `bump` cobrado (renovação até 180 dias) | XLM |
+| Contract | `bump` charged (renewal up to 180 days) | XLM |
 | --- | ---: | ---: |
-| registry | 370.569.043 | 37,06 |
-| trigger | 331.843.121 | 33,18 |
-| vault | 513.706.064 | 51,37 |
+| registry | 370,569,043 | 37.06 |
+| trigger | 331,843,121 | 33.18 |
+| vault | 513,706,064 | 51.37 |
 
-Na testnet isso deu ≈ 3,4–3,5 XLM por KB de WASM por 180 dias; a taxa varia com o tamanho do
-estado da rede (`rent_fee1_kb_soroban_state_size_*`), e a mainnet usa outros parâmetros (TTL
-mínimo de 120 dias contra 7 no testnet). Medir de novo antes da mainnet.
+On testnet this came to ≈ 3.4–3.5 XLM per KB of WASM per 180 days; the rate varies with the size of
+the network state (`rent_fee1_kb_soroban_state_size_*`), and mainnet uses other parameters (minimum
+TTL of 120 days versus 7 on testnet). Measure again before mainnet.
 
-**Decisão de desenho.** Na primeira versão, qualquer chamada renovava o código e a instância
-quando o TTL estava abaixo de 30 dias. Na demo do plano 1, o titular pagou 33,9 XLM num
-`create_plan` e o admin 37 e 51 XLM no `ctg wire`. Um herdeiro reclamando a parte poderia pagar
-50 XLM sem saber por quê. A versão atual renova o código e a instância **só no `bump`**, que o
-keeper chama; as chamadas dos usuários renovam apenas as entradas do próprio plano. O teste
-`bump_renews_vault_and_registry_ttls` garante que um `deposit` não renova a instância.
+**Design decision.** In the first version, any call renewed the code and the instance
+when the TTL was below 30 days. In the plan 1 demo, the owner paid 33.9 XLM for a
+`create_plan` and the admin paid 37 and 51 XLM in `ctg wire`. An heir claiming their share could pay
+50 XLM without knowing why. The current version renews the code and the instance **only in `bump`**, which the
+keeper calls; user calls renew only the entries of their own plan. The test
+`bump_renews_vault_and_registry_ttls` ensures that a `deposit` does not renew the instance.
 
-Custo de manutenção do protocolo, nos preços medidos: ≈ 122 XLM por renovação de 180 dias para os
-três contratos (≈ 250 XLM por ano), independente do número de planos. O verificador não tem
-`bump`; qualquer pessoa pode renová-lo com `stellar contract extend` (operação nativa da rede).
+Protocol maintenance cost, at the measured prices: ≈ 122 XLM per 180-day renewal for the
+three contracts (≈ 250 XLM per year), regardless of the number of plans. The verifier has no
+`bump`; anyone can renew it with `stellar contract extend` (a native network operation).
 
-> **Nota para o keeper:** uma chamada que só estende TTL não grava dados, e o
-> `stellar contract invoke` por padrão só simula nesse caso. Use `--send=yes`.
+> **Note for the keeper:** a call that only extends the TTL writes no data, and
+> `stellar contract invoke` only simulates by default in that case. Use `--send=yes`.
 
-## Reproduzir
+## Reproduce
 
 ```bash
-PLAN_ID=<próximo id> scripts/e2e-zk.sh
+PLAN_ID=<next id> scripts/e2e-zk.sh
 python3 -I scripts/costs-from-horizon.py \
   $(stellar keys address heranca-titular) $(stellar keys address heranca-keeper) \
   $(stellar keys address heranca-guardiao1) $(stellar keys address heranca-guardiao3) \
-  $(stellar keys address <conta do herdeiro 2 criada pela demo>)
+  $(stellar keys address <account of heir 2 created by the demo>)
 ```

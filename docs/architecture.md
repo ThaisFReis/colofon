@@ -1,114 +1,118 @@
-# Arquitetura
+# Architecture
 
-Quatro contratos Soroban, um crate de tipos compartilhados e ferramentas off-chain. Cada contrato
-tem uma responsabilidade: o **Registro** guarda as regras, o **Gatilho** guarda o estado, o **Cofre**
-guarda o dinheiro e o **Verificador** checa provas.
+Four Soroban contracts, one shared types crate and off-chain tools. Each contract has one
+responsibility: the **Registry** stores the rules, the **Trigger** stores the state, the **Vault**
+holds the money and the **Verifier** checks proofs.
 
-## Contratos e chamadas
+## Contracts and calls
 
 ```mermaid
 flowchart LR
-    T([Titular]) -- create_plan / update_plan --> R[Registro]
-    T -- deposit / withdraw --> V[Cofre]
-    T -- check_in / revoke --> G[Gatilho]
-    Gu([Guardiões]) -- confirm_death --> G
-    K([Keeper / qualquer pessoa]) -- start_grace / execute / bump --> G
-    H([Herdeiro ou relayer]) -- claim_zk --> V
-    E([Qualquer pessoa]) -- claim_estate --> V
+    T([Owner]) -- create_plan / update_plan --> R[Registry]
+    T -- deposit / withdraw --> V[Vault]
+    T -- check_in / revoke --> G[Trigger]
+    Gu([Guardians]) -- confirm_death --> G
+    K([Keeper / anyone]) -- start_grace / execute / bump --> G
+    H([Heir or relayer]) -- claim_zk --> V
+    E([Anyone]) -- claim_estate / sweep --> V
+    G -- propose / approve / contest estate --> T
+    V -- estate_of --> T
 
-    R -- "register (só o Registro)" --> G
-    R -. "state (update_plan só se Active)" .-> G
+    R -- "register (Registry only)" --> G
+    R -. "state (update_plan only if Active)" .-> G
     G -. get_plan .-> R
-    G -- "release (só o Gatilho)" --> V
+    G -- "release (Trigger only)" --> V
     V -. get_plan .-> R
-    V -. verify_proof_embedded .-> Z[Verificador Groth16]
-    V -- transfer --> S[(SAC do ativo)]
+    V -. verify_proof_embedded .-> Z[Groth16 Verifier]
+    V -- transfer --> S[(Asset SAC)]
 ```
 
-Linhas cheias mudam estado; pontilhadas são leituras. Nenhuma chamada volta para um contrato que
-já está na pilha (a Soroban proíbe reentrada).
+Solid lines change state; dotted lines are reads. No call goes back into a contract that is already
+on the stack (Soroban forbids reentrancy).
 
-| Contrato | Responsabilidade | Estado | Chama |
+| Contract | Responsibility | State | Calls |
 | --- | --- | --- | --- |
-| `registry` | Regras do plano | `Plan { owner, config }`; `config` = ativo, raiz dos herdeiros ou conta do espólio, guardiões, maioria, prazos | `trigger.register`, `trigger.state` |
-| `trigger` | Ciclo de vida | `PlanStatus { state, last_check_in, grace_started, confirmations }` | `registry.get_plan`, `vault.release` |
-| `vault` | Dinheiro | Por plano: `balance`, `frozen`, `paid`, `released`; nullifiers usados | `registry.get_plan`, `verifier.verify_proof_embedded`, SAC `transfer` |
-| `verifier` | Prova | Chave de verificação embutida (`ctg zk build --embed-vk`) | — |
+| `registry` | Plan rules | `Plan { owner, config }`; `config` = asset, destination (`Trust`, `Designated` or `Heirs`), guardians, majority, deadlines | `trigger.register`, `trigger.state` |
+| `trigger` | Lifecycle | `PlanStatus { state, last_check_in, grace_started, confirmations }` | `registry.get_plan`, `vault.release` |
+| `vault` | Money | Per plan: `balance`, `frozen`, `paid`, `released`; used nullifiers | `registry.get_plan`, `verifier.verify_proof_embedded`, SAC `transfer` |
+| `verifier` | Proof | Embedded verification key (`ctg zk build --embed-vk`) | — |
 
-`contracts/types` (`heranca-types`) define `PlanConfig`, `Plan`, `PlanState`, `PlanStatus`, `Proof`
-e os clientes `RegistryClient`, `TriggerClient`, `VaultClient`, `VerifierClient`. Os contratos não
-importam uns aos outros: dois `#[contract]` no mesmo WASM colidiriam nas funções exportadas.
+`contracts/types` (`heranca-types`) defines `PlanConfig`, `Plan`, `PlanState`, `PlanStatus`, `Proof`
+and the clients `RegistryClient`, `TriggerClient`, `VaultClient`, `VerifierClient`. The contracts do
+not import each other: two `#[contract]` in the same WASM would collide on the exported functions.
 
-## Ciclo de vida do plano
+## Plan lifecycle
 
 ```mermaid
 stateDiagram-v2
     [*] --> Active: registry.create_plan → trigger.register
-    Active --> Active: check_in (titular)
-    Active --> Grace: start_grace (qualquer um, após inactivity_secs)
-    Grace --> Active: check_in (titular) — apaga as confirmações
-    Grace --> Grace: confirm_death (guardião)
-    Grace --> Executed: execute (qualquer um, após grace_secs e com threshold confirmações) → vault.release
-    Active --> Revoked: revoke (titular)
-    Grace --> Revoked: revoke (titular)
-    Executed --> [*]: claim_zk por herdeiro / claim_estate
-    Revoked --> [*]: vault.withdraw (titular)
+    Active --> Active: check_in (owner)
+    Active --> Grace: start_grace (anyone, after inactivity_secs)
+    Grace --> Active: check_in (owner) — clears the confirmations
+    Grace --> Grace: confirm_death (guardian)
+    Grace --> Executed: execute (anyone, after grace_secs and with threshold confirmations) → vault.release
+    Active --> Revoked: revoke (owner)
+    Grace --> Revoked: revoke (owner)
+    Executed --> [*]: claim_zk per heir (rest swept) / claim_estate
+    Revoked --> [*]: vault.withdraw (owner)
 ```
 
-## Sequência de uma herança (modo ZK)
+## Sequence of an inheritance (ZK mode)
 
 ```mermaid
 sequenceDiagram
-    actor T as Titular
-    participant R as Registro
-    participant G as Gatilho
-    participant V as Cofre
-    participant Z as Verificador
+    actor T as Owner
+    participant R as Registry
+    participant G as Trigger
+    participant V as Vault
+    participant Z as Verifier
     actor K as Keeper
-    actor Gu as Guardiões
-    actor H as Herdeiro
+    actor Gu as Guardians
+    actor H as Heir
 
-    T->>R: create_plan(owner, config com raiz da árvore)
+    T->>R: create_plan(owner, config with the tree root)
     R->>G: register(plan_id)
-    T->>V: deposit(plan_id, valor)
-    Note over T: titular para de fazer check-in
+    T->>V: deposit(plan_id, amount)
+    Note over T: the owner stops checking in
     K->>G: start_grace(plan_id)
-    Gu->>G: confirm_death (2 de 3)
-    Note over G: carência vence
+    Gu->>G: confirm_death (2 of 3)
+    Note over G: grace period ends
     K->>G: execute(plan_id)
     G->>R: get_plan
     G->>V: release(plan_id)
-    H->>V: claim_zk(plan_id, destino, bps, nullifier, prova)
-    V->>R: get_plan (raiz)
-    V->>Z: verify_proof_embedded(prova, sinais montados pelo Cofre)
-    V->>H: transfer(total × bps / 10.000)
+    H->>V: claim_zk(plan_id, recipient, bps, nullifier, proof)
+    V->>R: get_plan (root)
+    V->>Z: verify_proof_embedded(proof, signals built by the Vault)
+    V->>H: transfer(total × bps / 10,000)
 ```
 
-## Autorização
+## Authorization
 
-| Função | Quem autoriza | Como |
+| Function | Who authorizes | How |
 | --- | --- | --- |
-| `registry.create_plan`, `update_plan` | titular | `owner.require_auth()` |
+| `registry.create_plan`, `update_plan` | owner | `owner.require_auth()` |
 | `registry.set_trigger`, `vault.set_trigger`, `*.upgrade` | admin | `admin.require_auth()` |
-| `trigger.register` | Registro | `registry.require_auth()`: satisfeito porque o Registro é o chamador direto |
-| `trigger.check_in`, `revoke` | titular | `owner.require_auth()` (lido do Registro) |
-| `trigger.confirm_death` | guardião | `guardian.require_auth()` + está na lista + sem voto duplicado |
-| `trigger.start_grace`, `execute`, `bump` | ninguém | as regras do plano decidem; o keeper é substituível |
-| `vault.deposit` | depositante | `from.require_auth()` |
-| `vault.withdraw` | titular | `owner.require_auth()`, só antes da liberação |
-| `vault.release` | Gatilho | `trigger.require_auth()`: satisfeito só quando o Gatilho é o chamador direto |
-| `vault.claim_zk` | a prova | destino dentro da folha; nullifier canônico e não usado |
-| `vault.claim_estate` | ninguém | destino fixo no plano |
+| `trigger.register` | Registry | `registry.require_auth()`: satisfied because the Registry is the direct caller |
+| `trigger.check_in`, `revoke` | owner | `owner.require_auth()` (read from the Registry) |
+| `trigger.confirm_death` | guardian | `guardian.require_auth()` + is on the list + no duplicate vote |
+| `trigger.start_grace`, `execute`, `bump` | nobody | the plan rules decide; the keeper is replaceable |
+| `vault.deposit` | depositor | `from.require_auth()` |
+| `vault.withdraw` | owner | `owner.require_auth()`, only before release |
+| `vault.release` | Trigger | `trigger.require_auth()`: satisfied only when the Trigger is the direct caller |
+| `vault.claim_zk` | the proof | recipient inside the leaf; canonical, unused nullifier |
+| `trigger.propose_estate`, `approve_estate`, `contest_estate` | a guardian | only after execution; approval names the exact account and document hash |
+| `vault.claim_estate` | nobody | pays `trigger.estate_of`: the trust account, or the designated one after the contest window |
+| `vault.sweep` | nobody | heir plans only, after the claim window; pays the unclaimed rest to the designated account |
 
-Os testes de autorização entre contratos estão em `contracts/trigger/src/test.rs`
+The cross-contract authorization tests are in `contracts/trigger/src/test.rs`
 (`only_the_registry_can_register_a_plan`, `only_the_trigger_can_release_the_vault`,
 `confirm_death_requires_the_guardian_signature`, `execute_release_works_without_any_signature`).
 
-## Deploy e ligação pelo Caatinga
+## Deploy and linking through Caatinga
 
 ```mermaid
 flowchart TB
-    subgraph "ctg deploy (ordem do dependsOn)"
+    subgraph "ctg deploy (dependsOn order)"
         R1[registry<br/>admin] --> V1
         Z1[verifier<br/>admin] --> V1[vault<br/>admin, registry, verifier]
         R1 --> G1
@@ -126,23 +130,23 @@ flowchart TB
     G1 --> W1 & W2 --> C1 & C2 & C3
 ```
 
-- Arestas sem ciclo vão pelo construtor: `deployArgs` com `${contracts.<nome>.contractId}`,
-  resolvido de `caatinga.artifacts.json` depois que a dependência é implantada.
-- As duas arestas que fecham ciclo (Registro → Gatilho e Cofre → Gatilho) vão pelo `ctg wire`.
-  `set_trigger` é idempotente com o mesmo endereço e recusa trocar depois de gravado.
-- Nenhum ID é copiado à mão: tudo sai de `caatinga.artifacts.json`, que guarda também o histórico
-  dos IDs anteriores.
-- `ctg status --network testnet --strict` confere implantação e bindings.
+- Acyclic edges go through the constructor: `deployArgs` with `${contracts.<name>.contractId}`,
+  resolved from `caatinga.artifacts.json` after the dependency is deployed.
+- The two edges that close a cycle (Registry → Trigger and Vault → Trigger) go through `ctg wire`.
+  `set_trigger` is idempotent with the same address and refuses to change once written.
+- No ID is copied by hand: everything comes from `caatinga.artifacts.json`, which also keeps the
+  history of previous IDs.
+- `ctg status --network testnet --strict` checks deployment and bindings.
 
 ## Off-chain
 
-| Peça | Papel |
+| Component | Role |
 | --- | --- |
-| `circuits/heir_membership` | Circuito Circom (BLS12-381), compilado por `ctg zk build` |
-| `tools/heir-tree` | Monta a árvore de herdeiros com `soroban-poseidon` (mesmo hash das funções de host) |
-| `scripts/e2e-zk.sh` | Demo ponta a ponta na testnet |
-| `bindings/` | Clientes TypeScript gerados por `ctg generate` |
-| `keeper/` | Indexa eventos, chama `start_grace`, `execute` e `bump` nos prazos, expõe API de status; lê os IDs dos artefatos |
+| `circuits/heir_membership` | Circom circuit (BLS12-381), compiled by `ctg zk build` |
+| `tools/heir-tree` | Builds the heir tree with `soroban-poseidon` (same hash as the host functions) |
+| `scripts/e2e-zk.sh` | End-to-end demo on testnet |
+| `bindings/` | TypeScript clients generated by `ctg generate` |
+| `keeper/` | Indexes events, calls `start_grace`, `execute` and `bump` on schedule, exposes a status API; reads the IDs from the artifacts |
 
-Riscos de composição: [`composability-risks.md`](composability-risks.md). Custos:
+Composability risks: [`composability-risks.md`](composability-risks.md). Costs:
 [`costs.md`](costs.md).

@@ -1,4 +1,4 @@
-// Log estruturado (uma linha JSON por evento), com bigint serializado como string.
+// Structured log (one JSON line per event), with bigint serialized as a string.
 export type Log = {
   info(event: string, data?: Record<string, unknown>): void;
   warn(event: string, data?: Record<string, unknown>): void;

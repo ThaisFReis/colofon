@@ -1,12 +1,13 @@
-// Ciclo do keeper: indexa eventos, lê o estado on-chain de cada plano aberto e
-// chama o que qualquer pessoa pode chamar (start_grace, execute, bump).
+// Keeper cycle: indexes events, reads the on-chain state of each open plan and
+// calls what anyone is allowed to call (start_grace, execute, sweep, bump).
 //
-// Idempotência, em três camadas:
-//   1. A decisão usa sempre o estado lido da blockchain no ciclo, nunca o banco.
-//   2. Cada ação tem uma chave (plano, ação, marcador do estado) reservada no
-//      banco antes do envio; uma ação concluída ou em voo não é reenviada.
-//   3. Os contratos recusam o que não cabe (WrongState, TooEarly): um envio
-//      duplicado, por exemplo de outra instância do keeper, não muda nada.
+// Idempotency, in three layers:
+//   1. The decision always uses the state read from the blockchain in this
+//      cycle, never the database.
+//   2. Each action has a key (plan, action, state marker) reserved in the
+//      database before sending; a completed or in-flight action is not resent.
+//   3. The contracts reject what does not apply (WrongState, TooEarly): a
+//      duplicate send, e.g. from another keeper instance, changes nothing.
 import { Artifacts } from "./artifacts.ts";
 import { Chain, ContractError, u64 } from "./chain.ts";
 import { Db } from "./db.ts";
@@ -18,57 +19,69 @@ export type StateName = (typeof STATE_NAMES)[number];
 export type PlanStatus = { state: number; last_check_in: bigint; grace_started: bigint; confirmations: string[] };
 export type PlanConfig = {
   asset: string;
-  estate: string | null;
+  /** Contract enum as decoded from XDR: [variant, value?]. */
+  destination: ["Trust", string] | ["Designated"] | ["Heirs", bigint];
   guardians: string[];
   threshold: number;
   inactivity_secs: bigint;
   grace_secs: bigint;
+  claim_window_secs: bigint;
 };
+export type VaultState = { frozen: bigint; paid: bigint; released: boolean; released_at: bigint; swept: boolean };
 export type Decision = {
   state: StateName;
   action?: "start_grace" | "execute";
-  /** Valor do estado que identifica a ocasião da ação (chave de idempotência). */
+  /** State value that identifies the occasion of the action (idempotency key). */
   marker?: string;
-  /** Próximo instante (unix, s) em que algo pode mudar. */
+  /** Next instant (unix, s) at which something may change. */
   nextAt?: number;
   notify?: "owner_check_in_soon" | "guardians_confirm";
   reason: string;
 };
 
-/** Contratos: TooEarly (#305), ThresholdNotMet (#308) → reavaliar depois; WrongState (#304) → outro já fez. */
+/** Contracts: TooEarly (#305), ThresholdNotMet (#308) → re-evaluate later; WrongState (#304) → someone else already did it. */
 const WAIT_CODES = new Set([305, 308]);
 const DONE_CODES = new Set([304]);
 
-/** Decisão pura a partir do estado on-chain. Sem rede, testável. */
+/** Pure decision from the on-chain state. No network, testable. */
 export function decide(status: PlanStatus, config: PlanConfig, now: number): Decision {
   const state = STATE_NAMES[status.state] ?? "Active";
   if (state === "Active") {
     const deadline = Number(status.last_check_in + config.inactivity_secs);
     if (now >= deadline) {
-      return { state, action: "start_grace", marker: String(status.last_check_in), reason: "inatividade vencida" };
+      return { state, action: "start_grace", marker: String(status.last_check_in), reason: "inactivity period elapsed" };
     }
     const warnFrom = deadline - Math.max(1, Math.floor(Number(config.inactivity_secs) / 10));
     return {
       state,
       nextAt: deadline,
       notify: now >= warnFrom ? "owner_check_in_soon" : undefined,
-      reason: `aguardando check-in até ${deadline}`,
+      reason: `awaiting check-in until ${deadline}`,
     };
   }
   if (state === "Grace") {
     const ends = Number(status.grace_started + config.grace_secs);
     const valid = status.confirmations.filter((g) => config.guardians.includes(g)).length;
     if (now >= ends && valid >= config.threshold) {
-      return { state, action: "execute", marker: String(status.grace_started), reason: "carência vencida e maioria atingida" };
+      return { state, action: "execute", marker: String(status.grace_started), reason: "grace period elapsed and threshold met" };
     }
     return {
       state,
       nextAt: now < ends ? ends : undefined,
       notify: valid < config.threshold ? "guardians_confirm" : undefined,
-      reason: now < ends ? `carência até ${ends}` : `aguardando guardiões (${valid}/${config.threshold})`,
+      reason: now < ends ? `grace period until ${ends}` : `awaiting guardians (${valid}/${config.threshold})`,
     };
   }
-  return { state, reason: "plano encerrado" };
+  return { state, reason: "plan closed" };
+}
+
+/**
+ * Heir plans: once the claim window is over, is there a rest to send to the
+ * estate? The contract also requires a designated estate account.
+ */
+export function sweepDue(config: PlanConfig, vault: VaultState, now: number): boolean {
+  if (config.destination[0] !== "Heirs" || !vault.released || vault.swept) return false;
+  return vault.paid < vault.frozen && now >= Number(vault.released_at + config.claim_window_secs);
 }
 
 export type KeeperOptions = { bumpIntervalSecs: number; startLedger?: number; seedPlans: number[] };
@@ -94,7 +107,7 @@ export class Keeper {
   }
 
   async tick(): Promise<void> {
-    if (this.running) return; // um ciclo por vez
+    if (this.running) return; // one cycle at a time
     this.running = true;
     const started = Date.now();
     try {
@@ -118,7 +131,7 @@ export class Keeper {
     }
   }
 
-  /** Lê eventos novos dos três contratos e descobre planos criados. */
+  /** Reads new events from the three contracts and discovers created plans. */
   private async index(): Promise<number> {
     const c = this.artifacts.current;
     const ids = [c.registry.contractId, c.trigger.contractId, c.vault.contractId];
@@ -152,8 +165,13 @@ export class Keeper {
 
     let closed = d.state === "Revoked";
     if (d.state === "Executed") {
-      const vault = await this.chain.read<{ frozen: bigint; paid: bigint }>(c.vault.contractId, "plan_state", [u64(planId)]);
-      closed = vault.paid >= vault.frozen; // segue renovando o TTL enquanto houver o que reclamar
+      const vault = await this.chain.read<VaultState>(c.vault.contractId, "plan_state", [u64(planId)]);
+      closed = vault.paid >= vault.frozen; // keep extending the TTL while there is something left to claim
+      if (sweepDue(plan.config, vault, now)) {
+        // Without a designated estate account the sweep would be rejected: wait.
+        const estate = await this.chain.read(c.trigger.contractId, "estate_of", [u64(planId)]);
+        if (estate) await this.act(planId, "sweep", String(vault.released_at), c.vault.contractId);
+      }
     }
     this.db.setPlanState(planId, d.state, closed);
 
@@ -162,7 +180,7 @@ export class Keeper {
     if (!closed) await this.bump(planId, now);
   }
 
-  /** Notificação (aqui, log estruturado) uma vez por ocasião. */
+  /** Notification (here, a structured log line) once per occasion. */
   private notifyOnce(planId: number, d: Decision): void {
     const key = `${planId}:notify:${d.notify}:${d.nextAt ?? d.state}`;
     if (!this.db.claimAction(key, planId, `notify:${d.notify}`)) return;
@@ -170,14 +188,14 @@ export class Keeper {
     this.db.finishAction(key, "done");
   }
 
-  private async act(planId: number, action: "start_grace" | "execute", marker: string, triggerId: string): Promise<void> {
+  private async act(planId: number, action: "start_grace" | "execute" | "sweep", marker: string, contractId: string): Promise<void> {
     const key = `${planId}:${action}:${marker}`;
     if (!this.db.claimAction(key, planId, action)) {
       this.log.info("action_skipped_duplicate", { plan_id: planId, action, key });
       return;
     }
     try {
-      const res = await this.chain.invoke(triggerId, action, [u64(planId)]);
+      const res = await this.chain.invoke(contractId, action, [u64(planId)]);
       this.db.finishAction(key, "done", { tx_hash: res.hash, fee: res.fee });
       this.log.info("action_done", { plan_id: planId, action, tx: res.hash, fee: res.fee });
     } catch (err) {
@@ -195,14 +213,14 @@ export class Keeper {
   }
 
   /**
-   * Renova o TTL dos três contratos para o plano, uma vez por intervalo. É no
-   * bump que o aluguel do código e da instância é pago (docs/costs.md).
+   * Extends the TTL of the three contracts for the plan, once per interval. The
+   * bump is where the code and instance rent gets paid (docs/costs.md).
    */
   private async bump(planId: number, now: number): Promise<void> {
     const slot = Math.floor(now / this.opts.bumpIntervalSecs);
     const c = this.artifacts.current;
-    // Uma chave por contrato: se o bump do Gatilho falhar, o do Registro (já
-    // feito) não é reenviado no próximo ciclo.
+    // One key per contract: if the Trigger bump fails, the Registry one
+    // (already done) is not resent in the next cycle.
     for (const [name, ref] of [["registry", c.registry], ["trigger", c.trigger], ["vault", c.vault]] as const) {
       const key = `${planId}:bump:${name}:${slot}`;
       if (!this.db.claimAction(key, planId, `bump:${name}`)) continue;
@@ -211,9 +229,9 @@ export class Keeper {
         this.db.finishAction(key, "done", { tx_hash: res.hash, fee: res.fee });
         this.log.info("bump_done", { plan_id: planId, contract: name, tx: res.hash, fee: res.fee });
       } catch (err) {
-        // Falhas no ledger aqui são disputas com outras escritas no mesmo
-        // contrato (ex.: resource_limit_exceeded, upgrade em curso): o próximo
-        // ciclo simula de novo e tenta outra vez.
+        // Ledger failures here are contention with other writes to the same
+        // contract (e.g. resource_limit_exceeded, an upgrade in progress): the
+        // next cycle simulates again and retries.
         this.db.finishAction(key, "failed", { error: String((err as any)?.message ?? err) });
         this.log.error("bump_failed", { plan_id: planId, contract: name, error: String((err as any)?.message ?? err) });
       }

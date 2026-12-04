@@ -1,94 +1,94 @@
-# Keeper, indexador e API de status
+# Keeper, indexer and status API
 
-Serviço Node (TypeScript rodando direto no Node 24, sem build) que mantém os planos de herança
-andando sem nenhum operador com poder sobre os fundos:
+Node service (TypeScript running directly on Node 24, no build step) that keeps inheritance plans
+moving without any operator having power over the funds:
 
-- **Indexador:** lê os eventos de `registry`, `trigger` e `vault` (`getEvents`) a partir de um
-  cursor gravado em SQLite; descobre planos pelo `plan_created`.
-- **Keeper:** a cada ciclo, para cada plano aberto, lê o estado on-chain e chama o que qualquer
-  pessoa pode chamar: `trigger.start_grace` quando a inatividade vence, `trigger.execute` quando a
-  carência vence com a maioria dos guardiões, e `bump` nos três contratos uma vez por dia (é aí
-  que o aluguel do código e da instância é pago; ver `docs/costs.md`).
-- **Avisos:** registra em log, uma vez por ocasião, quando o titular está perto do prazo de
-  check-in e quando os guardiões precisam confirmar (ponto de ligação para e-mail/WhatsApp).
-- **API** (somente leitura): `GET /health`, `/contracts`, `/actions`, `/plans`, `/plans/:id`,
+- **Indexer:** reads the `registry`, `trigger` and `vault` events (`getEvents`) from a cursor stored
+  in SQLite; discovers plans through `plan_created`.
+- **Keeper:** on each cycle, for each open plan, reads the on-chain state and calls what anyone can
+  call: `trigger.start_grace` when the inactivity period ends, `trigger.execute` when the grace period
+  ends with a majority of guardians, and `bump` on the three contracts once a day (this is where the
+  code and instance rent is paid; see `docs/costs.md`).
+- **Alerts:** logs, once per occasion, when the owner is close to the check-in deadline and when the
+  guardians need to confirm (the hook point for email/WhatsApp).
+- **API** (read only): `GET /health`, `/contracts`, `/actions`, `/plans`, `/plans/:id`,
   `/plans/:id/events`.
 
-## Rodar
+## Run
 
 ```bash
 cd keeper
 npm install
-KEEPER_IDENTITY=heranca-keeper npm start          # identidade do Stellar CLI, ou
-KEEPER_SECRET=S... npm start                      # segredo vindo do ambiente/CI
+KEEPER_IDENTITY=heranca-keeper npm start          # Stellar CLI identity, or
+KEEPER_SECRET=S... npm start                      # secret from the environment/CI
 ```
 
-| Variável | Padrão | Uso |
+| Variable | Default | Use |
 | --- | --- | --- |
-| `KEEPER_IDENTITY` / `KEEPER_SECRET` | — | Chave da conta que paga as taxas (ver `docs/keys.md`) |
-| `NETWORK` | `testnet` | Rede no `caatinga.artifacts.json` |
-| `RPC_URL` | RPC público da rede | Soroban RPC |
-| `ARTIFACTS` | `../caatinga.artifacts.json` | De onde vêm os IDs dos contratos |
-| `INTERVAL_MS` | `10000` | Intervalo entre ciclos |
-| `BUMP_INTERVAL_SECS` | `86400` | Frequência do `bump` por plano |
+| `KEEPER_IDENTITY` / `KEEPER_SECRET` | — | Key of the account that pays the fees (see `docs/keys.md`) |
+| `NETWORK` | `testnet` | Network in `caatinga.artifacts.json` |
+| `RPC_URL` | the network's public RPC | Soroban RPC |
+| `ARTIFACTS` | `../caatinga.artifacts.json` | Where the contract IDs come from |
+| `INTERVAL_MS` | `10000` | Interval between cycles |
+| `BUMP_INTERVAL_SECS` | `86400` | `bump` frequency per plan |
 | `PORT` | `8787` | API |
-| `DB_PATH` | `data/keeper.db` | Estado local (SQLite) |
-| `START_LEDGER` / `PLAN_IDS` | — | Onde começar a indexar / planos a acompanhar mesmo sem evento |
+| `DB_PATH` | `data/keeper.db` | Local state (SQLite) |
+| `START_LEDGER` / `PLAN_IDS` | — | Where to start indexing / plans to follow even without an event |
 
-## IDs vindos dos artefatos do Caatinga
+## IDs from the Caatinga artifacts
 
-Nenhum ID está no código ou no `.env`. O keeper lê `caatinga.artifacts.json` na partida, relê a
-cada ciclo e também quando o arquivo muda no disco (observa o diretório, para pegar a escrita
-atômica do Caatinga). Assim:
+No ID lives in the code or in `.env`. The keeper reads `caatinga.artifacts.json` at startup, rereads
+it on every cycle and also when the file changes on disk (it watches the directory, to catch
+Caatinga's atomic write). So:
 
-- `ctg upgrade <contrato>` (mesmo ID, WASM novo): o keeper registra `wasm_upgraded` e segue;
-- `ctg deploy --upgrade` (ID novo): o keeper registra `contract_id_changed` e passa a usar o ID novo
-  sem reiniciar;
-- um arquivo quebrado ou incompleto é ignorado e a versão anterior continua valendo.
+- `ctg upgrade <contract>` (same ID, new WASM): the keeper records `wasm_upgraded` and carries on;
+- `ctg deploy --upgrade` (new ID): the keeper records `contract_id_changed` and switches to the new
+  ID without restarting;
+- a broken or incomplete file is ignored and the previous version stays in effect.
 
-## Confiabilidade
+## Reliability
 
-| Requisito | Como |
+| Requirement | How |
 | --- | --- |
-| **Idempotência** | (1) A decisão usa sempre o estado lido da blockchain no ciclo. (2) Cada ação tem uma chave `plano:ação:marcador` (ex.: `5:execute:<grace_started>`) reservada no SQLite antes do envio; ação concluída ou em voo não é reenviada. (3) Os contratos recusam o que não cabe: um envio duplicado, de outra instância do keeper por exemplo, termina em `WrongState`, registrado como `skipped`. |
-| **Sem reenvio após aceite** | Depois que a rede aceita a transação, as retentativas acompanham o mesmo hash; só reenvia se a transação expirou (prazo de validade de 60 s) sem entrar no ledger. Teste: `invoke não reenvia uma transação já aceita…`. |
-| **Retentativas** | Backoff exponencial com jitter (0,5 s, 1 s, 2 s, 4 s; 5 tentativas) para erros de rede e de RPC. Erros de contrato não se repetem: `#305 TooEarly` e `#308 ThresholdNotMet` viram `waiting` e são reavaliados no ciclo seguinte; `#304 WrongState` vira `skipped`. |
-| **Falha de um plano** | Isolada: os outros planos continuam. Um ciclo que falha inteiro (RPC fora) é registrado em `/health` e o próximo ciclo recomeça do cursor. |
-| **Upgrade com o serviço rodando** | Ver demo abaixo. |
+| **Idempotency** | (1) The decision always uses the state read from the blockchain in that cycle. (2) Each action has a `plan:action:marker` key (e.g. `5:execute:<grace_started>`) reserved in SQLite before sending; a completed or in-flight action is not resent. (3) The contracts refuse whatever does not fit: a duplicate submission, from another keeper instance for example, ends in `WrongState`, recorded as `skipped`. |
+| **No resend after acceptance** | Once the network accepts the transaction, retries follow the same hash; it only resends if the transaction expired (60 s validity window) without making it into the ledger. Test: `invoke does not resend an accepted transaction when reading the result fails`. |
+| **Retries** | Exponential backoff with jitter (0.5 s, 1 s, 2 s, 4 s; 5 attempts) for network and RPC errors. Contract errors are not retried: `#305 TooEarly` and `#308 ThresholdNotMet` become `waiting` and are re-evaluated on the next cycle; `#304 WrongState` becomes `skipped`. |
+| **Failure of one plan** | Isolated: the other plans carry on. A cycle that fails entirely (RPC down) is recorded in `/health` and the next cycle resumes from the cursor. |
+| **Upgrade with the service running** | See the demo below. |
 
 ## Demo (testnet)
 
 ```bash
-node scripts/flaky-rpc.mjs                                     # terminal 1: proxy que "derruba" o RPC
+node scripts/flaky-rpc.mjs                                     # terminal 1: proxy that takes the RPC "down"
 (cd keeper && KEEPER_IDENTITY=heranca-keeper RPC_URL=http://127.0.0.1:8001 INTERVAL_MS=5000 npm start)   # terminal 2
 scripts/demo-keeper.sh                                         # terminal 3
 ```
 
-Resultado em 02/12/2026 01:18–01:20 UTC (plano 5, modo espólio; logs em `docs/evidence/keeper-demo.jsonl` e `docs/evidence/demo-keeper.txt`):
+Result on 2026-12-04 02:15–02:19 UTC (plan 2, designated estate; logs in `docs/evidence/keeper-demo-v2.jsonl` and `docs/evidence/demo-keeper-v2.txt`):
 
-| Momento | O que aconteceu |
+| Time | What happened |
 | --- | --- |
-| 01:18:42 | Plano criado; o proxy derruba o RPC por 25 s |
-| 01:18:42–01:19:07 | `retry` com backoff (0,5 → 1,1 → 2,4 → 4,3 s), um `tick_failed`; `/health` devolve 503 com o erro |
-| 01:19:12 | RPC de volta; o keeper sozinho chama `start_grace` (inatividade vencida) |
-| 01:19:14 | Dois guardiões confirmam |
-| 01:19:53 | `ctg upgrade trigger` com o keeper rodando: o keeper registra `wasm_upgraded` (mesmo contractId); `trigger.version()` passa a responder 2 |
-| 01:20:22 | Carência vencida; o keeper chama `execute` no contrato atualizado: Gatilho → `vault.release` |
-| depois | `claim_estate`: 100 TUSDC na conta do espólio |
+| 02:15:12 | Plan created; the proxy then takes the RPC down for 25 s |
+| 02:15:27–02:15:49 | `retry` with backoff (0.4 → 1.1 → 2.5 → 4.1 s), two `tick_failed`; `/health` reports the error |
+| 02:16:12 | RPC back; the keeper calls `start_grace` on its own (inactivity period over) |
+| 02:16:27–02:16:37 | Two guardians confirm |
+| 02:17:02 | `ctg upgrade trigger` with the keeper running: the keeper records `wasm_upgraded` (same contractId); `trigger.version()` now returns 3 |
+| 02:17:17 | Grace period over; the keeper calls `execute` on the upgraded contract: Trigger → `vault.release` |
+| 02:17:37–02:17:47 | Guardians designate the estate account |
+| 02:19:07 | `claim_estate`: 100 TUSDC into the estate account (retried by hand after a client connection error) |
 
-`start_grace` e `execute` foram enviados uma vez cada (`/actions`). Dois `bump` do Gatilho falharam
-no ledger por disputa com outras escritas no mesmo contrato (`resource_limit_exceeded` logo após o
-`start_grace`, `trapped` durante o upgrade); foram registrados como `failed` e refeitos no ciclo
-seguinte. A chave de idempotência do `bump` é por contrato, para que a nova tentativa não repita
-os que já deram certo.
+`start_grace` and `execute` were each sent once (`/actions`).
 
-## Testes
+`scripts/demo-sweep.sh` (log in `docs/evidence/demo-sweep.txt`) shows the other automatic action: an
+heir plan where nobody claims, and the keeper calling `vault.sweep` once after the claim window.
+
+## Tests
 
 ```bash
-npm test     # 11 testes, sem rede
+npm test     # 12 tests, no network
 ```
 
-Decisão por estado (prazo, aviso, carência, maioria, guardião inválido), extração de erro de
-contrato, backoff, não repetir erro de contrato, idempotência das ações, eventos reprocessados sem
-duplicar, troca de WASM e de ID nos artefatos, arquivo de artefatos quebrado, e nenhum reenvio
-depois que a transação foi aceita.
+Decision by state (deadline, warning, grace period, majority, invalid guardian), contract error
+extraction, backoff, no retry on contract errors, action idempotency, reprocessed events without
+duplicates, WASM and ID swap in the artifacts, broken artifacts file, and no resend after the
+transaction has been accepted.

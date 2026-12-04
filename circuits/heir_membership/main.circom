@@ -1,53 +1,53 @@
 pragma circom 2.1.6;
 
-// Prova de herdeiro: o beneficiário prova que conhece o segredo de uma folha
-// da árvore de Merkle comprometida no plano, sem revelar a posição nem os
-// outros herdeiros. Compilado com `-p bls12381` pelo `ctg zk build`.
+// Heir proof: the beneficiary proves they know the secret of a leaf of the
+// Merkle tree committed in the plan, without revealing the position or the
+// other heirs. Compiled with `-p bls12381` by `ctg zk build`.
 //
-// Hash: Poseidon com parâmetros do corpo escalar do BLS12-381
+// Hash: Poseidon with BLS12-381 scalar field parameters
 // (poseidon255.circom, MIT, github.com/jmagan/poseidon-bls12381-circom @ d4f60a7).
-// Os mesmos parâmetros estão no crate `soroban-poseidon` (BlsScalar), então o
-// contrato e a ferramenta off-chain calculam exatamente os mesmos valores.
+// The same parameters are in the `soroban-poseidon` crate (BlsScalar), so the
+// contract and the off-chain tool compute exactly the same values.
 //
-// Separação de domínio:
-//   folha     = Poseidon(1, secret, bps, recipient_hash)
+// Domain separation:
+//   leaf      = Poseidon(1, secret, bps, recipient_hash)
 //   nullifier = Poseidon(2, secret, plan_id)
-//   nó        = Poseidon(esq, dir)
-// Folhas vazias valem 0.
+//   node      = Poseidon(left, right)
+// Empty leaves are 0.
 //
-// O destino entra na folha: o titular fixa o endereço de cada herdeiro ao criar
-// o plano. Um segredo vazado (ex.: escrito num testamento que virou público no
-// inventário) não basta para receber: só o endereço do próprio herdeiro serve.
+// The recipient is part of the leaf: the owner fixes each heir's address when
+// creating the plan. A leaked secret (e.g. written in a will that became public in
+// probate) is not enough to get paid: only the heir's own address works.
 
 include "./poseidon255.circom";
 
-// Força b a ser 0 ou 1.
+// Forces b to be 0 or 1.
 template AssertBit() {
     signal input b;
     b * (b - 1) === 0;
 }
 
 template HeirMembership(DEPTH) {
-    // Privados
+    // Private
     signal input secret;
     signal input path_elements[DEPTH];
-    signal input path_indices[DEPTH];   // 0 = nó atual à esquerda, 1 = à direita
+    signal input path_indices[DEPTH];   // 0 = current node on the left, 1 = on the right
 
-    // Públicos (ordem = ordem de declaração; o contrato depende dela)
+    // Public (order = declaration order; the contract depends on it)
     signal input root;
     signal input bps;
     signal input plan_id;
     signal input nullifier;
     signal input recipient_hash;
 
-    // Folha (inclui o destino fixado pelo titular)
+    // Leaf (includes the recipient fixed by the owner)
     component leaf = Poseidon255(4);
     leaf.in[0] <== 1;
     leaf.in[1] <== secret;
     leaf.in[2] <== bps;
     leaf.in[3] <== recipient_hash;
 
-    // Caminho de Merkle
+    // Merkle path
     component bits[DEPTH];
     component node[DEPTH];
     signal cur[DEPTH + 1];
@@ -59,7 +59,7 @@ template HeirMembership(DEPTH) {
         bits[i] = AssertBit();
         bits[i].b <== path_indices[i];
 
-        // índice 0: (cur, irmão); índice 1: (irmão, cur)
+        // index 0: (cur, sibling); index 1: (sibling, cur)
         left[i]  <== cur[i] + path_indices[i] * (path_elements[i] - cur[i]);
         right[i] <== path_elements[i] + path_indices[i] * (cur[i] - path_elements[i]);
 
@@ -70,7 +70,7 @@ template HeirMembership(DEPTH) {
     }
     root === cur[DEPTH];
 
-    // Nullifier amarrado ao plano
+    // Nullifier bound to the plan
     component nf = Poseidon255(3);
     nf.in[0] <== 2;
     nf.in[1] <== secret;
@@ -78,6 +78,6 @@ template HeirMembership(DEPTH) {
     nullifier === nf.out;
 }
 
-// Profundidade 8 = até 256 folhas. O custo on-chain não depende da
-// profundidade, só do número de sinais públicos (5).
+// Depth 8 = up to 256 leaves. The on-chain cost does not depend on the
+// depth, only on the number of public signals (5).
 component main {public [root, bps, plan_id, nullifier, recipient_hash]} = HeirMembership(8);

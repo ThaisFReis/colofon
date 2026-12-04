@@ -1,58 +1,81 @@
-import {TriggerError, PlanStatus, ContractEvent} from './types.js';
+import {TriggerError, PlanStatus, EstateProposal, ContractEvent} from './types.js';
 import {Result, Spec, AssembledTransaction, Client as ContractClient, ClientOptions as ContractClientOptions, MethodOptions, ExternalExecutableRef} from '@stellar/stellar-sdk/contract';
 import {Address, xdr} from '@stellar/stellar-sdk';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- intentional: Client is both the typed interface and the ContractClient subclass that dispatches its methods via Proxy.
 export interface Client {
   /**
-   * Renova o TTL do estado do plano, da instância e do código. Sem
-   * autorização; quem chama (o keeper) paga o aluguel do contrato.
+   * Renews the TTL of the plan state, the instance and the code. No
+   * authorization; the caller (the keeper) pays the contract's rent.
    */
   bump(args: { plan_id: bigint }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
   admin(options?: MethodOptions): Promise<AssembledTransaction<Result<string, TriggerError>>>;
   state(args: { plan_id: bigint }, options?: MethodOptions): Promise<AssembledTransaction<Result<PlanStatus, TriggerError>>>;
   vault(options?: MethodOptions): Promise<AssembledTransaction<string>>;
   /**
-   * O titular encerra o plano (ativo ou em carência). Depois disso o Cofre
-   * nunca libera, e o titular saca o saldo com `vault.withdraw`.
+   * The owner ends the plan (active or in grace). After that the Vault
+   * never releases, and the owner withdraws the balance with `vault.withdraw`.
    */
   revoke(args: { plan_id: bigint }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
   /**
-   * Executa o plano: carência vencida + maioria dos guardiões. Marca
-   * `Executed` antes de chamar o Cofre. Qualquer pessoa pode chamar.
+   * Executes the plan: grace expired + majority of guardians. Marks
+   * `Executed` before calling the Vault. Anyone can call it.
    */
   execute(args: { plan_id: bigint }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
   upgrade(args: { new_wasm_hash: Uint8Array }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
   /**
-   * Versão do código. Sobe a cada `ctg upgrade` do Gatilho (o ID não muda).
+   * Code version. Goes up on every `ctg upgrade` of the Trigger (the ID does not change).
    */
   version(options?: MethodOptions): Promise<AssembledTransaction<number>>;
   /**
-   * Prova de vida do titular. Na carência, cancela a contagem e apaga as
-   * confirmações dos guardiões.
+   * Owner's proof of life. During grace, cancels the countdown and clears the
+   * guardians' confirmations.
    */
   check_in(args: { plan_id: bigint }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
   /**
-   * Só o Registro registra (chamado dentro de `create_plan`).
+   * Only the Registry registers (called inside `create_plan`).
    */
   register(args: { plan_id: bigint; owner: string | Address }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
   registry(options?: MethodOptions): Promise<AssembledTransaction<string>>;
   /**
-   * Abre a carência quando o prazo de inatividade venceu. Qualquer pessoa
-   * pode chamar; repetir com o plano já em carência não muda nada.
+   * Account the Vault may pay as the estate, with the document hash (zeros for
+   * `Trust`). `None` until the plan is executed and the designation is final.
+   */
+  estate_of(args: { plan_id: bigint }, options?: MethodOptions): Promise<AssembledTransaction<[string, Uint8Array] | null>>;
+  /**
+   * Opens the grace period once the inactivity period has expired. Anyone
+   * can call it; repeating it with the plan already in grace changes nothing.
    */
   start_grace(args: { plan_id: bigint }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
   /**
-   * Um guardião confirma o óbito. Só vale durante a carência.
+   * A guardian confirms the death. Only valid during grace.
    */
   confirm_death(args: { plan_id: bigint; guardian: string | Address }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
+  /**
+   * Another guardian approves. The account and hash are part of what the
+   * guardian signs, so a proposal swapped in the meantime does not get the vote.
+   */
+  approve_estate(args: { plan_id: bigint; guardian: string | Address; account: string | Address; doc_hash: Uint8Array }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
+  /**
+   * Any guardian drops a proposal that is not final yet; it starts over.
+   */
+  contest_estate(args: { plan_id: bigint; guardian: string | Address }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
+  /**
+   * A guardian proposes the estate account. Replaces any proposal that is not
+   * final yet; the proposer counts as the first approval.
+   */
+  propose_estate(args: { plan_id: bigint; guardian: string | Address; account: string | Address; doc_hash: Uint8Array }, options?: MethodOptions): Promise<AssembledTransaction<Result<null, TriggerError>>>;
+  /**
+   * Proposal in progress or final, if any.
+   */
+  estate_proposal(args: { plan_id: bigint }, options?: MethodOptions): Promise<AssembledTransaction<EstateProposal | null>>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- intentional: Client is both the typed interface and the ContractClient subclass that dispatches its methods via Proxy.
 export class Client extends ContractClient {
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new Spec(["AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAABAAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAAIUmVnaXN0cnkAAAAAAAAAAAAAAAVWYXVsdAAAAAAAAAEAAAAAAAAABlN0YXR1cwAAAAAAAQAAAAY=", "AAAABQAAAAAAAAAAAAAAB1Jldm9rZWQAAAAAAQAAAAdyZXZva2VkAAAAAAEAAAAAAAAAB3BsYW5faWQAAAAABgAAAAEAAAAC", "AAAABQAAAAAAAAAAAAAACEV4ZWN1dGVkAAAAAQAAAAhleGVjdXRlZAAAAAIAAAAAAAAAB3BsYW5faWQAAAAABgAAAAEAAAAAAAAAAmF0AAAAAAAGAAAAAAAAAAI=", "AAAABQAAAAAAAAAAAAAACUNoZWNrZWRJbgAAAAAAAAEAAAAKY2hlY2tlZF9pbgAAAAAAAgAAAAAAAAAHcGxhbl9pZAAAAAAGAAAAAQAAAAAAAAACYXQAAAAAAAYAAAAAAAAAAg==", "AAAABAAAADNGYWl4YSAzMDArIChDb2ZyZSAxMDArLCBSZWdpc3RybyAyMDArLCBTQUMgMeKAkzEzKS4AAAAAAAAAAAxUcmlnZ2VyRXJyb3IAAAAIAAAAAAAAAAtBZG1pbk5vdFNldAAAAAEtAAAAAAAAAAxQbGFuTm90Rm91bmQAAAEuAAAAAAAAABFBbHJlYWR5UmVnaXN0ZXJlZAAAAAAAAS8AAAAAAAAACldyb25nU3RhdGUAAAAAATAAAAAAAAAACFRvb0Vhcmx5AAABMQAAAAAAAAALTm90R3VhcmRpYW4AAAABMgAAAAAAAAAQQWxyZWFkeUNvbmZpcm1lZAAAATMAAAAAAAAAD1RocmVzaG9sZE5vdE1ldAAAAAE0", "AAAABQAAAAAAAAAAAAAADEdyYWNlU3RhcnRlZAAAAAEAAAANZ3JhY2Vfc3RhcnRlZAAAAAAAAAMAAAAAAAAAB3BsYW5faWQAAAAABgAAAAEAAAAAAAAAAmF0AAAAAAAGAAAAAAAAAAAAAAAHZW5kc19hdAAAAAAGAAAAAAAAAAI=", "AAAABQAAAAAAAAAAAAAADkRlYXRoQ29uZmlybWVkAAAAAAABAAAAD2RlYXRoX2NvbmZpcm1lZAAAAAAEAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAAAAAAAAhndWFyZGlhbgAAABMAAAAAAAAAAAAAAA1jb25maXJtYXRpb25zAAAAAAAABAAAAAAAAAAAAAAACXRocmVzaG9sZAAAAAAAAAQAAAAAAAAAAg==", "AAAAAAAAAIFSZW5vdmEgbyBUVEwgZG8gZXN0YWRvIGRvIHBsYW5vLCBkYSBpbnN0w6JuY2lhIGUgZG8gY8OzZGlnby4gU2VtCmF1dG9yaXphw6fDo287IHF1ZW0gY2hhbWEgKG8ga2VlcGVyKSBwYWdhIG8gYWx1Z3VlbCBkbyBjb250cmF0by4AAAAAAAAEYnVtcAAAAAEAAAAAAAAAB3BsYW5faWQAAAAABgAAAAEAAAPpAAAAAgAAB9AAAAAMVHJpZ2dlckVycm9y", "AAAAAAAAAAAAAAAFYWRtaW4AAAAAAAAAAAAAAQAAA+kAAAATAAAH0AAAAAxUcmlnZ2VyRXJyb3I=", "AAAAAAAAAAAAAAAFc3RhdGUAAAAAAAABAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAD6QAAB9AAAAAKUGxhblN0YXR1cwAAAAAH0AAAAAxUcmlnZ2VyRXJyb3I=", "AAAAAAAAAAAAAAAFdmF1bHQAAAAAAAAAAAAAAQAAABM=", "AAAAAAAAAIRPIHRpdHVsYXIgZW5jZXJyYSBvIHBsYW5vIChhdGl2byBvdSBlbSBjYXLDqm5jaWEpLiBEZXBvaXMgZGlzc28gbyBDb2ZyZQpudW5jYSBsaWJlcmEsIGUgbyB0aXR1bGFyIHNhY2EgbyBzYWxkbyBjb20gYHZhdWx0LndpdGhkcmF3YC4AAAAGcmV2b2tlAAAAAAABAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAD6QAAAAIAAAfQAAAADFRyaWdnZXJFcnJvcg==", "AAAAAAAAAINFeGVjdXRhIG8gcGxhbm86IGNhcsOqbmNpYSB2ZW5jaWRhICsgbWFpb3JpYSBkb3MgZ3VhcmRpw7Vlcy4gTWFyY2EKYEV4ZWN1dGVkYCBhbnRlcyBkZSBjaGFtYXIgbyBDb2ZyZS4gUXVhbHF1ZXIgcGVzc29hIHBvZGUgY2hhbWFyLgAAAAAHZXhlY3V0ZQAAAAABAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAD6QAAAAIAAAfQAAAADFRyaWdnZXJFcnJvcg==", "AAAAAAAAAAAAAAAHdXBncmFkZQAAAAABAAAAAAAAAA1uZXdfd2FzbV9oYXNoAAAAAAAD7gAAACAAAAABAAAD6QAAAAIAAAfQAAAADFRyaWdnZXJFcnJvcg==", "AAAAAAAAAEpWZXJzw6NvIGRvIGPDs2RpZ28uIFNvYmUgYSBjYWRhIGBjdGcgdXBncmFkZWAgZG8gR2F0aWxobyAobyBJRCBuw6NvIG11ZGEpLgAAAAAAB3ZlcnNpb24AAAAAAAAAAAEAAAAE", "AAAAAAAAAGRQcm92YSBkZSB2aWRhIGRvIHRpdHVsYXIuIE5hIGNhcsOqbmNpYSwgY2FuY2VsYSBhIGNvbnRhZ2VtIGUgYXBhZ2EgYXMKY29uZmlybWHDp8O1ZXMgZG9zIGd1YXJkacO1ZXMuAAAACGNoZWNrX2luAAAAAQAAAAAAAAAHcGxhbl9pZAAAAAAGAAAAAQAAA+kAAAACAAAH0AAAAAxUcmlnZ2VyRXJyb3I=", "AAAAAAAAADpTw7MgbyBSZWdpc3RybyByZWdpc3RyYSAoY2hhbWFkbyBkZW50cm8gZGUgYGNyZWF0ZV9wbGFuYCkuAAAAAAAIcmVnaXN0ZXIAAAACAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAAAAAAABW93bmVyAAAAAAAAEwAAAAEAAAPpAAAAAgAAB9AAAAAMVHJpZ2dlckVycm9y", "AAAAAAAAAAAAAAAIcmVnaXN0cnkAAAAAAAAAAQAAABM=", "AAAAAAAAAIhBYnJlIGEgY2Fyw6puY2lhIHF1YW5kbyBvIHByYXpvIGRlIGluYXRpdmlkYWRlIHZlbmNldS4gUXVhbHF1ZXIgcGVzc29hCnBvZGUgY2hhbWFyOyByZXBldGlyIGNvbSBvIHBsYW5vIGrDoSBlbSBjYXLDqm5jaWEgbsOjbyBtdWRhIG5hZGEuAAAAC3N0YXJ0X2dyYWNlAAAAAAEAAAAAAAAAB3BsYW5faWQAAAAABgAAAAEAAAPpAAAAAgAAB9AAAAAMVHJpZ2dlckVycm9y", "AAAAAAAAAHRSZWdpc3RybyBlIENvZnJlIGNoZWdhbSBwZWxvIGNvbnN0cnV0b3IgKGBkZXBsb3lBcmdzYCBjb20KYCR7Y29udHJhY3RzLjxub21lPi5jb250cmFjdElkfWAgbm8gYGNhYXRpbmdhLmNvbmZpZy50c2ApLgAAAA1fX2NvbnN0cnVjdG9yAAAAAAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAhyZWdpc3RyeQAAABMAAAAAAAAABXZhdWx0AAAAAAAAEwAAAAA=", "AAAAAAAAAD1VbSBndWFyZGnDo28gY29uZmlybWEgbyDDs2JpdG8uIFPDsyB2YWxlIGR1cmFudGUgYSBjYXLDqm5jaWEuAAAAAAAADWNvbmZpcm1fZGVhdGgAAAAAAAACAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAAAAAAACGd1YXJkaWFuAAAAEwAAAAEAAAPpAAAAAgAAB9AAAAAMVHJpZ2dlckVycm9y", "AAAAAQAAAAAAAAAAAAAABFBsYW4AAAACAAAAAAAAAAZjb25maWcAAAAAB9AAAAAKUGxhbkNvbmZpZwAAAAAAAAAAAAVvd25lcgAAAAAAABM=", "AAAAAQAAAEJNZXNtbyBmb3JtYXRvIGRvIGBQcm9vZmAgZG8gdmVyaWZpY2Fkb3IgZ2VyYWRvIHBlbG8gYGN0ZyB6ayBpbml0YC4AAAAAAAAAAAAFUHJvb2YAAAAAAAADAAAAAAAAAAFhAAAAAAAD7gAAAGAAAAAAAAAAAWIAAAAAAAPuAAAAwAAAAAAAAAABYwAAAAAAA+4AAABg", "AAAAAwAAAAAAAAAAAAAACVBsYW5TdGF0ZQAAAAAAAAQAAAAAAAAABkFjdGl2ZQAAAAAAAAAAAAAAAAAFR3JhY2UAAAAAAAABAAAAAAAAAAhFeGVjdXRlZAAAAAIAAAAAAAAAB1Jldm9rZWQAAAAAAw==", "AAAAAQAAADFQYXLDom1ldHJvcyBkZSB1bSBwbGFubywgZXNjb2xoaWRvcyBwZWxvIHRpdHVsYXIuAAAAAAAAAAAAAApQbGFuQ29uZmlnAAAAAAAHAAAAQUF0aXZvIGRvIENvZnJlIChlbmRlcmXDp28gZGEgU0FDKS4gSW11dMOhdmVsIGRlcG9pcyBkYSBjcmlhw6fDo28uAAAAAAAABWFzc2V0AAAAAAAAEwAAAEJSYWl6IGRhIMOhcnZvcmUgZGUgaGVyZGVpcm9zIChtb2RvIFpLKS4gSWdub3JhZGEgbm8gbW9kbyBlc3DDs2xpby4AAAAAABJiZW5lZmljaWFyaWVzX3Jvb3QAAAAAAAwAAAB9Q29udGEgZG8gZXNww7NsaW8gKGludmVudGFyaWFudGUgKyBoZXJkZWlyb3MpLiBgU29tZWAgPSBtb2RvIGVzcMOzbGlvOgpvIENvZnJlIHBhZ2EgdHVkbyBhIGVsYSBlIG8gYGNsYWltX3prYCBmaWNhIGRlc2xpZ2Fkby4AAAAAAAAGZXN0YXRlAAAAAAPoAAAAEwAAAD1EdXJhw6fDo28gZGEgY2Fyw6puY2lhLCBlbSBxdWUgbyB0aXR1bGFyIGFpbmRhIHBvZGUgY2FuY2VsYXIuAAAAAAAACmdyYWNlX3NlY3MAAAAAAAYAAABAUXVlbSBjb25maXJtYSBvIMOzYml0byAoMSBhIDEwLCBzZW0gcmVwZXRpw6fDo28sIHNlbSBvIHRpdHVsYXIpLgAAAAlndWFyZGlhbnMAAAAAAAPqAAAAEwAAADVUZW1wbyBzZW0gY2hlY2staW4gYXTDqSBhIGNhcsOqbmNpYSBwb2RlciBzZXIgYWJlcnRhLgAAAAAAAA9pbmFjdGl2aXR5X3NlY3MAAAAABgAAAClDb25maXJtYcOnw7VlcyBleGlnaWRhcyAoMS4uPWd1YXJkacO1ZXMpLgAAAAAAAAl0aHJlc2hvbGQAAAAAAAAE", "AAAAAQAAAAAAAAAAAAAAClBsYW5TdGF0dXMAAAAAAAQAAAAAAAAADWNvbmZpcm1hdGlvbnMAAAAAAAPqAAAAEwAAAAAAAAANZ3JhY2Vfc3RhcnRlZAAAAAAAAAYAAAAAAAAADWxhc3RfY2hlY2tfaW4AAAAAAAAGAAAAAAAAAAVzdGF0ZQAAAAAAB9AAAAAJUGxhblN0YXRlAAAA"]),
+      new Spec(["AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAABQAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAAIUmVnaXN0cnkAAAAAAAAAAAAAAAVWYXVsdAAAAAAAAAEAAAAAAAAABlN0YXR1cwAAAAAAAQAAAAYAAAABAAAAAAAAAAZFc3RhdGUAAAAAAAEAAAAG", "AAAABQAAAAAAAAAAAAAAB1Jldm9rZWQAAAAAAQAAAAdyZXZva2VkAAAAAAEAAAAAAAAAB3BsYW5faWQAAAAABgAAAAEAAAAC", "AAAABQAAAAAAAAAAAAAACEV4ZWN1dGVkAAAAAQAAAAhleGVjdXRlZAAAAAIAAAAAAAAAB3BsYW5faWQAAAAABgAAAAEAAAAAAAAAAmF0AAAAAAAGAAAAAAAAAAI=", "AAAABQAAAAAAAAAAAAAACUNoZWNrZWRJbgAAAAAAAAEAAAAKY2hlY2tlZF9pbgAAAAAAAgAAAAAAAAAHcGxhbl9pZAAAAAAGAAAAAQAAAAAAAAACYXQAAAAAAAYAAAAAAAAAAg==", "AAAABAAAADNSYW5nZSAzMDArIChWYXVsdCAxMDArLCBSZWdpc3RyeSAyMDArLCBTQUMgMeKAkzEzKS4AAAAAAAAAAAxUcmlnZ2VyRXJyb3IAAAAMAAAAAAAAAAtBZG1pbk5vdFNldAAAAAEtAAAAAAAAAAxQbGFuTm90Rm91bmQAAAEuAAAAAAAAABFBbHJlYWR5UmVnaXN0ZXJlZAAAAAAAAS8AAAAAAAAACldyb25nU3RhdGUAAAAAATAAAAAAAAAACFRvb0Vhcmx5AAABMQAAAAAAAAALTm90R3VhcmRpYW4AAAABMgAAAAAAAAAQQWxyZWFkeUNvbmZpcm1lZAAAATMAAAAAAAAAD1RocmVzaG9sZE5vdE1ldAAAAAE0AAAAAAAAABBGaXhlZERlc3RpbmF0aW9uAAABNQAAAAAAAAAKTm9Qcm9wb3NhbAAAAAABNgAAAAAAAAASRXN0YXRlQWxyZWFkeUZpbmFsAAAAAAE3AAAAAAAAABBQcm9wb3NhbE1pc21hdGNoAAABOA==", "AAAABQAAAAAAAAAAAAAADEdyYWNlU3RhcnRlZAAAAAEAAAANZ3JhY2Vfc3RhcnRlZAAAAAAAAAMAAAAAAAAAB3BsYW5faWQAAAAABgAAAAEAAAAAAAAAAmF0AAAAAAAGAAAAAAAAAAAAAAAHZW5kc19hdAAAAAAGAAAAAAAAAAI=", "AAAAAQAAACFFc3RhdGUgYWNjb3VudCB1bmRlciBkZXNpZ25hdGlvbi4AAAAAAAAAAAAADkVzdGF0ZVByb3Bvc2FsAAAAAAAEAAAAAAAAAAdhY2NvdW50AAAAABMAAAAAAAAACWFwcHJvdmFscwAAAAAAA+oAAAATAAAARHNoYTI1NiBvZiB0aGUgYXBwb2ludGluZyBkb2N1bWVudC4gVGhlIGRvY3VtZW50IG5ldmVyIGdvZXMgb24tY2hhaW4uAAAACGRvY19oYXNoAAAD7gAAACAAAABJMCB3aGlsZSB0aGUgdGhyZXNob2xkIGlzIG5vdCBtZXQ7IG90aGVyd2lzZSB3aGVuIHRoZSBjb250ZXN0IHdpbmRvdyBlbmRzLgAAAAAAAAhyZWFkeV9hdAAAAAY=", "AAAABQAAAAAAAAAAAAAADkRlYXRoQ29uZmlybWVkAAAAAAABAAAAD2RlYXRoX2NvbmZpcm1lZAAAAAAEAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAAAAAAAAhndWFyZGlhbgAAABMAAAAAAAAAAAAAAA1jb25maXJtYXRpb25zAAAAAAAABAAAAAAAAAAAAAAACXRocmVzaG9sZAAAAAAAAAQAAAAAAAAAAg==", "AAAABQAAAAAAAAAAAAAADkVzdGF0ZUFwcHJvdmVkAAAAAAABAAAAD2VzdGF0ZV9hcHByb3ZlZAAAAAAFAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAAAAAAAAhndWFyZGlhbgAAABMAAAAAAAAAAAAAAAlhcHByb3ZhbHMAAAAAAAAEAAAAAAAAAAAAAAAJdGhyZXNob2xkAAAAAAAABAAAAAAAAAAAAAAACHJlYWR5X2F0AAAABgAAAAAAAAAC", "AAAABQAAAAAAAAAAAAAADkVzdGF0ZVByb3Bvc2VkAAAAAAABAAAAD2VzdGF0ZV9wcm9wb3NlZAAAAAAEAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAAAAAAAAhndWFyZGlhbgAAABMAAAAAAAAAAAAAAAdhY2NvdW50AAAAABMAAAAAAAAAAAAAAAhkb2NfaGFzaAAAA+4AAAAgAAAAAAAAAAI=", "AAAABQAAAAAAAAAAAAAAD0VzdGF0ZUNvbnRlc3RlZAAAAAABAAAAEGVzdGF0ZV9jb250ZXN0ZWQAAAACAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAAAAAAAAhndWFyZGlhbgAAABMAAAAAAAAAAg==", "AAAAAAAAAIBSZW5ld3MgdGhlIFRUTCBvZiB0aGUgcGxhbiBzdGF0ZSwgdGhlIGluc3RhbmNlIGFuZCB0aGUgY29kZS4gTm8KYXV0aG9yaXphdGlvbjsgdGhlIGNhbGxlciAodGhlIGtlZXBlcikgcGF5cyB0aGUgY29udHJhY3QncyByZW50LgAAAARidW1wAAAAAQAAAAAAAAAHcGxhbl9pZAAAAAAGAAAAAQAAA+kAAAACAAAH0AAAAAxUcmlnZ2VyRXJyb3I=", "AAAAAAAAAAAAAAAFYWRtaW4AAAAAAAAAAAAAAQAAA+kAAAATAAAH0AAAAAxUcmlnZ2VyRXJyb3I=", "AAAAAAAAAAAAAAAFc3RhdGUAAAAAAAABAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAD6QAAB9AAAAAKUGxhblN0YXR1cwAAAAAH0AAAAAxUcmlnZ2VyRXJyb3I=", "AAAAAAAAAAAAAAAFdmF1bHQAAAAAAAAAAAAAAQAAABM=", "AAAAAAAAAI1UaGUgb3duZXIgZW5kcyB0aGUgcGxhbiAoYWN0aXZlIG9yIGluIGdyYWNlKS4gQWZ0ZXIgdGhhdCB0aGUgVmF1bHQKbmV2ZXIgcmVsZWFzZXMsIGFuZCB0aGUgb3duZXIgd2l0aGRyYXdzIHRoZSBiYWxhbmNlIHdpdGggYHZhdWx0LndpdGhkcmF3YC4AAAAAAAAGcmV2b2tlAAAAAAABAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAD6QAAAAIAAAfQAAAADFRyaWdnZXJFcnJvcg==", "AAAAAAAAAHhFeGVjdXRlcyB0aGUgcGxhbjogZ3JhY2UgZXhwaXJlZCArIG1ham9yaXR5IG9mIGd1YXJkaWFucy4gTWFya3MKYEV4ZWN1dGVkYCBiZWZvcmUgY2FsbGluZyB0aGUgVmF1bHQuIEFueW9uZSBjYW4gY2FsbCBpdC4AAAAHZXhlY3V0ZQAAAAABAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAD6QAAAAIAAAfQAAAADFRyaWdnZXJFcnJvcg==", "AAAAAAAAAAAAAAAHdXBncmFkZQAAAAABAAAAAAAAAA1uZXdfd2FzbV9oYXNoAAAAAAAD7gAAACAAAAABAAAD6QAAAAIAAAfQAAAADFRyaWdnZXJFcnJvcg==", "AAAAAAAAAFVDb2RlIHZlcnNpb24uIEdvZXMgdXAgb24gZXZlcnkgYGN0ZyB1cGdyYWRlYCBvZiB0aGUgVHJpZ2dlciAodGhlIElEIGRvZXMgbm90IGNoYW5nZSkuAAAAAAAAB3ZlcnNpb24AAAAAAAAAAAEAAAAE", "AAAAAAAAAGNPd25lcidzIHByb29mIG9mIGxpZmUuIER1cmluZyBncmFjZSwgY2FuY2VscyB0aGUgY291bnRkb3duIGFuZCBjbGVhcnMgdGhlCmd1YXJkaWFucycgY29uZmlybWF0aW9ucy4AAAAACGNoZWNrX2luAAAAAQAAAAAAAAAHcGxhbl9pZAAAAAAGAAAAAQAAA+kAAAACAAAH0AAAAAxUcmlnZ2VyRXJyb3I=", "AAAAAAAAADpPbmx5IHRoZSBSZWdpc3RyeSByZWdpc3RlcnMgKGNhbGxlZCBpbnNpZGUgYGNyZWF0ZV9wbGFuYCkuAAAAAAAIcmVnaXN0ZXIAAAACAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAAAAAAABW93bmVyAAAAAAAAEwAAAAEAAAPpAAAAAgAAB9AAAAAMVHJpZ2dlckVycm9y", "AAAAAAAAAAAAAAAIcmVnaXN0cnkAAAAAAAAAAQAAABM=", "AAAAAAAAAJRBY2NvdW50IHRoZSBWYXVsdCBtYXkgcGF5IGFzIHRoZSBlc3RhdGUsIHdpdGggdGhlIGRvY3VtZW50IGhhc2ggKHplcm9zIGZvcgpgVHJ1c3RgKS4gYE5vbmVgIHVudGlsIHRoZSBwbGFuIGlzIGV4ZWN1dGVkIGFuZCB0aGUgZGVzaWduYXRpb24gaXMgZmluYWwuAAAACWVzdGF0ZV9vZgAAAAAAAAEAAAAAAAAAB3BsYW5faWQAAAAABgAAAAEAAAPoAAAD7QAAAAIAAAATAAAD7gAAACA=", "AAAAAAAAAI9PcGVucyB0aGUgZ3JhY2UgcGVyaW9kIG9uY2UgdGhlIGluYWN0aXZpdHkgcGVyaW9kIGhhcyBleHBpcmVkLiBBbnlvbmUKY2FuIGNhbGwgaXQ7IHJlcGVhdGluZyBpdCB3aXRoIHRoZSBwbGFuIGFscmVhZHkgaW4gZ3JhY2UgY2hhbmdlcyBub3RoaW5nLgAAAAALc3RhcnRfZ3JhY2UAAAAAAQAAAAAAAAAHcGxhbl9pZAAAAAAGAAAAAQAAA+kAAAACAAAH0AAAAAxUcmlnZ2VyRXJyb3I=", "AAAAAAAAAIBSZWdpc3RyeSBhbmQgVmF1bHQgY29tZSBpbiB0aHJvdWdoIHRoZSBjb25zdHJ1Y3RvciAoYGRlcGxveUFyZ3NgIHdpdGgKYCR7Y29udHJhY3RzLjxuYW1lPi5jb250cmFjdElkfWAgaW4gYGNhYXRpbmdhLmNvbmZpZy50c2ApLgAAAA1fX2NvbnN0cnVjdG9yAAAAAAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAhyZWdpc3RyeQAAABMAAAAAAAAABXZhdWx0AAAAAAAAEwAAAAA=", "AAAAAAAAADdBIGd1YXJkaWFuIGNvbmZpcm1zIHRoZSBkZWF0aC4gT25seSB2YWxpZCBkdXJpbmcgZ3JhY2UuAAAAAA1jb25maXJtX2RlYXRoAAAAAAAAAgAAAAAAAAAHcGxhbl9pZAAAAAAGAAAAAAAAAAhndWFyZGlhbgAAABMAAAABAAAD6QAAAAIAAAfQAAAADFRyaWdnZXJFcnJvcg==", "AAAAAAAAAJFBbm90aGVyIGd1YXJkaWFuIGFwcHJvdmVzLiBUaGUgYWNjb3VudCBhbmQgaGFzaCBhcmUgcGFydCBvZiB3aGF0IHRoZQpndWFyZGlhbiBzaWducywgc28gYSBwcm9wb3NhbCBzd2FwcGVkIGluIHRoZSBtZWFudGltZSBkb2VzIG5vdCBnZXQgdGhlIHZvdGUuAAAAAAAADmFwcHJvdmVfZXN0YXRlAAAAAAAEAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAAAAAAACGd1YXJkaWFuAAAAEwAAAAAAAAAHYWNjb3VudAAAAAATAAAAAAAAAAhkb2NfaGFzaAAAA+4AAAAgAAAAAQAAA+kAAAACAAAH0AAAAAxUcmlnZ2VyRXJyb3I=", "AAAAAAAAAERBbnkgZ3VhcmRpYW4gZHJvcHMgYSBwcm9wb3NhbCB0aGF0IGlzIG5vdCBmaW5hbCB5ZXQ7IGl0IHN0YXJ0cyBvdmVyLgAAAA5jb250ZXN0X2VzdGF0ZQAAAAAAAgAAAAAAAAAHcGxhbl9pZAAAAAAGAAAAAAAAAAhndWFyZGlhbgAAABMAAAABAAAD6QAAAAIAAAfQAAAADFRyaWdnZXJFcnJvcg==", "AAAAAAAAAH9BIGd1YXJkaWFuIHByb3Bvc2VzIHRoZSBlc3RhdGUgYWNjb3VudC4gUmVwbGFjZXMgYW55IHByb3Bvc2FsIHRoYXQgaXMgbm90CmZpbmFsIHlldDsgdGhlIHByb3Bvc2VyIGNvdW50cyBhcyB0aGUgZmlyc3QgYXBwcm92YWwuAAAAAA5wcm9wb3NlX2VzdGF0ZQAAAAAABAAAAAAAAAAHcGxhbl9pZAAAAAAGAAAAAAAAAAhndWFyZGlhbgAAABMAAAAAAAAAB2FjY291bnQAAAAAEwAAAAAAAAAIZG9jX2hhc2gAAAPuAAAAIAAAAAEAAAPpAAAAAgAAB9AAAAAMVHJpZ2dlckVycm9y", "AAAAAAAAACZQcm9wb3NhbCBpbiBwcm9ncmVzcyBvciBmaW5hbCwgaWYgYW55LgAAAAAAD2VzdGF0ZV9wcm9wb3NhbAAAAAABAAAAAAAAAAdwbGFuX2lkAAAAAAYAAAABAAAD6AAAB9AAAAAORXN0YXRlUHJvcG9zYWwAAA==", "AAAAAQAAAAAAAAAAAAAABFBsYW4AAAACAAAAAAAAAAZjb25maWcAAAAAB9AAAAAKUGxhbkNvbmZpZwAAAAAAAAAAAAVvd25lcgAAAAAAABM=", "AAAAAQAAAEZTYW1lIGxheW91dCBhcyB0aGUgYFByb29mYCBvZiB0aGUgdmVyaWZpZXIgZ2VuZXJhdGVkIGJ5IGBjdGcgemsgaW5pdGAuAAAAAAAAAAAABVByb29mAAAAAAAAAwAAAAAAAAABYQAAAAAAA+4AAABgAAAAAAAAAAFiAAAAAAAD7gAAAMAAAAAAAAAAAWMAAAAAAAPuAAAAYA==", "AAAAAwAAAAAAAAAAAAAACVBsYW5TdGF0ZQAAAAAAAAQAAAAAAAAABkFjdGl2ZQAAAAAAAAAAAAAAAAAFR3JhY2UAAAAAAAABAAAAAAAAAAhFeGVjdXRlZAAAAAIAAAAAAAAAB1Jldm9rZWQAAAAAAw==", "AAAAAQAAACpQYXJhbWV0ZXJzIG9mIGEgcGxhbiwgY2hvc2VuIGJ5IHRoZSBvd25lci4AAAAAAAAAAAAKUGxhbkNvbmZpZwAAAAAACAAAADRWYXVsdCBhc3NldCAoU0FDIGFkZHJlc3MpLiBJbW11dGFibGUgYWZ0ZXIgY3JlYXRpb24uAAAABWFzc2V0AAAAAAAAEwAAADpUaW1lIGd1YXJkaWFucyBoYXZlIHRvIGNvbnRlc3QgYW4gYXBwcm92ZWQgZXN0YXRlIGFjY291bnQuAAAAAAAOY2hhbGxlbmdlX3NlY3MAAAAAAAYAAABIVGltZSBoZWlycyBoYXZlIHRvIGNsYWltIGJlZm9yZSB0aGUgcmVzdCBjYW4gZ28gdG8gdGhlIGVzdGF0ZSAoYEhlaXJzYCkuAAAAEWNsYWltX3dpbmRvd19zZWNzAAAAAAAABgAAAAAAAAALZGVzdGluYXRpb24AAAAH0AAAAAtEZXN0aW5hdGlvbgAAAABETGVuZ3RoIG9mIHRoZSBncmFjZSBwZXJpb2QsIGR1cmluZyB3aGljaCB0aGUgb3duZXIgY2FuIHN0aWxsIGNhbmNlbC4AAAAKZ3JhY2Vfc2VjcwAAAAAABgAAAD9XaG8gY29uZmlybXMgdGhlIGRlYXRoICgxIHRvIDEwLCBubyBkdXBsaWNhdGVzLCBub3QgdGhlIG93bmVyKS4AAAAACWd1YXJkaWFucwAAAAAAA+oAAAATAAAAPlRpbWUgd2l0aG91dCBhIGNoZWNrLWluIGJlZm9yZSB0aGUgZ3JhY2UgcGVyaW9kIGNhbiBiZSBvcGVuZWQuAAAAAAAPaW5hY3Rpdml0eV9zZWNzAAAAAAYAAAAnUmVxdWlyZWQgY29uZmlybWF0aW9ucyAoMS4uPWd1YXJkaWFucykuAAAAAAl0aHJlc2hvbGQAAAAAAAAE", "AAAAAQAAAAAAAAAAAAAAClBsYW5TdGF0dXMAAAAAAAQAAAAAAAAADWNvbmZpcm1hdGlvbnMAAAAAAAPqAAAAEwAAAAAAAAANZ3JhY2Vfc3RhcnRlZAAAAAAAAAYAAAAAAAAADWxhc3RfY2hlY2tfaW4AAAAAAAAGAAAAAAAAAAVzdGF0ZQAAAAAAB9AAAAAJUGxhblN0YXRlAAAA", "AAAAAgAAAC1XaGVyZSB0aGUgZnVuZHMgZ28gb25jZSB0aGUgcGxhbiBpcyBleGVjdXRlZC4AAAAAAAAAAAAAC0Rlc3RpbmF0aW9uAAAAAAMAAAABAAAAQ0EgZml4ZWQgYWNjb3VudCwgZS5nLiBhIHJldm9jYWJsZSBsaXZpbmcgdHJ1c3QgdGhhdCBhbHJlYWR5IGV4aXN0cy4AAAAABVRydXN0AAAAAAAAAQAAABMAAAAAAAAAgVRoZSBlc3RhdGUgYWNjb3VudCwgZGVzaWduYXRlZCBieSB0aGUgZ3VhcmRpYW5zIGFmdGVyIGV4ZWN1dGlvbjogdGhlCmV4ZWN1dG9yIG9yIGFkbWluaXN0cmF0b3IgaXMgb25seSBhcHBvaW50ZWQgYWZ0ZXIgdGhlIGRlYXRoLgAAAAAAAApEZXNpZ25hdGVkAAAAAAABAAAAjk9uZSBzaGFyZSBwZXIgaGVpciwgY2xhaW1lZCB3aXRoIGEgWksgcHJvb2YgYWdhaW5zdCB0aGlzIHRyZWUgcm9vdC4KV2hhdCBpcyBsZWZ0IGFmdGVyIHRoZSBjbGFpbSB3aW5kb3cgZ29lcyB0byB0aGUgZGVzaWduYXRlZCBlc3RhdGUgYWNjb3VudC4AAAAAAAVIZWlycwAAAAAAAAEAAAAM"]),
       options
     );
   }
@@ -61,7 +84,7 @@ export class Client extends ContractClient {
     return ContractClient.deploy(args, options);
   }
   public readonly fromJson = {
-    bump : this.txFromJson<Result<null, TriggerError>>,  admin : this.txFromJson<Result<string, TriggerError>>,  state : this.txFromJson<Result<PlanStatus, TriggerError>>,  vault : this.txFromJson<string>,  revoke : this.txFromJson<Result<null, TriggerError>>,  execute : this.txFromJson<Result<null, TriggerError>>,  upgrade : this.txFromJson<Result<null, TriggerError>>,  version : this.txFromJson<number>,  check_in : this.txFromJson<Result<null, TriggerError>>,  register : this.txFromJson<Result<null, TriggerError>>,  registry : this.txFromJson<string>,  start_grace : this.txFromJson<Result<null, TriggerError>>,  confirm_death : this.txFromJson<Result<null, TriggerError>>
+    bump : this.txFromJson<Result<null, TriggerError>>,  admin : this.txFromJson<Result<string, TriggerError>>,  state : this.txFromJson<Result<PlanStatus, TriggerError>>,  vault : this.txFromJson<string>,  revoke : this.txFromJson<Result<null, TriggerError>>,  execute : this.txFromJson<Result<null, TriggerError>>,  upgrade : this.txFromJson<Result<null, TriggerError>>,  version : this.txFromJson<number>,  check_in : this.txFromJson<Result<null, TriggerError>>,  register : this.txFromJson<Result<null, TriggerError>>,  registry : this.txFromJson<string>,  estate_of : this.txFromJson<[string, Uint8Array] | null>,  start_grace : this.txFromJson<Result<null, TriggerError>>,  confirm_death : this.txFromJson<Result<null, TriggerError>>,  approve_estate : this.txFromJson<Result<null, TriggerError>>,  contest_estate : this.txFromJson<Result<null, TriggerError>>,  propose_estate : this.txFromJson<Result<null, TriggerError>>,  estate_proposal : this.txFromJson<EstateProposal | null>
   };
 
   /** @deprecated Use fromJson instead. */
@@ -102,5 +125,23 @@ export class Client extends ContractClient {
    */
   deathConfirmedEventFilter(topicValues?: { plan_id?: bigint }): string[] {
     return this.spec.eventTopicFilter("DeathConfirmed", topicValues);
+  }
+  /**
+   * Build a topics filter row for the "EstateApproved" event, for use in `Api.EventFilter.topics` when calling `server.getEvents`. Omitted fields match any value.
+   */
+  estateApprovedEventFilter(topicValues?: { plan_id?: bigint }): string[] {
+    return this.spec.eventTopicFilter("EstateApproved", topicValues);
+  }
+  /**
+   * Build a topics filter row for the "EstateProposed" event, for use in `Api.EventFilter.topics` when calling `server.getEvents`. Omitted fields match any value.
+   */
+  estateProposedEventFilter(topicValues?: { plan_id?: bigint }): string[] {
+    return this.spec.eventTopicFilter("EstateProposed", topicValues);
+  }
+  /**
+   * Build a topics filter row for the "EstateContested" event, for use in `Api.EventFilter.topics` when calling `server.getEvents`. Omitted fields match any value.
+   */
+  estateContestedEventFilter(topicValues?: { plan_id?: bigint }): string[] {
+    return this.spec.eventTopicFilter("EstateContested", topicValues);
   }
 }

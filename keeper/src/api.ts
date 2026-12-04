@@ -1,4 +1,4 @@
-// API de status (somente leitura). Os IDs exibidos vêm dos artefatos do Caatinga.
+// Status API (read-only). The IDs shown come from the Caatinga artifacts.
 import { createServer, type Server } from "node:http";
 import { u64 } from "./chain.ts";
 import { decide, type Keeper, type PlanConfig, type PlanStatus } from "./keeper.ts";
@@ -13,7 +13,7 @@ export function startApi(keeper: Keeper, port: number): Server {
     try {
       const url = new URL(req.url ?? "/", "http://x");
       const parts = url.pathname.split("/").filter(Boolean);
-      if (req.method !== "GET") return send(405, { error: "somente GET" });
+      if (req.method !== "GET") return send(405, { error: "GET only" });
 
       if (url.pathname === "/health") {
         const healthy = !keeper.lastError && !!keeper.lastTick;
@@ -33,7 +33,7 @@ export function startApi(keeper: Keeper, port: number): Server {
       if (parts[0] === "plans" && parts.length === 1) return send(200, keeper.db.allPlans());
       if (parts[0] === "plans" && parts.length >= 2) {
         const id = Number(parts[1]);
-        if (!Number.isInteger(id) || id < 1) return send(400, { error: "plan_id inválido" });
+        if (!Number.isInteger(id) || id < 1) return send(400, { error: "invalid plan_id" });
         if (parts[2] === "events") return send(200, keeper.db.planEvents(id));
         const c = keeper.artifacts.current;
         const [status, plan, vault] = await Promise.all([
@@ -42,11 +42,11 @@ export function startApi(keeper: Keeper, port: number): Server {
           keeper.chain.read(c.vault.contractId, "plan_state", [u64(id)]),
         ]);
         const d = decide(status, plan.config, Math.floor(Date.now() / 1000));
-        // A raiz dos herdeiros não é exposta: não revela nada, mas também não serve a quem consulta.
+        // The heirs root is not exposed: it reveals nothing, but it is of no use to whoever queries either.
         const { beneficiaries_root: _root, ...config } = plan.config;
         return send(200, { plan_id: id, owner: plan.owner, config, status, vault, next: d });
       }
-      return send(404, { error: "rota desconhecida", rotas: ["/health", "/contracts", "/actions", "/plans", "/plans/:id", "/plans/:id/events"] });
+      return send(404, { error: "unknown route", routes: ["/health", "/contracts", "/actions", "/plans", "/plans/:id", "/plans/:id/events"] });
     } catch (err) {
       return send(502, { error: String((err as any)?.message ?? err) });
     }

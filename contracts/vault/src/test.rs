@@ -1,12 +1,12 @@
-//! Testes de integração: Registro (nativo) + verificador real (WASM gerado por
-//! `ctg build verifier`, com a chave embutida) + Cofre + SAC de teste.
-//! As provas em `test_fixtures/` vêm de `scripts/prove-heir.sh` (plano 1,
-//! partes 60/40; destinos são endereços C fixos, que recebem pela SAC sem trustline).
+//! Integration tests: Registry (native) + real verifier (WASM built by
+//! `ctg build verifier`, with the embedded key) + Vault + test SAC.
+//! The proofs in `test_fixtures/` come from `scripts/prove-heir.sh` (plan 1,
+//! shares 60/40; recipients are fixed C addresses, which receive through the SAC without a trustline).
 extern crate std;
 
 use crate::{recipient_hash, Proof, Vault, VaultClient, VaultError};
-use heranca_types::PlanConfig;
-use trigger::Trigger;
+use heranca_types::{Destination, PlanConfig};
+use trigger::{Trigger, TriggerClient};
 use ark_bls12_381::{Fq, Fq2};
 use ark_serialize::CanonicalSerialize;
 use core::str::FromStr;
@@ -14,9 +14,9 @@ use registry::{Registry, RegistryClient};
 use serde_json::Value;
 use soroban_sdk::{
     crypto::bls12_381::{Bls12381G1Affine as G1Affine, Bls12381G2Affine as G2Affine, G1_SERIALIZED_SIZE, G2_SERIALIZED_SIZE},
-    testutils::{Address as _, IssuerFlags, StellarAssetContract},
+    testutils::{Address as _, IssuerFlags, Ledger as _, StellarAssetContract},
     token::{StellarAssetClient, TokenClient},
-    Address, Env, String as SString, U256,
+    Address, BytesN, Env, String as SString, U256,
 };
 
 mod verifier_wasm {
@@ -32,7 +32,7 @@ const H1_PUBLIC: &str = include_str!("../test_fixtures/heir1/public.json");
 const H1_TO: &str = include_str!("../test_fixtures/heir1/recipient.txt");
 
 fn dec_u256(env: &Env, s: &str) -> U256 {
-    // decimal → 32 bytes big-endian (multiplica por 10 e soma, byte a byte)
+    // decimal → 32 bytes big-endian (multiply by 10 and add, byte by byte)
     let mut buf = [0u8; 32];
     for d in s.trim().bytes() {
         let mut carry = (d - b'0') as u32;
@@ -41,7 +41,7 @@ fn dec_u256(env: &Env, s: &str) -> U256 {
             *byte = v as u8;
             carry = v >> 8;
         }
-        assert_eq!(carry, 0, "número maior que 256 bits");
+        assert_eq!(carry, 0, "number larger than 256 bits");
     }
     U256::from_be_bytes(env, &soroban_sdk::Bytes::from_array(env, &buf))
 }
@@ -98,20 +98,21 @@ struct Setup<'a> {
     h1: Claim,
 }
 
-const DEPOSIT: i128 = 1_000_0000000; // 1.000 unidades com 7 casas
+const DEPOSIT: i128 = 1_000_0000000; // 1,000 units with 7 decimals
 
-/// Plano no modo ZK com a raiz das fixtures. Os testes deste crate chamam
-/// `vault.release` direto com a autorização do Gatilho simulada; o ciclo real
-/// (carência, guardiões, execute) é testado no crate `trigger`.
+/// Plan in ZK mode with the fixtures' root. The tests in this crate call
+/// `vault.release` directly with the Trigger's authorization mocked; the real lifecycle
+/// (grace, guardians, execute) is tested in the `trigger` crate.
 fn zk_config(env: &Env, asset: &Address) -> PlanConfig {
     PlanConfig {
         asset: asset.clone(),
-        beneficiaries_root: dec_u256(env, ROOT),
-        estate: None,
+        destination: Destination::Heirs(dec_u256(env, ROOT)),
         guardians: soroban_sdk::vec![env, Address::generate(env), Address::generate(env)],
         threshold: 2,
         inactivity_secs: 60,
         grace_secs: 60,
+        challenge_secs: 60,
+        claim_window_secs: 3_600,
     }
 }
 
@@ -133,12 +134,12 @@ fn setup<'a>() -> Setup<'a> {
 
     let registry = RegistryClient::new(&env, &registry_id);
     let vault = VaultClient::new(&env, &vault_id);
-    // o que o `ctg wire` faz: fecha os ciclos com o Gatilho
+    // what `ctg wire` does: closes the cycles with the Trigger
     registry.set_trigger(&trigger);
     vault.set_trigger(&trigger);
 
     let plan_id = registry.create_plan(&owner, &zk_config(&env, &sac.address()));
-    assert_eq!(plan_id, 1, "as provas de teste foram geradas para o plano 1");
+    assert_eq!(plan_id, 1, "the test proofs were generated for plan 1");
     vault.deposit(&plan_id, &owner, &DEPOSIT);
 
     let h0 = claim_fixture(&env, H0_PROOF, H0_PUBLIC, H0_TO);
@@ -147,7 +148,7 @@ fn setup<'a>() -> Setup<'a> {
     Setup { env, vault, registry, token, sac, owner, trigger, plan_id, h0, h1 }
 }
 
-/// Ok(valor pago) | Err(Some(erro do contrato)) | Err(None) (falha do host, ex.: transferência)
+/// Ok(amount paid) | Err(Some(contract error)) | Err(None) (host failure, e.g. transfer)
 fn claim(s: &Setup, c: &Claim) -> Result<i128, Option<VaultError>> {
     match s.vault.try_claim_zk(&s.plan_id, &c.recipient, &c.bps, &c.nullifier, &c.proof) {
         Ok(Ok(v)) => Ok(v),
@@ -208,7 +209,7 @@ fn replayed_proof_is_rejected() {
 
 #[test]
 fn proof_with_swapped_recipient_is_rejected() {
-    // Front-running: alguém copia a prova do mempool e troca o destino.
+    // Front-running: someone copies the proof from the mempool and swaps the recipient.
     let s = setup();
     s.vault.release(&s.plan_id);
     let attacker = Address::generate(&s.env);
@@ -227,7 +228,7 @@ fn proof_with_inflated_share_is_rejected() {
 
 #[test]
 fn proof_with_forged_nullifier_is_rejected() {
-    // Trocar o nullifier para driblar o controle de replay invalida a prova.
+    // Changing the nullifier to get around the replay check invalidates the proof.
     let s = setup();
     s.vault.release(&s.plan_id);
     assert_eq!(claim(&s, &s.h0), Ok(600_0000000));
@@ -237,7 +238,7 @@ fn proof_with_forged_nullifier_is_rejected() {
 
 #[test]
 fn proof_from_another_plan_is_rejected() {
-    // Plano 2 com a MESMA raiz: a prova do plano 1 não vale lá (nullifier e plan_id amarrados).
+    // Plan 2 with the SAME root: plan 1's proof is not valid there (nullifier and plan_id are bound).
     let s = setup();
     let plan2 = s.registry.create_plan(&s.owner, &zk_config(&s.env, &s.token.address));
     StellarAssetClient::new(&s.env, &s.token.address).mint(&s.owner, &DEPOSIT);
@@ -250,7 +251,7 @@ fn proof_from_another_plan_is_rejected() {
 
 #[test]
 fn malformed_proof_point_is_rejected() {
-    // Prova de outro herdeiro com os sinais do herdeiro 0.
+    // Another heir's proof with heir 0's signals.
     let s = setup();
     s.vault.release(&s.plan_id);
     let mixed = Claim { proof: claim_fixture(&s.env, H1_PROOF, H1_PUBLIC, H1_TO).proof, ..claim_fixture(&s.env, H0_PROOF, H0_PUBLIC, H0_TO) };
@@ -260,10 +261,10 @@ fn malformed_proof_point_is_rejected() {
 #[test]
 fn only_trigger_can_release() {
     let s = setup();
-    s.env.mock_auths(&[]); // sem autorizações simuladas
+    s.env.mock_auths(&[]); // no mocked authorizations
     assert!(s.vault.try_release(&s.plan_id).is_err());
     assert!(!s.vault.plan_state(&s.plan_id).released);
-    // e quem autorizou o release nos outros testes foi o endereço do Gatilho:
+    // and what authorized release in the other tests was the Trigger's address:
     s.env.mock_all_auths();
     s.vault.release(&s.plan_id);
     assert_eq!(s.env.auths()[0].0, s.trigger);
@@ -292,12 +293,12 @@ fn set_trigger_is_idempotent_but_not_rewritable() {
 fn estate_mode_pays_the_estate_account_and_disables_zk() {
     let s = setup();
     let estate = Address::generate(&s.env);
-    let cfg = PlanConfig { estate: Some(estate.clone()), ..zk_config(&s.env, &s.token.address) };
+    let cfg = PlanConfig { destination: Destination::Trust(estate.clone()), ..zk_config(&s.env, &s.token.address) };
     let plan = s.registry.create_plan(&s.owner, &cfg);
     StellarAssetClient::new(&s.env, &s.token.address).mint(&s.owner, &DEPOSIT);
     s.vault.deposit(&plan, &s.owner, &DEPOSIT);
     assert_eq!(s.vault.try_claim_estate(&plan), Err(Ok(VaultError::NotReleased)));
-    s.vault.release(&plan);
+    execute(&s, plan);
 
     let c = &s.h0;
     assert_eq!(
@@ -307,17 +308,17 @@ fn estate_mode_pays_the_estate_account_and_disables_zk() {
     assert_eq!(s.vault.claim_estate(&plan), DEPOSIT);
     assert_eq!(s.token.balance(&estate), DEPOSIT);
     assert_eq!(s.vault.try_claim_estate(&plan), Err(Ok(VaultError::NothingToClaim)));
-    // e o plano ZK não aceita claim_estate
+    // and the ZK plan does not accept claim_estate
     s.vault.release(&s.plan_id);
     assert_eq!(s.vault.try_claim_estate(&s.plan_id), Err(Ok(VaultError::NotEstateMode)));
 }
 
 #[test]
 fn failed_payout_reverts_atomically() {
-    // Se a transferência ao destino falhar, a transação inteira reverte: o
-    // nullifier não fica gravado e o herdeiro pode reclamar de novo depois.
-    // Aqui a falha vem de um saldo desautorizado pelo emissor; em testnet o
-    // mesmo vale para uma conta G sem trustline (erro 13 da SAC).
+    // If the transfer to the recipient fails, the whole transaction reverts: the
+    // nullifier is not stored and the heir can claim again later.
+    // Here the failure comes from a balance deauthorized by the issuer; on testnet the
+    // same holds for a G account without a trustline (SAC error 13).
     let s = setup();
     s.vault.release(&s.plan_id);
     s.sac.issuer().set_flag(IssuerFlags::RevocableFlag);
@@ -332,16 +333,16 @@ fn failed_payout_reverts_atomically() {
     assert_eq!(claim(&s, &s.h0), Ok(600_0000000));
 }
 
-/// Módulo r do corpo escalar do BLS12-381.
+/// Modulus r of the BLS12-381 scalar field.
 fn fr_modulus(env: &Env) -> U256 {
     dec_u256(env, "52435875175126190479447740508185965837690552500527637822603658699938581184513")
 }
 
 #[test]
 fn non_canonical_nullifier_cannot_double_claim() {
-    // nullifier + r representa o mesmo elemento do corpo: a prova continua
-    // válida, mas a chave de armazenamento seria outra. Sem a checagem de
-    // forma canônica, o herdeiro de 40% reclamaria duas vezes (80%).
+    // nullifier + r represents the same field element: the proof stays
+    // valid, but the storage key would be different. Without the canonical-form
+    // check, the 40% heir would claim twice (80%).
     let s = setup();
     s.vault.release(&s.plan_id);
     assert_eq!(claim(&s, &s.h1), Ok(400_0000000));
@@ -352,9 +353,9 @@ fn non_canonical_nullifier_cannot_double_claim() {
 
 #[test]
 fn bump_renews_vault_and_registry_ttls() {
-    // O ambiente de teste da SDK não bloqueia acesso a entradas expiradas, então
-    // medimos o TTL direto: depois de ~150 dias parado, `bump` devolve o TTL
-    // cheio à instância do Cofre, ao estado do plano e ao plano no Registro.
+    // The SDK test environment does not block access to expired entries, so
+    // we measure the TTL directly: after ~150 idle days, `bump` restores the full
+    // TTL to the Vault instance, the plan state and the plan in the Registry.
     use soroban_sdk::testutils::{storage::{Instance as _, Persistent as _}, Ledger as _};
     let s = setup();
     let vault = s.vault.address.clone();
@@ -365,18 +366,93 @@ fn bump_renews_vault_and_registry_ttls() {
         let rp = env.as_contract(&reg, || env.storage().persistent().get_ttl(&registry::DataKey::Plan(1)));
         (vi, vp, rp)
     };
-    s.vault.bump(&s.plan_id); // linha de base: tudo com TTL cheio
+    s.vault.bump(&s.plan_id); // baseline: everything at full TTL
     let fresh = ttls(&s.env);
-    s.env.ledger().with_mut(|l| l.sequence_number += 2_600_000); // ~150 dias
+    s.env.ledger().with_mut(|l| l.sequence_number += 2_600_000); // ~150 days
     let stale = ttls(&s.env);
     assert!(stale.0 < fresh.0 && stale.1 < fresh.1 && stale.2 < fresh.2);
 
-    // Uma chamada de usuário (depósito) não paga o aluguel da instância do
-    // contrato: o TTL da instância continua baixo.
+    // A user call (deposit) does not pay the rent of the contract
+    // instance: the instance TTL stays low.
     StellarAssetClient::new(&s.env, &s.token.address).mint(&s.owner, &1);
     s.vault.deposit(&s.plan_id, &s.owner, &1);
-    assert_eq!(ttls(&s.env).0, stale.0, "deposit não deve renovar a instância");
+    assert_eq!(ttls(&s.env).0, stale.0, "deposit must not renew the instance");
 
     s.vault.bump(&s.plan_id);
     assert_eq!(ttls(&s.env), fresh);
+}
+
+// ---- Sweep of unclaimed shares ----
+
+fn advance(s: &Setup, secs: u64) {
+    s.env.ledger().with_mut(|l| l.timestamp += secs);
+}
+
+/// Real lifecycle through the Trigger (`estate_of` requires an executed plan).
+fn execute(s: &Setup, plan: u64) {
+    let trigger = TriggerClient::new(&s.env, &s.trigger);
+    let guardians = s.registry.get_plan(&plan).config.guardians;
+    advance(s, 60);
+    trigger.start_grace(&plan);
+    for g in guardians.iter() {
+        trigger.confirm_death(&plan, &g);
+    }
+    advance(s, 60);
+    trigger.execute(&plan);
+}
+
+fn designate(s: &Setup, estate: &Address) {
+    let trigger = TriggerClient::new(&s.env, &s.trigger);
+    let doc = BytesN::from_array(&s.env, &[7; 32]);
+    let guardians = s.registry.get_plan(&s.plan_id).config.guardians;
+    trigger.propose_estate(&s.plan_id, &guardians.get(0).unwrap(), estate, &doc);
+    trigger.approve_estate(&s.plan_id, &guardians.get(1).unwrap(), estate, &doc);
+    advance(s, 60);
+}
+
+#[test]
+fn sweep_sends_unclaimed_shares_to_the_estate_after_the_window() {
+    let s = setup();
+    let estate = Address::generate(&s.env);
+    execute(&s, s.plan_id);
+    designate(&s, &estate);
+    assert_eq!(claim(&s, &s.h1), Ok(400_0000000));
+    advance(&s, 3_600);
+    assert_eq!(s.vault.sweep(&s.plan_id), 600_0000000);
+    assert_eq!(s.token.balance(&estate), 600_0000000);
+    let st = s.vault.plan_state(&s.plan_id);
+    assert_eq!((st.balance, st.paid, st.swept), (0, DEPOSIT, true));
+}
+
+#[test]
+fn claim_zk_after_sweep_is_rejected() {
+    let s = setup();
+    let estate = Address::generate(&s.env);
+    execute(&s, s.plan_id);
+    designate(&s, &estate);
+    advance(&s, 3_600);
+    s.vault.sweep(&s.plan_id);
+    assert_eq!(claim(&s, &s.h0), Err(Some(VaultError::ClaimWindowClosed)));
+}
+
+#[test]
+fn sweep_before_window_or_without_estate_is_rejected() {
+    let s = setup();
+    assert_eq!(s.vault.try_sweep(&s.plan_id), Err(Ok(VaultError::NotReleased)));
+    execute(&s, s.plan_id);
+    assert_eq!(s.vault.try_sweep(&s.plan_id), Err(Ok(VaultError::ClaimWindowOpen)));
+    advance(&s, 3_600);
+    assert_eq!(s.vault.try_sweep(&s.plan_id), Err(Ok(VaultError::EstateNotReady)));
+    // the failed sweep did not close the window for the heirs
+    assert_eq!(claim(&s, &s.h0), Ok(600_0000000));
+    // heir plans are never paid whole to the estate
+    assert_eq!(s.vault.try_claim_estate(&s.plan_id), Err(Ok(VaultError::NotEstateMode)));
+}
+
+#[test]
+fn sweep_is_only_for_heir_plans() {
+    let s = setup();
+    let cfg = PlanConfig { destination: Destination::Designated, ..zk_config(&s.env, &s.token.address) };
+    let plan = s.registry.create_plan(&s.owner, &cfg);
+    assert_eq!(s.vault.try_sweep(&plan), Err(Ok(VaultError::NotHeirsMode)));
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Taxas efetivamente cobradas nas chamadas aos contratos do protocolo (testnet).
+"""Fees actually charged on calls to the protocol contracts (testnet).
 
-Lê as operações `invoke_host_function` das contas da demo no Horizon, filtra as
-que chamam registry/vault/trigger (IDs de caatinga.artifacts.json) e agrupa a
-taxa cobrada (`fee_charged`) por função.
+Reads the `invoke_host_function` operations of the demo accounts from Horizon,
+keeps the ones that call registry/vault/trigger (IDs from caatinga.artifacts.json)
+and groups the charged fee (`fee_charged`) by function.
 
-uso: python3 -I scripts/costs-from-horizon.py <conta G...> [<conta G...> ...]
+usage: python3 -I scripts/costs-from-horizon.py <account G...> [<account G...> ...]
 """
 import base64, json, statistics, struct, subprocess, sys
 from collections import defaultdict
@@ -37,10 +37,10 @@ for account in sys.argv[1:]:
             continue
         contract = op.get("address") or ""
         fn = symbol(params[1]["value"])
-        # o primeiro parâmetro é o contrato chamado (Address em XDR); comparamos pelo nome resolvido
+        # the first parameter is the called contract (Address in XDR); we compare by resolved name
         target = next((n for cid, n in names.items() if cid == contract), None)
         if target is None:
-            # Horizon nem sempre preenche `address`; tenta decodificar o contrato do parâmetro 0
+            # Horizon does not always fill in `address`; try decoding the contract from parameter 0
             try:
                 raw = base64.b64decode(params[0]["value"])
                 from_xdr = raw[-32:]
@@ -50,7 +50,7 @@ for account in sys.argv[1:]:
         if target and fn and op["transaction_successful"]:
             fees[f"{target}.{fn}"].append(int(op["transaction"]["fee_charged"]))
 
-print(f"{'função':28} {'n':>3} {'taxa cobrada (stroops)':>24} {'XLM':>10}")
+print(f"{'function':28} {'n':>3} {'fee charged (stroops)':>24} {'XLM':>10}")
 for k in sorted(fees):
     v = fees[k]
     med = int(statistics.median(v))

@@ -1,143 +1,143 @@
-# Compliance e premissas de risco
+# Compliance and risk assumptions
 
-Versão de 01/12/2026, para testnet. Este documento resume pesquisa jurídica com fontes; **não é
-parecer**. Os pontos da seção "Só um advogado fecha" precisam de assessoria no Brasil e nos EUA
-antes de qualquer uso com dinheiro real.
+Version of 01/12/2026, for testnet. This document summarizes legal research with sources; **it is not
+a legal opinion**. The points in the section "Only a lawyer can settle" need legal advice in Brazil and the US
+before any use with real money.
 
-## Premissas do produto
+## Product assumptions
 
-1. **Não substitui testamento nem inventário.** O protocolo resolve o acesso (a chave) e prepara o
-   inventário. A herança continua sujeita à lei de sucessões de cada país.
-2. **Ato unilateral e revogável.** O plano é declarado só pelo titular, que pode mudá-lo ou
-   cancelá-lo enquanto estiver ativo. Os herdeiros não assinam nem aceitam nada em vida.
-3. **Conta do espólio por padrão.** Os fundos liberados vão para uma conta controlada pelo
-   inventariante (Brasil) ou executor (EUA) e pelos herdeiros. A distribuição direta é exceção.
-4. **Não custodial.** Nenhuma pessoa da equipe tem chave sobre os fundos, escolhe guardiões ou
-   cobra sobre o valor guardado. Funções de manutenção (`start_grace`, `execute`, `bump`) podem ser
-   chamadas por qualquer pessoa.
-5. **Sem conversão para reais dentro do app.** O saque em moeda local é feito pelo herdeiro numa
-   prestadora autorizada que ele escolher. O app mostra caminhos, não intermedeia.
-6. **Testnet.** Só ativos de teste. Nenhum fundo real.
+1. **It does not replace a will or the probate inventory (inventário).** The protocol solves access (the key) and prepares the
+   inventory. The inheritance remains subject to each country's succession law.
+2. **Unilateral and revocable act.** The plan is declared by the owner alone, who can change or
+   cancel it while it is active. The heirs do not sign or accept anything during the owner's lifetime.
+3. **Estate account (conta do espólio) by default.** Released funds go to an account controlled by the
+   estate administrator (inventariante) in Brazil or the executor in the US, and by the heirs. Direct distribution is the exception.
+4. **Non-custodial.** No team member holds a key over the funds, chooses guardians or
+   charges a fee on the amount held. Maintenance functions (`start_grace`, `execute`, `bump`) can be
+   called by anyone.
+5. **No conversion to reais inside the app.** The heir cashes out in local currency at an
+   authorized provider of their choice. The app shows options; it does not act as an intermediary.
+6. **Testnet.** Test assets only. No real funds.
 
-## Brasil
+## Brazil
 
-### Sucessões
+### Succession
 
-| Tema | Situação | Consequência no produto |
+| Topic | Status | Consequence for the product |
 | --- | --- | --- |
-| Saisine (CC art. 1.784) e legítima de 50% (arts. 1.845–1.846) | Confirmados | A herança passa aos herdeiros na morte e precisa ser inventariada. O app alerta quando a divisão fere a legítima |
-| **Vedação ao pacto sucessório (CC art. 426)**: "não pode ser objeto de contrato a herança de pessoa viva" | Confirmado; alcance discutido na doutrina | Por isso a premissa 2: o plano é declaração unilateral e revogável, sem aceite dos herdeiros |
-| **Forma do testamento** (arts. 1.857 e 1.862) | Confirmado | Pagar direto aos herdeiros conforme o plano pode ser lido como disposição de última vontade sem forma legal. Distribuição direta só com testamento público que a preveja, ou após formal de partilha ou acordo homologado |
-| Colação e adiantamento de legítima (arts. 544, 2.002) | Confirmado em fonte secundária | Pagamentos desiguais entram no relatório para a partilha conferir |
-| Dívidas do espólio antes da partilha | Não verificado no texto da lei | Outra razão para a conta do espólio ser o padrão |
-| Inventariante digital (STJ, REsp 2.124.424/SP, 3ª Turma, 09/09/2025) | Confirmado | Trata de aparelhos, não de carteiras. O protocolo não substitui a decisão judicial; o relatório serve de prova |
-| Reforma do Código Civil (PL 4/2025) | Em tramitação no Senado (última movimentação localizada: 30/06/2026) | Não usar como base. O whitepaper deve deixar de citá-la como "reforço" |
+| Saisine (CC art. 1.784) and 50% forced heirship share (legítima) (arts. 1.845–1.846) | Confirmed | The inheritance passes to the heirs at death and must go through the probate inventory. The app warns when the split violates the forced heirship share |
+| **Ban on succession pacts (pacto sucessório) (CC art. 426)**: "the inheritance of a living person cannot be the object of a contract" | Confirmed; scope debated in legal scholarship | Hence assumption 2: the plan is a unilateral and revocable declaration, with no acceptance by the heirs |
+| **Form of the will** (arts. 1.857 and 1.862) | Confirmed | Paying the heirs directly according to the plan may be read as a last-will disposition without legal form. Direct distribution only with a public will (testamento público) that provides for it, or after a formal partition (formal de partilha) or a court-approved settlement (acordo homologado) |
+| Collation and advance on the forced heirship share (colação, adiantamento de legítima) (arts. 544, 2.002) | Confirmed in a secondary source | Unequal payments go into the report so the partition (partilha) can account for them |
+| Estate debts before the partition | Not verified in the text of the law | Another reason for the estate account to be the default |
+| Digital estate administrator (inventariante digital) (STJ, REsp 2.124.424/SP, 3rd Panel, 09/09/2025) | Confirmed | It concerns devices, not wallets. The protocol does not replace the court decision; the report serves as evidence |
+| Civil Code reform (PL 4/2025) | Pending in the Senate (last action found: 30/06/2026) | Do not rely on it. The whitepaper should stop citing it as "support" |
 
-### Tributos
+### Taxes
 
-| Tema | Situação |
+| Topic | Status |
 | --- | --- |
-| ITCMD | Progressividade obrigatória pela EC 132/2023; teto de 8% pela Resolução do Senado 9/1992; LC 227/2026 traz normas gerais sem fixar alíquotas. Estados ainda adaptando leis. Competência pode ser do estado do inventário, não só do domicílio. **O relatório dá estimativa com ressalvas, nunca valor final** |
-| IR na transmissão | Art. 23 da Lei 9.532/1997 permite valor de mercado ou valor da declaração. STJ (2ª Turma, out/2025) afastou IRPF na transmissão pelo valor histórico, num caso de cotas de fundo; aplicar a cripto é analogia |
-| DeCripto (IN RFB 2.291/2025) | Envio mensal desde 01/07/2026 por exchanges, inclusive estrangeiras que atuam no Brasil. Não obriga o titular do cofre; o titular continua declarando no IR |
+| ITCMD (state inheritance and gift tax) | Progressive rates required by EC 132/2023; 8% cap under Senate Resolution 9/1992; LC 227/2026 sets general rules without fixing rates. States are still adapting their laws. Jurisdiction may belong to the state where the probate inventory runs, not only the state of domicile. **The report gives an estimate with caveats, never a final amount** |
+| Income tax (IR) on transfer | Art. 23 of Law 9.532/1997 allows market value or the value declared in the tax return. The STJ (2nd Panel, Oct/2025) ruled out individual income tax (IRPF) on transfer at historical cost, in a case involving fund shares; applying it to crypto is an analogy |
+| DeCripto (IN RFB 2.291/2025) | Monthly reporting since 01/07/2026 by exchanges, including foreign ones operating in Brazil. It does not bind the vault owner; the owner still declares it in their income tax return |
 
-### Prestadora de serviços de ativos virtuais (Banco Central)
+### Virtual asset service provider (Central Bank)
 
-- A Lei 14.478/2022 (art. 5º) e a Res. BCB 520/2025 (art. 4º) alcançam quem executa, **em nome de
-  terceiros**, troca, transferência, custódia ou administração de ativos virtuais ou de
-  instrumentos que dão controle sobre eles.
-- Nenhuma norma localizada exclui software, autocustódia, protocolo descentralizado ou contrato
-  inteligente. A Res. 520 define contrato inteligente e menciona finanças descentralizadas e
-  autocustódia, mas não cria exceção.
-- As resoluções 519, 520 e 521 estão em vigor desde 02/02/2026. O prazo de 270 dias para quem já
-  operava pedir autorização terminou por volta de 30/10/2026. Projeto novo não tem transição, e a
-  prestadora precisa ter sede e administração no Brasil.
-- Em setembro de 2026 o BCB propôs comunicar ao Coaf transferências de US$ 10 mil ou mais de e para
-  carteiras autocustodiadas (Voto BCB 107/2026).
+- Law 14.478/2022 (art. 5) and BCB Res. 520/2025 (art. 4) cover anyone who performs, **on behalf of
+  third parties**, exchange, transfer, custody or administration of virtual assets or of
+  instruments that give control over them.
+- No rule found excludes software, self-custody, decentralized protocols or smart
+  contracts. Res. 520 defines smart contract and mentions decentralized finance and
+  self-custody, but creates no exception.
+- Resolutions 519, 520 and 521 have been in force since 02/02/2026. The 270-day deadline for those already
+  operating to apply for authorization ended around 30/10/2026. A new project has no transition period, and the
+  provider must have its headquarters and management in Brazil.
+- In September 2026 the BCB proposed reporting to Coaf transfers of US$ 10 thousand or more to and from
+  self-custodied wallets (Voto BCB 107/2026).
 
-**Leitura:** com as premissas 4 e 5, a tese de não enquadramento é defensável, mas não há
-manifestação do BCB que a confirme. O que aumenta o risco, e como o produto responde:
+**Reading:** with assumptions 4 and 5, the argument that the project falls outside the rule is defensible, but no
+BCB statement confirms it. What increases the risk, and how the product responds:
 
-| Fator | Risco | Resposta no desenho |
+| Factor | Risk | Design response |
 | --- | --- | --- |
-| Conversão para reais via anchor | Alto (troca e câmbio, Res. 521) | Fora do app; o herdeiro usa prestadora autorizada por conta própria |
-| Chave de admin com upgrade | Alto (controle de instrumento) | Testnet: admin único, documentado. Mainnet: multisig com prazo de espera, sem a equipe como signatária única, ou contratos imutáveis |
-| Keeper operado pela equipe | Médio | Funções públicas; qualquer pessoa pode rodar o keeper (código aberto) |
-| Taxa sobre o valor guardado | Médio | Não cobrar sobre o valor custodiado |
-| Guardiões indicados pela equipe | Médio | O titular escolhe; a equipe não pode ser guardiã |
-| Front-end que monta a transação | Baixo a médio | Código aberto, sem chaves de sessão; o contrato pode ser usado por outras interfaces |
+| Conversion to reais via an anchor | High (exchange and foreign exchange, Res. 521) | Outside the app; the heir uses an authorized provider on their own |
+| Admin key with upgrade | High (control of an instrument) | Testnet: single admin, documented. Mainnet: multisig with a timelock, without the team as sole signer, or immutable contracts |
+| Keeper operated by the team | Medium | Public functions; anyone can run the keeper (open source) |
+| Fee on the amount held | Medium | Do not charge on the amount held in custody |
+| Guardians appointed by the team | Medium | The owner chooses; the team cannot be a guardian |
+| Front end that builds the transaction | Low to medium | Open source, no session keys; the contract can be used by other interfaces |
 
 ### LGPD
 
-Nada pessoal fica on-chain em texto aberto: os herdeiros aparecem só como uma raiz de Merkle.
-Hashes ainda podem ser dado pessoal pseudonimizado. Dados de herdeiros e guardiões fora da cadeia
-ficam criptografados e sob controle do titular; registrar base legal e tratamento antes da mainnet.
+No personal data is kept on-chain in plain text: the heirs appear only as a Merkle root.
+Hashes can still be pseudonymized personal data. Off-chain data about heirs and guardians
+is encrypted and under the owner's control; record the legal basis and processing before mainnet.
 
-## Estados Unidos
+## United States
 
-| Tema | Situação | Consequência no produto |
+| Topic | Status | Consequence for the product |
 | --- | --- | --- |
-| Estate tax de não residente | O espólio precisa declarar (Form 706-NA) se os bens situados nos EUA passarem de US$ 60 mil; tecnicamente é um crédito de US$ 13 mil (IRC §2102), não uma "isenção". Não há tratado de estate tax Brasil–EUA | Avisar brasileiros com ativos ligados aos EUA |
-| **Situs de cripto** | Sem regra do IRS. O USDC poderia ser bem americano se tratado como dívida da Circle (IRC §2104(c), Reg. §20.2104-1); mas o regulamento diz que moeda não é dívida, e os termos da Circle falam em "stored value" e direito de resgate. BTC em autocustódia tende a ficar fora. Ativos em exchange americana: risco maior | **Nunca prometer** que o ativo "fica fora dos EUA" ou que autocustódia elimina o imposto |
-| Base de custo | Step-up para o valor de mercado na data do óbito (IRC §1014) | O relatório registra a cotação da data do óbito |
-| Acesso de fiduciários (RUFADAA) | Adotada em ~46–47 estados. Nenhuma fonte diz se um contrato inteligente é "custodian" ou se o plano é "online tool" | O testamento do titular deve citar o protocolo como instrução de acesso |
-| Validade como transferência fora do inventário | Nenhuma lei estadual de transfer-on-death para cripto; nenhum precedente sobre contrato inteligente como substituto de testamento | O plano não é testamento. Conta do espólio sob o executor nomeado como padrão para usuários com bens nos EUA |
-| FinCEN (FIN-2019-G001) e OFAC (guia de 2021) | Confirmados como referências | Software sem poder sobre fundos; triagem de endereços sancionados no front-end |
-| Privacidade dos herdeiros | O executor precisa identificar herdeiros no processo | Revelar a lista ao executor por canal criptografado, nunca on-chain |
-| **Chave ou segredo em documento público** | Testamento e documentos do probate costumam virar registro público do tribunal; a prática recomendada é nunca pôr chaves no testamento | O testamento só cita o plano (contrato e `plan_id`). E mesmo que o segredo do herdeiro vaze, ele não basta: o destino de cada herdeiro está na folha da árvore (`docs/zk-threat-model.md`, T27) |
+| Nonresident estate tax | The estate must file (Form 706-NA) if US-situs assets exceed US$ 60 thousand; technically it is a US$ 13 thousand credit (IRC §2102), not an "exemption". There is no Brazil–US estate tax treaty | Warn Brazilians with US-linked assets |
+| **Crypto situs** | No IRS rule. USDC could be a US asset if treated as a debt of Circle (IRC §2104(c), Reg. §20.2104-1); but the regulation says currency is not debt, and Circle's terms speak of "stored value" and a redemption right. Self-custodied BTC tends to fall outside. Assets on a US exchange: higher risk | **Never promise** that the asset "stays outside the US" or that self-custody eliminates the tax |
+| Cost basis | Step-up to market value on the date of death (IRC §1014) | The report records the price on the date of death |
+| Fiduciary access (RUFADAA) | Adopted in ~46–47 states. No source says whether a smart contract is a "custodian" or whether the plan is an "online tool" | The owner's will should cite the protocol as an access instruction |
+| Validity as a non-probate transfer | No state transfer-on-death law for crypto; no precedent on a smart contract as a will substitute | The plan is not a will. Estate account under the named executor as the default for users with US assets |
+| FinCEN (FIN-2019-G001) and OFAC (2021 guidance) | Confirmed as references | Software with no power over funds; screening of sanctioned addresses in the front end |
+| Heir privacy | The executor must identify heirs in the proceedings | Disclose the list to the executor over an encrypted channel, never on-chain |
+| **Key or secret in a public document** | Wills and probate documents usually become public court records; recommended practice is never to put keys in a will | The will only cites the plan (contract and `plan_id`). And even if an heir's secret leaks, it is not enough: each heir's destination is in the tree leaf (`docs/zk-threat-model.md`, T27) |
 
-## Emissor do ativo (USDC da Circle na Stellar)
+## Asset issuer (Circle's USDC on Stellar)
 
-Conferido na mainnet em 01/12/2026 (Horizon, emissor `GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN`,
+Checked on mainnet on 01/12/2026 (Horizon, issuer `GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN`,
 SAC `CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75`):
 
-| Flag | Valor | Efeito |
+| Flag | Value | Effect |
 | --- | --- | --- |
-| `auth_revocable` | true | A Circle pode congelar o saldo do Cofre; os pagamentos param até ela liberar |
-| `auth_clawback_enabled` | false | A Circle não pode retirar o USDC do Cofre |
-| `auth_immutable` | false | As flags podem mudar no futuro |
-| Assinatura da conta emissora | multisig 2 de 4 | Nenhuma chave sozinha altera as flags |
+| `auth_revocable` | true | Circle can freeze the Vault's balance; payments stop until it lifts the freeze |
+| `auth_clawback_enabled` | false | Circle cannot withdraw the USDC from the Vault |
+| `auth_immutable` | false | The flags can change in the future |
+| Issuer account signing | 2-of-4 multisig | No single key can change the flags |
 
-Como o Cofre guarda os planos num endereço só, um bloqueio atinge todos. Recomendação para
-mainnet: um Cofre por plano ou por titular. Detalhes em `docs/zk-threat-model.md` (T21–T23).
+Since the Vault holds all plans at a single address, a freeze hits all of them. Recommendation for
+mainnet: one Vault per plan or per owner. Details in `docs/zk-threat-model.md` (T21–T23).
 
-## Só um advogado fecha
+## Only a lawyer can settle
 
-**Brasil**
-- Se a equipe, sem poder sobre fundos e sem taxa, "executa em nome de terceiros" (Res. 520, art. 4º); consulta formal ao BCB.
-- Alcance do art. 426 do CC sobre um plano on-chain unilateral e revogável.
-- Como amarrar a distribuição direta a um testamento público.
-- Competência e base do ITCMD para cripto e bens no exterior.
-- Se algum elemento do produto configura valor mobiliário (CVM).
+**Brazil**
+- Whether the team, with no power over funds and no fee, "performs on behalf of third parties" (Res. 520, art. 4); formal inquiry to the BCB.
+- Scope of CC art. 426 over a unilateral and revocable on-chain plan.
+- How to tie direct distribution to a public will.
+- Jurisdiction and tax base of the ITCMD for crypto and assets abroad.
+- Whether any element of the product is a security (CVM).
 
-**EUA**
-- Se o USDC é dívida (§2104(c)) ou moeda/stored value para fins de situs.
-- Se o protocolo é "custodian" ou "online tool" na lei do estado de domicílio.
-- O que o executor precisa apresentar (letters testamentary) e como a conta do espólio reconhece essa autoridade.
+**US**
+- Whether USDC is debt (§2104(c)) or currency/stored value for situs purposes.
+- Whether the protocol is a "custodian" or an "online tool" under the law of the state of domicile.
+- What the executor must present (letters testamentary) and how the estate account recognizes that authority.
 
-## Fontes
+## Sources
 
-- Código Civil: https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm
-- Lei 9.532/1997: https://www.planalto.gov.br/ccivil_03/leis/l9532.htm
-- Lei 14.478/2022: https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14478.htm
-- Decreto 11.563/2023: https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/decreto/d11563.htm
-- Res. BCB 520/2025: https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&numero=520
-- Res. BCB 519/2025 (PDF): https://www.migalhas.com.br/arquivos/2025/11/9E23FD675329EB_Resolucao519.pdf
-- Res. BCB 521/2025: https://www.legisweb.com.br/legislacao/?id=486182
+- Civil Code: https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm
+- Law 9.532/1997: https://www.planalto.gov.br/ccivil_03/leis/l9532.htm
+- Law 14.478/2022: https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14478.htm
+- Decree 11.563/2023: https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/decreto/d11563.htm
+- BCB Res. 520/2025: https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&numero=520
+- BCB Res. 519/2025 (PDF): https://www.migalhas.com.br/arquivos/2025/11/9E23FD675329EB_Resolucao519.pdf
+- BCB Res. 521/2025: https://www.legisweb.com.br/legislacao/?id=486182
 - Voto BCB 157/2025: https://normativos.bcb.gov.br/Votos/BCB/2025157/Voto_do_BC_157_2025.pdf
 - Voto BCB 107/2026: https://normativos.bcb.gov.br/Votos/BCB/2026107/Voto_do_BC_107_2026.pdf
 - LGPD: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm
-- STJ, inventariante digital: https://www.migalhas.com.br/depeso/441819/bem-digital-e-inventariante-digital-acordao-e-resp-2-124-424-sp
-- STJ, valor histórico: https://www.conjur.com.br/2025-nov-17/heranca-transmitida-com-valor-historico-nao-e-tributada-pelo-irpf-diz-stj//?print=1
+- STJ, digital estate administrator: https://www.migalhas.com.br/depeso/441819/bem-digital-e-inventariante-digital-acordao-e-resp-2-124-424-sp
+- STJ, historical cost: https://www.conjur.com.br/2025-nov-17/heranca-transmitida-com-valor-historico-nao-e-tributada-pelo-irpf-diz-stj//?print=1
 - DeCripto: https://www.mattosfilho.com.br/unico/decripto-receita-federal-ocde/
-- ITCMD progressivo: https://www.capitalaberto.com.br/conteudo-de-marca/freitas-ferraz-advogados/2026/08/planejamento-patrimonial-e-sucessorio-diante-do-itcmd-progressivo
+- Progressive ITCMD: https://www.capitalaberto.com.br/conteudo-de-marca/freitas-ferraz-advogados/2026/08/planejamento-patrimonial-e-sucessorio-diante-do-itcmd-progressivo
 - PL 4/2025: https://www25.senado.leg.br/web/atividade/materias/-/materia/166998
-- IRS, estate tax de não residentes: https://www.irs.gov/businesses/small-businesses-self-employed/estate-tax-for-nonresidents-not-citizens-of-the-united-states
+- IRS, estate tax for nonresidents: https://www.irs.gov/businesses/small-businesses-self-employed/estate-tax-for-nonresidents-not-citizens-of-the-united-states
 - IRC §2102, §2104, §2106, §1014: https://www.law.cornell.edu/uscode/text/26/2104
 - Reg. §20.2104-1: https://www.law.cornell.edu/cfr/text/26/20.2104-1
-- Tratados de estate tax: https://www.irs.gov/businesses/small-businesses-self-employed/estate-gift-tax-treaties-international
-- Termos do USDC: https://www.circle.com/pt-br/legal/usdc-terms
+- Estate tax treaties: https://www.irs.gov/businesses/small-businesses-self-employed/estate-gift-tax-treaties-international
+- USDC terms: https://www.circle.com/pt-br/legal/usdc-terms
 - RUFADAA (ULC): https://www.uniformlaws.org/acts/catalog/current/f
 - FinCEN FIN-2019-G001: https://www.fincen.gov/resources/statutes-regulations/guidance/application-fincens-regulations-certain-business-models
-- OFAC, guia para moedas virtuais: https://ofac.treasury.gov/recent-actions/20211015
-- Flags de ativos na Stellar: https://developers.stellar.org/docs/tokens/control-asset-access
+- OFAC, guidance for virtual currencies: https://ofac.treasury.gov/recent-actions/20211015
+- Asset flags on Stellar: https://developers.stellar.org/docs/tokens/control-asset-access

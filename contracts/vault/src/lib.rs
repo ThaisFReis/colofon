@@ -1,19 +1,20 @@
-//! Cofre: guarda os fundos de cada plano (via Stellar Asset Contract) e paga
-//! os herdeiros depois que o Gatilho libera o plano.
+//! Vault: holds each plan's funds (via the Stellar Asset Contract) and pays
+//! the heirs after the Trigger releases the plan.
 //!
-//! `claim_zk` paga quem apresentar uma prova Groth16 (circuito
-//! `heir_membership`) de que conhece o segredo de uma folha da árvore cuja raiz
-//! está no Registro. O próprio contrato monta os sinais públicos a partir do
-//! estado on-chain, então a prova só vale para:
-//!   - a raiz gravada neste plano;
-//!   - este `plan_id` (o nullifier depende dele);
-//!   - o `recipient` informado (sha256 do XDR do endereço, 31 bytes), que
-//!     também está dentro da folha.
+//! Where the money goes is `config.destination`. `claim_zk` pays whoever presents a Groth16 proof (circuit
+//! `heir_membership`) that they know the secret of a leaf of the tree whose root
+//! is in the Registry. The contract itself builds the public signals from
+//! on-chain state, so the proof is only valid for:
+//!   - the root stored in this plan;
+//!   - this `plan_id` (the nullifier depends on it);
+//!   - the given `recipient` (sha256 of the address XDR, 31 bytes), which
+//!     is also inside the leaf.
 //!
-//! No modo espólio (`config.estate = Some`), o `claim_zk` fica desligado e
-//! `claim_estate` paga o total congelado à conta do espólio.
+//! For `Trust` and `Designated`, `claim_zk` is disabled and `claim_estate` pays
+//! the frozen total to the account the Trigger reports in `estate_of`. For
+//! `Heirs`, `sweep` sends what was not claimed to that account after the window.
 #![no_std]
-use heranca_types::{Plan, Proof, RegistryClient, VerifierClient};
+use heranca_types::{Destination, Plan, Proof, RegistryClient, TriggerClient, VerifierClient};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype,
     crypto::bls12_381::Bls12381Fr as Fr,
@@ -24,13 +25,13 @@ use soroban_sdk::{
 };
 
 pub const BPS_TOTAL: u32 = 10_000;
-// TTL: ver o comentário no Registro. As chamadas dos usuários renovam só o
-// estado do plano e os nullifiers; a instância e o código só em `bump`.
-const TTL_THRESHOLD: u32 = 518_400; // ~30 dias
-const TTL_EXTEND: u32 = 3_110_400; // ~180 dias
+// TTL: see the comment in the Registry. User calls only renew the
+// plan state and the nullifiers; the instance and the code only in `bump`.
+const TTL_THRESHOLD: u32 = 518_400; // ~30 days
+const TTL_EXTEND: u32 = 3_110_400; // ~180 days
 
-/// Códigos na faixa 100+ para não colidir com os erros da SAC (1–13) nem
-/// com os de outros contratos do protocolo quando o erro se propaga numa chamada entre contratos.
+/// Codes in the 100+ range so they do not clash with the SAC errors (1–13) or
+/// with those of the protocol's other contracts when an error propagates through a cross-contract call.
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -50,29 +51,36 @@ pub enum VaultError {
     EstateMode = 113,
     NotEstateMode = 114,
     NothingToClaim = 115,
+    EstateNotReady = 116,
+    ClaimWindowClosed = 117,
+    ClaimWindowOpen = 118,
+    NotHeirsMode = 119,
 }
 
-// ---- Estado ----
+// ---- State ----
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct Links {
     pub registry: Address,
     pub verifier: Address,
-    /// Gravado pelo `ctg wire` depois do deploy do Gatilho (fecha o ciclo).
+    /// Stored by `ctg wire` after the Trigger is deployed (closes the cycle).
     pub trigger: Option<Address>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 #[contracttype]
 pub struct PlanVault {
-    /// Saldo atual do plano no cofre.
+    /// Current balance of the plan in the vault.
     pub balance: i128,
-    /// Total congelado no `release`; base de cálculo das partes.
+    /// Total frozen at `release`; the base for computing shares.
     pub frozen: i128,
-    /// Soma já paga aos herdeiros.
+    /// Amount already paid to the heirs.
     pub paid: i128,
     pub released: bool,
+    pub released_at: u64,
+    /// The unclaimed rest already went to the estate; heirs can no longer claim.
+    pub swept: bool,
 }
 
 #[derive(Clone)]
@@ -84,7 +92,7 @@ pub enum DataKey {
     Nullifier(u64, U256),
 }
 
-// ---- Eventos ----
+// ---- Events ----
 
 #[contractevent(topics = ["deposited"])]
 pub struct Deposited {
@@ -125,14 +133,22 @@ pub struct ClaimedEstate {
     pub amount: i128,
 }
 
+#[contractevent(topics = ["swept"])]
+pub struct Swept {
+    #[topic]
+    pub plan_id: u64,
+    pub estate: Address,
+    pub amount: i128,
+}
+
 #[contract]
 pub struct Vault;
 
 #[contractimpl]
 impl Vault {
-    /// Registro e verificador chegam pelo construtor (`deployArgs` no
-    /// `caatinga.config.ts`); o Gatilho, que depende do Cofre, chega depois
-    /// por `set_trigger` no `ctg wire`.
+    /// Registry and verifier come in through the constructor (`deployArgs` in
+    /// `caatinga.config.ts`); the Trigger, which depends on the Vault, comes later
+    /// through `set_trigger` in `ctg wire`.
     pub fn __constructor(env: Env, admin: Address, registry: Address, verifier: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Links, &Links { registry, verifier, trigger: None });
@@ -142,8 +158,8 @@ impl Vault {
         env.storage().instance().get(&DataKey::Admin).ok_or(VaultError::AdminNotSet)
     }
 
-    /// Chamado pelo `ctg wire` (postDeploy). Idempotente com o mesmo endereço;
-    /// trocar o Gatilho depois de gravado é recusado.
+    /// Called by `ctg wire` (postDeploy). Idempotent with the same address;
+    /// changing the Trigger once stored is refused.
     pub fn set_trigger(env: Env, trigger: Address) -> Result<(), VaultError> {
         Self::admin(env.clone())?.require_auth();
         let mut links = Self::links(env.clone())?;
@@ -161,8 +177,8 @@ impl Vault {
         env.storage().instance().get(&DataKey::Links).ok_or(VaultError::NotLinked)
     }
 
-    /// Renova o TTL da instância, do estado do plano no Cofre e do plano no
-    /// Registro. Sem autorização: o keeper chama periodicamente.
+    /// Renews the TTL of the instance, the plan state in the Vault and the plan in
+    /// the Registry. No authorization: the keeper calls it periodically.
     pub fn bump(env: Env, plan_id: u64) -> Result<(), VaultError> {
         Self::plan(&env, plan_id)?;
         env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
@@ -190,7 +206,7 @@ impl Vault {
         Ok(())
     }
 
-    /// Saque do titular enquanto o plano não foi liberado.
+    /// Owner withdrawal while the plan has not been released.
     pub fn withdraw(env: Env, plan_id: u64, amount: i128) -> Result<(), VaultError> {
         let plan = Self::plan(&env, plan_id)?;
         plan.owner.require_auth();
@@ -211,8 +227,8 @@ impl Vault {
         Ok(())
     }
 
-    /// Só o Gatilho libera. Congela o saldo como base das partes; nenhum
-    /// valor sai aqui, os herdeiros reclamam depois.
+    /// Only the Trigger releases. Freezes the balance as the base for shares; no
+    /// funds leave here, the heirs claim later.
     pub fn release(env: Env, plan_id: u64) -> Result<(), VaultError> {
         Self::links(env.clone())?.trigger.ok_or(VaultError::NotLinked)?.require_auth();
         Self::plan(&env, plan_id)?;
@@ -222,14 +238,15 @@ impl Vault {
         }
         st.released = true;
         st.frozen = st.balance;
+        st.released_at = env.ledger().timestamp();
         Self::save(&env, plan_id, &st);
         Released { plan_id, frozen: st.frozen }.publish(&env);
         Ok(())
     }
 
-    /// Pagamento por prova de herdeiro. Não exige assinatura: a prova é a
-    /// autorização e o destino está amarrado a ela, então um relayer pode
-    /// enviar a transação por um herdeiro sem XLM.
+    /// Payment by heir proof. Requires no signature: the proof is the
+    /// authorization and the destination is bound to it, so a relayer can
+    /// submit the transaction for an heir without XLM.
     pub fn claim_zk(
         env: Env,
         plan_id: u64,
@@ -240,19 +257,22 @@ impl Vault {
     ) -> Result<i128, VaultError> {
         let links = Self::links(env.clone())?;
         let plan = Self::plan(&env, plan_id)?;
-        if plan.config.estate.is_some() {
+        let Destination::Heirs(root) = &plan.config.destination else {
             return Err(VaultError::EstateMode);
-        }
+        };
         let mut st = Self::state(&env, plan_id);
         if !st.released {
             return Err(VaultError::NotReleased);
         }
+        if st.swept {
+            return Err(VaultError::ClaimWindowClosed);
+        }
         if bps == 0 || bps > BPS_TOTAL {
             return Err(VaultError::InvalidShare);
         }
-        // O nullifier é a chave anti-replay: precisa estar na forma canônica
-        // (< r). Senão `nullifier + r` passaria na prova (Fr reduz módulo r) com
-        // outra chave de armazenamento, permitindo reclamar duas vezes.
+        // The nullifier is the anti-replay key: it must be in canonical form
+        // (< r). Otherwise `nullifier + r` would pass the proof (Fr reduces mod r) with
+        // a different storage key, allowing a double claim.
         let nf_fr = Fr::from_u256(nullifier.clone());
         if nf_fr.to_u256() != nullifier {
             return Err(VaultError::NonCanonicalNullifier);
@@ -262,10 +282,10 @@ impl Vault {
             return Err(VaultError::NullifierUsed);
         }
 
-        // Ordem = ordem de declaração no circuito.
+        // Order = declaration order in the circuit.
         let signals: Vec<Fr> = vec![
             &env,
-            Fr::from_u256(plan.config.beneficiaries_root.clone()),
+            Fr::from_u256(root.clone()),
             Fr::from_u256(U256::from_u32(&env, bps)),
             Fr::from_u256(U256::from_u128(&env, plan_id as u128)),
             nf_fr,
@@ -275,14 +295,14 @@ impl Vault {
             return Err(VaultError::InvalidProof);
         }
 
-        // Partes não são verificáveis on-chain no modo ZK (a lista é secreta):
-        // o teto garante que a soma paga nunca passa do total congelado.
+        // Shares cannot be checked on-chain in ZK mode (the list is secret):
+        // the cap ensures the total paid never exceeds the frozen total.
         let amount = st.frozen * bps as i128 / BPS_TOTAL as i128;
         if st.paid + amount > st.frozen {
             return Err(VaultError::SharesExceeded);
         }
 
-        // Efeitos antes da chamada externa.
+        // Effects before the external call.
         st.paid += amount;
         st.balance -= amount;
         Self::save(&env, plan_id, &st);
@@ -294,25 +314,41 @@ impl Vault {
         Ok(amount)
     }
 
-    /// Modo espólio: paga o total congelado à conta do espólio (inventariante
-    /// + herdeiros), que faz a partilha conforme o inventário. Sem assinatura:
-    /// o destino é fixo no plano.
+    /// Estate plans: pays the frozen total to the estate account, which splits it
+    /// according to the probate inventory. No signature: the destination comes from
+    /// the Trigger (fixed trust account, or designated by the guardians).
     pub fn claim_estate(env: Env, plan_id: u64) -> Result<i128, VaultError> {
         let plan = Self::plan(&env, plan_id)?;
-        let estate = plan.config.estate.clone().ok_or(VaultError::NotEstateMode)?;
+        if matches!(plan.config.destination, Destination::Heirs(_)) {
+            return Err(VaultError::NotEstateMode);
+        }
         let mut st = Self::state(&env, plan_id);
         if !st.released {
             return Err(VaultError::NotReleased);
         }
-        let amount = st.frozen - st.paid;
-        if amount <= 0 {
-            return Err(VaultError::NothingToClaim);
-        }
-        st.paid += amount;
-        st.balance -= amount;
-        Self::save(&env, plan_id, &st);
-        TokenClient::new(&env, &plan.config.asset).transfer(&env.current_contract_address(), &estate, &amount);
+        let (estate, amount) = Self::pay_estate(&env, plan_id, &plan, &mut st)?;
         ClaimedEstate { plan_id, estate, amount }.publish(&env);
+        Ok(amount)
+    }
+
+    /// Heir plans: after the claim window, sends what was not claimed to the
+    /// designated estate account, so a lost secret does not lock a share forever.
+    /// No signature: anyone (usually the keeper) can call it.
+    pub fn sweep(env: Env, plan_id: u64) -> Result<i128, VaultError> {
+        let plan = Self::plan(&env, plan_id)?;
+        if !matches!(plan.config.destination, Destination::Heirs(_)) {
+            return Err(VaultError::NotHeirsMode);
+        }
+        let mut st = Self::state(&env, plan_id);
+        if !st.released {
+            return Err(VaultError::NotReleased);
+        }
+        if env.ledger().timestamp() < st.released_at.saturating_add(plan.config.claim_window_secs) {
+            return Err(VaultError::ClaimWindowOpen);
+        }
+        st.swept = true;
+        let (estate, amount) = Self::pay_estate(&env, plan_id, &plan, &mut st)?;
+        Swept { plan_id, estate, amount }.publish(&env);
         Ok(amount)
     }
 
@@ -337,6 +373,23 @@ impl Vault {
         Ok(RegistryClient::new(env, &links.registry).get_plan(&plan_id))
     }
 
+    /// Sends `frozen - paid` to the account the Trigger reports for the estate.
+    fn pay_estate(env: &Env, plan_id: u64, plan: &Plan, st: &mut PlanVault) -> Result<(Address, i128), VaultError> {
+        let trigger = Self::links(env.clone())?.trigger.ok_or(VaultError::NotLinked)?;
+        let (estate, _) = TriggerClient::new(env, &trigger)
+            .estate_of(&plan_id)
+            .ok_or(VaultError::EstateNotReady)?;
+        let amount = st.frozen - st.paid;
+        if amount <= 0 {
+            return Err(VaultError::NothingToClaim);
+        }
+        st.paid += amount;
+        st.balance -= amount;
+        Self::save(env, plan_id, st);
+        TokenClient::new(env, &plan.config.asset).transfer(&env.current_contract_address(), &estate, &amount);
+        Ok((estate, amount))
+    }
+
     fn state(env: &Env, plan_id: u64) -> PlanVault {
         env.storage().persistent().get(&DataKey::Plan(plan_id)).unwrap_or_default()
     }
@@ -348,8 +401,8 @@ impl Vault {
     }
 }
 
-/// sha256(XDR do endereço), primeiros 31 bytes como inteiro big-endian.
-/// Igual ao `recipient_hash` de `tools/heir-tree`; cabe no corpo do BLS12-381.
+/// sha256(address XDR), first 31 bytes as a big-endian integer.
+/// Same as `recipient_hash` in `tools/heir-tree`; fits in the BLS12-381 field.
 pub fn recipient_hash(env: &Env, recipient: &Address) -> U256 {
     let digest = env.crypto().sha256(&recipient.clone().to_xdr(env)).to_array();
     let mut buf = [0u8; 32];

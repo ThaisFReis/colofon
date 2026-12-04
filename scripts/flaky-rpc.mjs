@@ -1,8 +1,8 @@
-// Proxy para o RPC da Soroban que pode ser "derrubado" sob comando, para
-// demonstrar as retentativas e a recuperação do keeper.
-//   node scripts/flaky-rpc.mjs                 (escuta em 127.0.0.1:8001)
-//   curl -X POST 127.0.0.1:8001/__down          RPC "cai" (responde 503)
-//   curl -X POST 127.0.0.1:8001/__up            volta ao normal
+// Proxy for the Soroban RPC that can be "taken down" on command, to
+// demonstrate the keeper's retries and recovery.
+//   node scripts/flaky-rpc.mjs                 (listens on 127.0.0.1:8001)
+//   curl -X POST 127.0.0.1:8001/__down          RPC "goes down" (responds 503)
+//   curl -X POST 127.0.0.1:8001/__up            back to normal
 import { createServer } from "node:http";
 
 const upstream = process.env.UPSTREAM ?? "https://soroban-testnet.stellar.org";
@@ -17,7 +17,7 @@ createServer(async (req, res) => {
   }
   if (down) {
     res.writeHead(503);
-    return res.end("RPC indisponível (simulado)");
+    return res.end("RPC unavailable (simulated)");
   }
   const chunks = [];
   for await (const c of req) chunks.push(c);
@@ -29,4 +29,4 @@ createServer(async (req, res) => {
     res.writeHead(502);
     res.end(String(err));
   }
-}).listen(port, "127.0.0.1", () => console.log(`flaky-rpc em http://127.0.0.1:${port} → ${upstream}`));
+}).listen(port, "127.0.0.1", () => console.log(`flaky-rpc on http://127.0.0.1:${port} → ${upstream}`));

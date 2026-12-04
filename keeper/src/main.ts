@@ -1,9 +1,9 @@
-// Ponto de entrada: carrega configuração do ambiente, abre o banco, sobe a API
-// e roda o ciclo do keeper a cada INTERVAL_MS.
+// Entry point: loads configuration from the environment, opens the database,
+// starts the API and runs the keeper cycle every INTERVAL_MS.
 //
-// Chave do keeper (nunca no repositório; ver docs/keys.md):
-//   KEEPER_SECRET=S...            segredo direto (ex.: secret do CI), ou
-//   KEEPER_IDENTITY=heranca-keeper  identidade do Stellar CLI, lida na partida.
+// Keeper key (never in the repository; see docs/keys.md):
+//   KEEPER_SECRET=S...            secret passed directly (e.g. a CI secret), or
+//   KEEPER_IDENTITY=heranca-keeper  Stellar CLI identity, read at startup.
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { Keypair, Networks } from "@stellar/stellar-sdk";
@@ -26,7 +26,7 @@ function loadKeypair(): Keypair {
     const secret = execFileSync("stellar", ["keys", "show", env.KEEPER_IDENTITY], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     return Keypair.fromSecret(secret);
   }
-  throw new Error("defina KEEPER_SECRET ou KEEPER_IDENTITY (ver docs/keys.md)");
+  throw new Error("set KEEPER_SECRET or KEEPER_IDENTITY (see docs/keys.md)");
 }
 
 const keypair = loadKeypair();

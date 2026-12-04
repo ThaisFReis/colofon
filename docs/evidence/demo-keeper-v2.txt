@@ -1,0 +1,57 @@
+
+== [23:14:50] Estate account (executor + heirs) with a TUSDC trustline
+
+== [23:15:03] Plan with a designated estate: inactivity 30s, grace 60s, 2 of 3 guardians
+plan 2
+ℹ null
+
+== [23:15:24] Failure: the RPC goes down for 25s (the keeper retries with backoff and recovers on its own)
+down
+up
+{"ok":false,"last_error":{"at":"2026-12-04T02:15:45.016Z","error":"Request failed with status code 503"}}
+
+== [23:15:49] The keeper notices the inactivity and opens the grace period (nobody else acts)
+plan 2 in Grace (after 21s)
+
+== [23:16:16] Guardians confirm (2 of 3)
+ℹ null
+ℹ null
+
+== [23:16:39] Trigger upgrade WITH THE KEEPER RUNNING (same contractId, new WASM)
+✔ Contract built: trigger
+✔ Upgrade complete
+ℹ WASM hash: c9d9b9ac3805c23e8b34a35655c97c6827fae24c5f16ed9b4fff5e170339dfaa
+{"at":"2026-12-04T02:17:03.945Z","contract":"trigger","kind":"wasm_upgraded","from":"f52c44b88c8d507716087258e772bf4089fa102e7ff6e0f22b5d9543caafd14c","to":"c9d9b9ac3805c23e8b34a35655c97c6827fae24c5f16ed9b4fff5e170339dfaa"}
+ℹ 3
+
+== [23:17:08] Grace period ends; the keeper executes on the upgraded contract
+plan 2 in Executed (after 3s)
+
+== [23:17:19] After the death, guardians designate the estate account (only the document hash goes on-chain)
+ℹ null
+ℹ null
+
+== [23:17:48] Contest window (30s)
+
+== [23:18:24] Anyone pays out the designated estate account
+❌ error: client error (Connect)
+estate balance: "1000000000" stroops
+
+== [23:18:39] Evidence: keeper actions for plan 2
+{"action":"execute","status":"done","attempts":1,"tx_hash":"64b5434f378bac271fc64ab5860f9e4dd4ecdb43afd3dc9cd362e9639dfc1bc5","last_error":null}
+{"action":"bump:vault","status":"done","attempts":1,"tx_hash":"d1da0bb3428bc69f1e7ef1506ea36836739895702a59354e2f2c4cbdcdb0f488","last_error":null}
+{"action":"bump:trigger","status":"done","attempts":1,"tx_hash":"c075bd151d73c0cce976ce5c6a90592aaeb54da0f81a61c4078984b7724273fe","last_error":null}
+{"action":"bump:registry","status":"done","attempts":1,"tx_hash":"3b68524103b2c7a93a235ba2c440492212febffaa74abda4f39f6f5c02564005","last_error":null}
+{"action":"start_grace","status":"done","attempts":1,"tx_hash":"235b63dd99c17f71738b5761a7d0e5faf9869b77552f74d8f253597fd3f267c4","last_error":null}
+
+== [23:18:49] Retry of claim_estate (the call above failed with a client connection error)
+ℹ {"balance":"1000000000","frozen":"1000000000","paid":"0","released":true,"released_at":1796350637,"swept":false}
+ℹ Network: testnet (flag)
+✔ Invoke complete
+
+ℹ Contract: vault
+ℹ Method: claim_estate
+
+ℹ "1000000000"
+ℹ {"balance":"0","frozen":"1000000000","paid":"1000000000","released":true,"released_at":1796350637,"swept":false}
+estate balance: "2000000000" stroops

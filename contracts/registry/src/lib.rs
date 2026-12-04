@@ -1,15 +1,15 @@
-//! Registro: guarda os planos de herança (quem é o titular e as regras).
+//! Registry: stores the inheritance plans (who the owner is and the rules).
 //!
-//! O estado do plano (ativo, carência, executado) fica no Gatilho e o dinheiro
-//! no Cofre. O Registro só guarda configuração, e só aceita mudanças enquanto o
-//! Gatilho diz que o plano está ativo.
+//! The plan state (active, grace, executed) lives in the Trigger and the money
+//! in the Vault. The Registry only stores configuration, and only accepts changes
+//! while the Trigger says the plan is active.
 #![no_std]
-use heranca_types::{Plan, PlanConfig, PlanState, TriggerClient};
+use heranca_types::{Destination, Plan, PlanConfig, PlanState, TriggerClient};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env, U256,
 };
 
-/// Módulo do corpo escalar do BLS12-381 (r), big-endian.
+/// Modulus of the BLS12-381 scalar field (r), big-endian.
 const FR_MODULUS_BE: [u8; 32] = [
     0x73, 0xed, 0xa7, 0x53, 0x29, 0x9d, 0x7d, 0x48, 0x33, 0x39, 0xd8, 0x08, 0x09, 0xa1, 0xd8, 0x05,
     0x53, 0xbd, 0xa4, 0x02, 0xff, 0xfe, 0x5b, 0xfe, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x01,
@@ -17,17 +17,17 @@ const FR_MODULUS_BE: [u8; 32] = [
 
 pub const MAX_GUARDIANS: u32 = 10;
 
-// TTL: o máximo da rede é ~180 dias, menos que a vida de um plano de herança.
-// As chamadas dos usuários renovam só as entradas do próprio plano (pequenas e
-// baratas). O código e a instância do contrato, cujo aluguel é proporcional ao
-// tamanho do WASM, só são renovados em `bump`, que o keeper chama: assim um
-// herdeiro nunca paga o aluguel do contrato. Entrada arquivada não some:
-// precisa ser restaurada (com taxa) antes do próximo uso.
-pub const TTL_THRESHOLD: u32 = 518_400; // ~30 dias
-pub const TTL_EXTEND: u32 = 3_110_400; // ~180 dias
+// TTL: the network maximum is ~180 days, less than the life of an inheritance plan.
+// User calls only renew the entries of their own plan (small and cheap).
+// The contract code and instance, whose rent is proportional to the WASM size,
+// are only renewed in `bump`, which the keeper calls: this way an heir never
+// pays the contract's rent. An archived entry does not disappear: it must be
+// restored (for a fee) before its next use.
+pub const TTL_THRESHOLD: u32 = 518_400; // ~30 days
+pub const TTL_EXTEND: u32 = 3_110_400; // ~180 days
 
-/// Códigos na faixa 200+ para não colidir com os erros da SAC (1–13) nem com os
-/// de outros contratos do protocolo quando o erro se propaga entre contratos.
+/// Codes in the 200+ range so they do not clash with the SAC errors (1–13) or with
+/// those of the protocol's other contracts when an error propagates across contracts.
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -82,8 +82,8 @@ impl Registry {
         env.storage().instance().get(&DataKey::Admin).ok_or(RegistryError::AdminNotSet)
     }
 
-    /// Chamado pelo `ctg wire` (postDeploy): fecha o ciclo Registro ↔ Gatilho.
-    /// Idempotente com o mesmo endereço; trocar depois de gravado é recusado.
+    /// Called by `ctg wire` (postDeploy): closes the Registry ↔ Trigger cycle.
+    /// Idempotent with the same address; changing it once stored is refused.
     pub fn set_trigger(env: Env, trigger: Address) -> Result<(), RegistryError> {
         Self::admin(env.clone())?.require_auth();
         if let Some(cur) = env.storage().instance().get::<_, Address>(&DataKey::Trigger) {
@@ -98,8 +98,8 @@ impl Registry {
         env.storage().instance().get(&DataKey::Trigger).ok_or(RegistryError::NotLinked)
     }
 
-    /// Cria o plano e o registra no Gatilho (estado `Active`). O plano é um
-    /// ato unilateral do titular: herdeiros e guardiões não assinam nada.
+    /// Creates the plan and registers it in the Trigger (state `Active`). The plan is a
+    /// unilateral act of the owner: heirs and guardians sign nothing.
     pub fn create_plan(env: Env, owner: Address, config: PlanConfig) -> Result<u64, RegistryError> {
         owner.require_auth();
         validate(&env, &owner, &config)?;
@@ -108,7 +108,7 @@ impl Registry {
         let id: u64 = env.storage().instance().get(&DataKey::NextId).unwrap_or(1);
         env.storage().instance().set(&DataKey::NextId, &(id + 1));
 
-        let estate_mode = config.estate.is_some();
+        let estate_mode = !matches!(config.destination, Destination::Heirs(_));
         let asset = config.asset.clone();
         save(&env, id, &Plan { owner: owner.clone(), config });
         TriggerClient::new(&env, &trigger).register(&id, &owner);
@@ -117,8 +117,8 @@ impl Registry {
         Ok(id)
     }
 
-    /// O titular muda herdeiros, guardiões, prazos ou destino enquanto o plano
-    /// está ativo (pergunta ao Gatilho). O ativo não muda: o Cofre já tem saldo nele.
+    /// The owner changes heirs, guardians, periods or destination while the plan
+    /// is active (asks the Trigger). The asset does not change: the Vault already holds a balance in it.
     pub fn update_plan(env: Env, plan_id: u64, config: PlanConfig) -> Result<(), RegistryError> {
         let plan = Self::get_plan(env.clone(), plan_id)?;
         plan.owner.require_auth();
@@ -135,7 +135,7 @@ impl Registry {
         Ok(())
     }
 
-    /// Lido pelo Gatilho e pelo Cofre a cada operação; renova o TTL do plano.
+    /// Read by the Trigger and the Vault on every operation; renews the plan's TTL.
     pub fn get_plan(env: Env, plan_id: u64) -> Result<Plan, RegistryError> {
         let key = DataKey::Plan(plan_id);
         let plan = env.storage().persistent().get(&key).ok_or(RegistryError::PlanNotFound)?;
@@ -143,15 +143,15 @@ impl Registry {
         Ok(plan)
     }
 
-    /// Renova o TTL do plano, da instância e do código. Sem autorização: só
-    /// prolonga a vida dos dados. Quem chama (o keeper) paga o aluguel.
+    /// Renews the TTL of the plan, the instance and the code. No authorization: it only
+    /// extends the life of the data. The caller (the keeper) pays the rent.
     pub fn bump(env: Env, plan_id: u64) -> Result<(), RegistryError> {
         Self::get_plan(env.clone(), plan_id)?;
         bump_instance(&env);
         Ok(())
     }
 
-    /// Exigido pelo `ctg upgrade`: troca o WASM mantendo o contractId.
+    /// Required by `ctg upgrade`: replaces the WASM keeping the contractId.
     pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) -> Result<(), RegistryError> {
         Self::admin(env.clone())?.require_auth();
         env.deployer().update_current_contract_wasm(new_wasm_hash);
@@ -165,7 +165,7 @@ fn validate(env: &Env, owner: &Address, c: &PlanConfig) -> Result<(), RegistryEr
         return Err(RegistryError::InvalidGuardians);
     }
     for (i, g) in c.guardians.iter().enumerate() {
-        // O titular não confirma a própria morte; guardião repetido valeria dois votos.
+        // The owner does not confirm their own death; a duplicate guardian would count as two votes.
         if &g == owner || c.guardians.iter().skip(i + 1).any(|o| o == g) {
             return Err(RegistryError::InvalidGuardians);
         }
@@ -173,13 +173,13 @@ fn validate(env: &Env, owner: &Address, c: &PlanConfig) -> Result<(), RegistryEr
     if c.threshold == 0 || c.threshold > n {
         return Err(RegistryError::InvalidThreshold);
     }
-    if c.inactivity_secs == 0 || c.grace_secs == 0 {
+    if c.inactivity_secs == 0 || c.grace_secs == 0 || c.challenge_secs == 0 || c.claim_window_secs == 0 {
         return Err(RegistryError::InvalidPeriod);
     }
-    if c.estate.is_none() {
-        // Modo ZK: a raiz precisa ser canônica (< r) e diferente de zero.
+    if let Destination::Heirs(root) = &c.destination {
+        // ZK mode: the root must be canonical (< r) and nonzero.
         let modulus = U256::from_be_bytes(env, &BytesN::from_array(env, &FR_MODULUS_BE).into());
-        if c.beneficiaries_root >= modulus || c.beneficiaries_root == U256::from_u32(env, 0) {
+        if *root >= modulus || *root == U256::from_u32(env, 0) {
             return Err(RegistryError::InvalidRoot);
         }
     }

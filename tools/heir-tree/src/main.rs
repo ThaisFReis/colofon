@@ -1,15 +1,15 @@
-//! heir-tree: ferramenta off-chain do circuito `heir_membership`.
+//! heir-tree: off-chain tool for the `heir_membership` circuit.
 //!
-//! Usa `soroban-poseidon` (BLS12-381) sobre o `Env` de testes da Soroban, ou
-//! seja, o mesmo código das funções de host que o contrato usa on-chain.
+//! Uses `soroban-poseidon` (BLS12-381) over Soroban's test `Env`, that is,
+//! the same host function code the contract uses on-chain.
 //!
-//!   heir-tree plan  --plan-id <u64> --heirs <bps:ENDEREÇO,bps:ENDEREÇO,...> --out <plan.json>
+//!   heir-tree plan  --plan-id <u64> --heirs <bps:ADDRESS,bps:ADDRESS,...> --out <plan.json>
 //!   heir-tree input --plan <plan.json> --heir <i> --out <input.json>
-//!                   [--recipient <G...|C...>]   (outro destino: simula segredo vazado)
+//!                   [--recipient <G...|C...>]   (another recipient: simulates a leaked secret)
 //!                   [--tamper root|bps|nullifier|recipient_hash]
 //!
-//! A folha inclui o destino do herdeiro: Poseidon(1, secret, bps, recipient_hash).
-//! ATENÇÃO: `plan.json` guarda os segredos dos herdeiros (gravado com permissão 0600).
+//! The leaf includes the heir's recipient: Poseidon(1, secret, bps, recipient_hash).
+//! WARNING: `plan.json` holds the heirs' secrets (written with 0600 permissions).
 
 use num_bigint::BigUint;
 use serde_json::{json, Value};
@@ -47,8 +47,8 @@ pub fn nullifier(env: &Env, secret: &U256, plan_id: u64) -> U256 {
     h3(env, &U256::from_u32(env, NULLIFIER_TAG), secret, &U256::from_u128(env, plan_id as u128))
 }
 
-/// sha256(XDR do Address), primeiros 31 bytes como inteiro big-endian:
-/// cabe no corpo do BLS12-381 e é exatamente o que o Cofre recalcula on-chain.
+/// sha256(Address XDR), first 31 bytes as a big-endian integer:
+/// fits in the BLS12-381 field and is exactly what the Vault recomputes on-chain.
 pub fn recipient_hash(env: &Env, recipient: &str) -> U256 {
     let addr = Address::from_string(&SString::from_str(env, recipient));
     let digest = env.crypto().sha256(&addr.to_xdr(env)).to_array();
@@ -64,7 +64,7 @@ fn to_dec(u: &U256) -> String {
 }
 
 fn from_dec(env: &Env, s: &str) -> U256 {
-    let n: BigUint = s.parse().expect("número decimal");
+    let n: BigUint = s.parse().expect("decimal number");
     let raw = n.to_bytes_be();
     assert!(raw.len() <= 32);
     let mut buf = [0u8; 32];
@@ -72,7 +72,7 @@ fn from_dec(env: &Env, s: &str) -> U256 {
     U256::from_be_bytes(env, &Bytes::from_array(env, &buf))
 }
 
-/// Grava com permissão 0600: plan.json e input.json contêm segredos.
+/// Writes with 0600 permissions: plan.json and input.json contain secrets.
 fn write_private(path: &str, content: &str) {
     use std::os::unix::fs::OpenOptionsExt;
     use std::io::Write;
@@ -81,16 +81,16 @@ fn write_private(path: &str, content: &str) {
 }
 
 fn random_secret(env: &Env) -> U256 {
-    // 31 bytes aleatórios < módulo do BLS12-381.
+    // 31 random bytes < BLS12-381 modulus.
     let mut buf = [0u8; 32];
     fs::File::open("/dev/urandom").unwrap().read_exact(&mut buf[1..]).unwrap();
     U256::from_be_bytes(env, &Bytes::from_array(env, &buf))
 }
 
-/// Níveis da árvore: levels[0] = folhas (2^DEPTH), levels[DEPTH] = [raiz].
+/// Tree levels: levels[0] = leaves (2^DEPTH), levels[DEPTH] = [root].
 fn build_levels(env: &Env, leaves: &[U256]) -> Vec<Vec<U256>> {
     let size = 1usize << DEPTH;
-    assert!(leaves.len() <= size, "no máximo {size} herdeiros");
+    assert!(leaves.len() <= size, "at most {size} heirs");
     let mut level: Vec<U256> = leaves.to_vec();
     level.resize(size, U256::from_u32(env, 0));
     let mut levels = vec_std(level);
@@ -113,7 +113,7 @@ fn args() -> (String, HashMap<String, String>) {
     let cmd = it.next().unwrap_or_default();
     let mut map = HashMap::new();
     while let Some(k) = it.next() {
-        let v = it.next().unwrap_or_else(|| panic!("falta valor para {k}"));
+        let v = it.next().unwrap_or_else(|| panic!("missing value for {k}"));
         map.insert(k.trim_start_matches("--").to_string(), v);
     }
     (cmd, map)
@@ -128,11 +128,11 @@ fn main() {
             let heirs: Vec<(u32, String)> = a["heirs"]
                 .split(',')
                 .map(|h| {
-                    let (b, r) = h.trim().split_once(':').expect("formato bps:ENDEREÇO");
+                    let (b, r) = h.trim().split_once(':').expect("format bps:ADDRESS");
                     (b.parse().unwrap(), r.to_string())
                 })
                 .collect();
-            assert_eq!(heirs.iter().map(|h| h.0).sum::<u32>(), 10_000, "a soma dos bps precisa ser 10000");
+            assert_eq!(heirs.iter().map(|h| h.0).sum::<u32>(), 10_000, "bps must sum to 10000");
             let secrets: Vec<U256> = heirs.iter().map(|_| random_secret(&env)).collect();
             let leaves: Vec<U256> = secrets
                 .iter()
@@ -153,7 +153,7 @@ fn main() {
                 "heirs": heirs_json,
             });
             write_private(&a["out"], &serde_json::to_string_pretty(&out).unwrap());
-            println!("raiz {}", to_dec(root));
+            println!("root {}", to_dec(root));
         }
         "input" => {
             let plan: Value = serde_json::from_str(&fs::read_to_string(&a["plan"]).unwrap()).unwrap();
@@ -171,7 +171,7 @@ fn main() {
             let levels = build_levels(&env, &leaves);
             let heir = &heirs[idx];
             let secret = from_dec(&env, heir["secret"].as_str().unwrap());
-            // Destino da prova: o do plano, ou outro (para simular segredo vazado).
+            // Proof recipient: the plan's, or another one (to simulate a leaked secret).
             let recipient = a.get("recipient").map(|s| s.as_str()).unwrap_or(heir["recipient"].as_str().unwrap());
 
             let mut elements = Vec::new();
@@ -193,15 +193,15 @@ fn main() {
                 "recipient_hash": to_dec(&recipient_hash(&env, recipient)),
             });
             if let Some(field) = a.get("tamper") {
-                // Soma 1 ao sinal público escolhido, para gerar casos inválidos.
+                // Adds 1 to the chosen public signal, to generate invalid cases.
                 let v: BigUint = input[field.as_str()].as_str().unwrap().parse().unwrap();
                 input[field.as_str()] = json!((v + 1u32).to_str_radix(10));
             }
             write_private(&a["out"], &serde_json::to_string_pretty(&input).unwrap());
-            println!("input do herdeiro {idx} (destino {recipient}) gravado em {}", a["out"]);
+            println!("input for heir {idx} (recipient {recipient}) written to {}", a["out"]);
         }
         _ => {
-            eprintln!("uso: heir-tree plan|input ... (veja o cabeçalho de src/main.rs)");
+            eprintln!("usage: heir-tree plan|input ... (see the header of src/main.rs)");
             std::process::exit(2);
         }
     }
@@ -211,8 +211,8 @@ fn main() {
 mod tests {
     use super::*;
 
-    // Sanidade: o Poseidon BLS12-381 roda no Env de testes. A compatibilidade com o
-    // circuito é provada ponta a ponta pelo `ctg zk prove` (o witness exige a mesma raiz).
+    // Sanity: BLS12-381 Poseidon runs in the test Env. Compatibility with the
+    // circuit is proven end to end by `ctg zk prove` (the witness requires the same root).
     #[test]
     fn poseidon_bls_runs() {
         let env = env();
@@ -245,8 +245,8 @@ mod tests {
 
     #[test]
     fn leaked_secret_with_other_recipient_is_not_a_leaf() {
-        // Quem tem o segredo mas não o endereço do herdeiro gera outra folha,
-        // que não está na árvore: não há prova possível para esse destino.
+        // Someone with the secret but not the heir's address gets a different leaf,
+        // which is not in the tree: no proof is possible for that recipient.
         let env = env();
         let s = random_secret(&env);
         let real = leaf(&env, &s, 6000, &recipient_hash(&env, H0));

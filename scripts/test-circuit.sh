@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Teste automatizado do circuito: o witness só existe para entradas válidas.
-# Casos inválidos (segredo vazado com outro destino, raiz/parte/nullifier
-# adulterados) precisam falhar na geração do witness, antes de qualquer prova.
-# Pré-requisito: `ctg zk build heir_membership` e tools/heir-tree compilado.
+# Automated circuit test: the witness only exists for valid inputs.
+# Invalid cases (leaked secret with another recipient, tampered
+# root/share/nullifier) must fail at witness generation, before any proof.
+# Prerequisite: `ctg zk build heir_membership` and tools/heir-tree built.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 T=tools/heir-tree/target/release/heir-tree
@@ -14,18 +14,18 @@ C1=CBRSDBTE4LJD4ZWQW4RROI4UGJ2ZNL4P42TNAFM3O7CDGZPLLKY5DST6
 ATTACKER=CA4ZKGVB2DCXEYEBYVCEJSZVKONM7PNC7DKZMCAY6J47P6P7USLJ6XDT
 $T plan --plan-id 7 --heirs 6000:$C0,4000:$C1 --out "$W/plan.json" >/dev/null
 fail=0
-check() { # $1 = descrição, $2 = esperado (ok|falha), resto = args do heir-tree input
+check() { # $1 = description, $2 = expected (ok|fail), rest = heir-tree input args
   local desc=$1 want=$2; shift 2
   $T input --plan "$W/plan.json" --out "$W/in.json" "$@" >/dev/null
-  if node "$W/generate_witness.js" "$W/main.wasm" "$W/in.json" "$W/w.wtns" >/dev/null 2>&1; then got=ok; else got=falha; fi
-  if [ "$got" = "$want" ]; then echo "ok    $desc ($got)"; else echo "ERRO  $desc: esperado $want, veio $got"; fail=1; fi
+  if node "$W/generate_witness.js" "$W/main.wasm" "$W/in.json" "$W/w.wtns" >/dev/null 2>&1; then got=ok; else got=fail; fi
+  if [ "$got" = "$want" ]; then echo "ok    $desc ($got)"; else echo "ERROR $desc: expected $want, got $got"; fail=1; fi
 }
-check "herdeiro 0 com o próprio destino"            ok    --heir 0
-check "herdeiro 1 com o próprio destino"            ok    --heir 1
-check "segredo vazado, destino do atacante"         falha --heir 0 --recipient $ATTACKER
-check "segredo do herdeiro 0, destino do herdeiro 1" falha --heir 0 --recipient $C1
-check "raiz adulterada"                             falha --heir 0 --tamper root
-check "parte (bps) adulterada"                      falha --heir 0 --tamper bps
-check "nullifier adulterado"                        falha --heir 0 --tamper nullifier
-check "recipient_hash adulterado"                   falha --heir 0 --tamper recipient_hash
+check "heir 0 with own recipient"                   ok    --heir 0
+check "heir 1 with own recipient"                   ok    --heir 1
+check "leaked secret, attacker recipient"           fail  --heir 0 --recipient $ATTACKER
+check "heir 0 secret, heir 1 recipient"             fail  --heir 0 --recipient $C1
+check "tampered root"                               fail  --heir 0 --tamper root
+check "tampered share (bps)"                        fail  --heir 0 --tamper bps
+check "tampered nullifier"                          fail  --heir 0 --tamper nullifier
+check "tampered recipient_hash"                     fail  --heir 0 --tamper recipient_hash
 exit $fail

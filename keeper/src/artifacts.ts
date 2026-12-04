@@ -1,7 +1,7 @@
-// IDs dos contratos vêm de caatinga.artifacts.json, nunca de valores fixos.
-// O arquivo é relido a cada ciclo e quando muda no disco (fs.watch): um
-// `ctg upgrade` (mesmo ID, wasmHash novo) ou `ctg deploy --upgrade` (ID novo)
-// passa a valer sem reiniciar o serviço.
+// Contract IDs come from caatinga.artifacts.json, never from hardcoded values.
+// The file is reread every cycle and whenever it changes on disk (fs.watch): a
+// `ctg upgrade` (same ID, new wasmHash) or `ctg deploy --upgrade` (new ID)
+// takes effect without restarting the service.
 import { readFileSync, watch } from "node:fs";
 import { basename, dirname } from "node:path";
 import type { Log } from "./log.ts";
@@ -33,18 +33,18 @@ export class Artifacts {
   }
 
   get current(): Contracts {
-    if (!this.contracts) throw new Error("artefatos ainda não carregados");
+    if (!this.contracts) throw new Error("artifacts not loaded yet");
     return this.contracts;
   }
 
-  /** Relê o arquivo. Um arquivo inválido ou incompleto mantém a versão anterior. */
+  /** Rereads the file. An invalid or incomplete file keeps the previous version. */
   reload(): ArtifactChange[] {
     let next: Contracts;
     try {
       const raw = JSON.parse(readFileSync(this.path, "utf8"));
       const entries = raw?.networks?.[this.network]?.contracts ?? {};
       for (const name of REQUIRED) {
-        if (!entries[name]?.contractId) throw new Error(`contrato "${name}" ausente na rede ${this.network}`);
+        if (!entries[name]?.contractId) throw new Error(`contract "${name}" missing on network ${this.network}`);
       }
       next = Object.fromEntries(
         Object.entries(entries).map(([k, v]: [string, any]) => [
@@ -80,9 +80,9 @@ export class Artifacts {
   }
 
   /**
-   * Recarrega quando o arquivo muda. Observa o diretório, não o arquivo: uma
-   * escrita atômica (novo arquivo + rename) troca o inode e um watch no
-   * arquivo pararia de disparar.
+   * Reloads when the file changes. Watches the directory, not the file: an
+   * atomic write (new file + rename) swaps the inode and a watch on the file
+   * would stop firing.
    */
   watch(): void {
     let timer: ReturnType<typeof setTimeout> | undefined;

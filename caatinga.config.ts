@@ -16,9 +16,9 @@ export default defineConfig({
       wasm: "./contracts/registry/target/wasm32v1-none/release/registry.wasm",
       deployArgs: { admin: "${source.address}" }
     },
-    // Ordem do grafo: registry, verifier → vault → trigger.
-    // As arestas sem ciclo vão pelo construtor; as duas que fecham ciclo
-    // (Registro → Gatilho e Cofre → Gatilho) vão pelo `ctg wire` abaixo.
+    // Graph order: registry, verifier → vault → trigger.
+    // Acyclic edges go through the constructor; the two that close a cycle
+    // (Registry → Trigger and Vault → Trigger) go through `ctg wire` below.
     vault: {
       path: "./contracts/vault",
       wasm: "./contracts/vault/target/wasm32v1-none/release/vault.wasm",
@@ -40,8 +40,8 @@ export default defineConfig({
       }
     }
   },
-  // `ctg wire`: fecha os ciclos. "\\" na frente é contorno para o Caatinga 3.14
-  // não tratar o ID C... como apelido de identidade (docs/friction-log.md, item 8).
+  // `ctg wire`: closes the cycles. The leading "\\" is a workaround so Caatinga 3.14
+  // does not treat the C... ID as an identity alias (docs/friction-log.md, item 8).
   postDeploy: [
     { contract: "registry", method: "set_trigger", args: { trigger: "\\${contracts.trigger.contractId}" } },
     { contract: "vault", method: "set_trigger", args: { trigger: "\\${contracts.trigger.contractId}" } }
@@ -51,8 +51,8 @@ export default defineConfig({
     { contract: "vault", method: "links", expect: { matcher: "contains", value: "${contracts.trigger.contractId}" } },
     { contract: "trigger", method: "vault", expect: { matcher: "contains", value: "${contracts.vault.contractId}" } }
   ],
-  // `ctg smoke`: expect em string porque o smoke do Caatinga 3.14 não resolve
-  // placeholders no formato { matcher, value } (docs/friction-log.md, item 14).
+  // `ctg smoke`: expect as a string because Caatinga 3.14's smoke does not resolve
+  // placeholders in the { matcher, value } form (docs/friction-log.md, item 14).
   smoke: {
     reads: [
       { contract: "registry", method: "trigger", expect: '"${contracts.trigger.contractId}"' },
@@ -60,8 +60,8 @@ export default defineConfig({
       { contract: "trigger", method: "registry", expect: '"${contracts.registry.contractId}"' }
     ]
   },
-  // Bindings TypeScript dos contratos (`ctg generate`), usados pelo keeper e
-  // pelo frontend; `ctg status --strict` exige que estejam atualizados.
+  // TypeScript bindings for the contracts (`ctg generate`), used by the keeper and
+  // the frontend; `ctg status --strict` requires them to be up to date.
   frontend: {
     bindingsOutput: "./bindings"
   },

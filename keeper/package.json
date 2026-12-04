@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Keeper, indexador e API de status do protocolo de herança (Caatinga Bounties)",
+  "description": "Keeper, indexer and status API for the inheritance protocol (Caatinga Bounties)",
   "engines": { "node": ">=24" },
   "scripts": {
     "start": "node --no-warnings src/main.ts",

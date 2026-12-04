@@ -1,8 +1,8 @@
-// Acesso à rede: leitura por simulação, envio de transações com retentativas e
-// leitura de eventos. Classifica os erros para o keeper decidir o que repetir:
-//   - ContractError: a regra do contrato recusou (ex.: #305 TooEarly). Repetir
-//     a mesma chamada não muda nada; o keeper reavalia no próximo ciclo.
-//   - qualquer outro erro (rede, RPC fora do ar, timeout): repetido com backoff.
+// Network access: reads via simulation, transaction submission with retries,
+// and event reading. Classifies errors so the keeper can decide what to retry:
+//   - ContractError: a contract rule rejected the call (e.g. #305 TooEarly).
+//     Repeating the same call changes nothing; the keeper re-evaluates next cycle.
+//   - any other error (network, RPC down, timeout): retried with backoff.
 import {
   BASE_FEE,
   Contract,
@@ -15,7 +15,7 @@ import {
 } from "@stellar/stellar-sdk";
 import type { Log } from "./log.ts";
 
-/** Erro que não adianta repetir. */
+/** An error that is pointless to retry. */
 export class FinalError extends Error {}
 
 export class ContractError extends FinalError {
@@ -26,11 +26,11 @@ export class ContractError extends FinalError {
   }
 }
 
-/** Prazo de validade das transações do keeper. Depois dele, uma transação
- *  enviada e não encontrada não pode mais entrar na rede: é seguro reenviar. */
+/** Validity window of the keeper's transactions. After it, a transaction that
+ *  was sent but not found can no longer land on the network: resending is safe. */
 const TX_TIMEOUT_SECS = 60;
 
-/** Extrai `Error(Contract, #n)` da mensagem de erro do host. */
+/** Extracts `Error(Contract, #n)` from the host error message. */
 export function contractErrorCode(err: unknown): number | undefined {
   const m = String((err as any)?.message ?? err).match(/Error\(Contract, #(\d+)\)/);
   return m ? Number(m[1]) : undefined;
@@ -38,7 +38,7 @@ export function contractErrorCode(err: unknown): number | undefined {
 
 export type RetryOptions = { attempts: number; baseMs: number; maxMs: number };
 
-/** Backoff exponencial com jitter. Não repete ContractError. */
+/** Exponential backoff with jitter. Does not retry ContractError. */
 export async function withRetry<T>(
   what: string,
   fn: () => Promise<T>,
@@ -91,7 +91,7 @@ export class Chain {
       .build();
   }
 
-  /** Leitura sem assinatura (simulação). */
+  /** Unsigned read (simulation). */
   async read<T = any>(contractId: string, method: string, args: xdr.ScVal[] = []): Promise<T> {
     return withRetry(`read ${method}`, async () => {
       const sim = await this.server.simulateTransaction(await this.build(contractId, method, args));
@@ -105,11 +105,12 @@ export class Chain {
   }
 
   /**
-   * Envia uma chamada assinada pelo keeper e espera o resultado.
+   * Sends a call signed by the keeper and waits for the result.
    *
-   * Depois que a rede aceita a transação, as retentativas acompanham o mesmo
-   * hash em vez de reenviar: uma falha ao ler o resultado não pode gerar um
-   * segundo envio. Só reenvia se a transação expirou sem entrar no ledger.
+   * Once the network accepts the transaction, retries follow the same hash
+   * instead of resending: a failure while reading the result must not cause a
+   * second send. It only resends if the transaction expired without landing
+   * in the ledger.
    */
   async invoke(contractId: string, method: string, args: xdr.ScVal[] = []): Promise<{ hash: string; fee: string }> {
     let sent: { hash: string; at: number } | undefined;
@@ -125,7 +126,7 @@ export class Chain {
         }
         tx.sign(this.keypair);
         const res = await this.server.sendTransaction(tx);
-        if (res.status === "ERROR") throw new Error(`${method}: envio recusado`);
+        if (res.status === "ERROR") throw new Error(`${method}: submission rejected`);
         sent = { hash: res.hash, at: Date.now() };
         this.log.info("tx_sent", { method, contract: contractId, tx: res.hash });
       }
@@ -134,12 +135,12 @@ export class Chain {
         return { hash: sent.hash, fee: feeCharged(done) };
       }
       if (done.status === rpc.Api.GetTransactionStatus.FAILED) {
-        throw new FinalError(`${method}: transação ${sent.hash} falhou no ledger`);
+        throw new FinalError(`${method}: transaction ${sent.hash} failed in the ledger`);
       }
-      // NOT_FOUND: ainda não entrou. Se já passou o prazo de validade, nunca vai entrar.
+      // NOT_FOUND: not in yet. If the validity window has passed, it never will be.
       const hash = sent.hash;
       if (Date.now() - sent.at > (TX_TIMEOUT_SECS + 10) * 1000) sent = undefined;
-      throw new Error(`${method}: transação ${hash} ainda não encontrada`);
+      throw new Error(`${method}: transaction ${hash} not found yet`);
     }, this.log);
   }
 
@@ -147,7 +148,7 @@ export class Chain {
     return withRetry("getLatestLedger", async () => (await this.server.getLatestLedger()).sequence, this.log);
   }
 
-  /** Eventos dos contratos a partir de um cursor (ou ledger inicial). */
+  /** Contract events from a cursor (or start ledger). */
   async events(contractIds: string[], from: { cursor?: string; startLedger?: number }) {
     return withRetry("getEvents", async () => {
       const res = await this.server.getEvents({
@@ -171,7 +172,7 @@ export class Chain {
   }
 }
 
-/** Taxa cobrada, lida do resultado; nunca lança (é só informação). */
+/** Fee charged, read from the result; never throws (informational only). */
 function feeCharged(done: unknown): string {
   try {
     const r: any = (done as any).resultXdr;

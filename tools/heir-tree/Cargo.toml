@@ -2,12 +2,12 @@
 name = "heir-tree"
 version = "0.1.0"
 edition = "2021"
-description = "Gera segredos, folhas, raiz e entradas do circuito heir_membership com o mesmo Poseidon (BLS12-381) que roda na Soroban"
+description = "Generates secrets, leaves, root and inputs for the heir_membership circuit with the same Poseidon (BLS12-381) that runs on Soroban"
 
 [workspace]
 
 [dependencies]
-# Mesmo código das funções de host da Soroban, executado nativamente.
+# Same code as Soroban's host functions, run natively.
 soroban-sdk = { version = "25.3.0", features = ["testutils", "hazmat-crypto"] }
 soroban-poseidon = "25.0.1"
 num-bigint = "0.4"

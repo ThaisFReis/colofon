@@ -138,17 +138,34 @@
                     },
                     {
                       "key": {
-                        "symbol": "beneficiaries_root"
+                        "symbol": "challenge_secs"
                       },
                       "val": {
-                        "u256": "42925207953979647810188164917899358618144698111043838065710452042888936261259"
+                        "u64": "60"
                       }
                     },
                     {
                       "key": {
-                        "symbol": "estate"
+                        "symbol": "claim_window_secs"
                       },
-                      "val": "void"
+                      "val": {
+                        "u64": "3600"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "destination"
+                      },
+                      "val": {
+                        "vec": [
+                          {
+                            "symbol": "Heirs"
+                          },
+                          {
+                            "u256": "42925207953979647810188164917899358618144698111043838065710452042888936261259"
+                          }
+                        ]
+                      }
                     },
                     {
                       "key": {
@@ -268,17 +285,34 @@
                     },
                     {
                       "key": {
-                        "symbol": "beneficiaries_root"
+                        "symbol": "challenge_secs"
                       },
                       "val": {
-                        "u256": "42925207953979647810188164917899358618144698111043838065710452042888936261259"
+                        "u64": "60"
                       }
                     },
                     {
                       "key": {
-                        "symbol": "estate"
+                        "symbol": "claim_window_secs"
                       },
-                      "val": "void"
+                      "val": {
+                        "u64": "3600"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "destination"
+                      },
+                      "val": {
+                        "vec": [
+                          {
+                            "symbol": "Heirs"
+                          },
+                          {
+                            "u256": "42925207953979647810188164917899358618144698111043838065710452042888936261259"
+                          }
+                        ]
+                      }
                     },
                     {
                       "key": {
@@ -664,17 +698,34 @@
                         },
                         {
                           "key": {
-                            "symbol": "beneficiaries_root"
+                            "symbol": "challenge_secs"
                           },
                           "val": {
-                            "u256": "42925207953979647810188164917899358618144698111043838065710452042888936261259"
+                            "u64": "60"
                           }
                         },
                         {
                           "key": {
-                            "symbol": "estate"
+                            "symbol": "claim_window_secs"
                           },
-                          "val": "void"
+                          "val": {
+                            "u64": "3600"
+                          }
+                        },
+                        {
+                          "key": {
+                            "symbol": "destination"
+                          },
+                          "val": {
+                            "vec": [
+                              {
+                                "symbol": "Heirs"
+                              },
+                              {
+                                "u256": "42925207953979647810188164917899358618144698111043838065710452042888936261259"
+                              }
+                            ]
+                          }
                         },
                         {
                           "key": {
@@ -770,17 +821,34 @@
                         },
                         {
                           "key": {
-                            "symbol": "beneficiaries_root"
+                            "symbol": "challenge_secs"
                           },
                           "val": {
-                            "u256": "42925207953979647810188164917899358618144698111043838065710452042888936261259"
+                            "u64": "60"
                           }
                         },
                         {
                           "key": {
-                            "symbol": "estate"
+                            "symbol": "claim_window_secs"
                           },
-                          "val": "void"
+                          "val": {
+                            "u64": "3600"
+                          }
+                        },
+                        {
+                          "key": {
+                            "symbol": "destination"
+                          },
+                          "val": {
+                            "vec": [
+                              {
+                                "symbol": "Heirs"
+                              },
+                              {
+                                "u256": "42925207953979647810188164917899358618144698111043838065710452042888936261259"
+                              }
+                            ]
+                          }
                         },
                         {
                           "key": {
@@ -971,6 +1039,22 @@
                     "val": {
                       "bool": false
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "released_at"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "swept"
+                    },
+                    "val": {
+                      "bool": false
+                    }
                   }
                 ]
               }
@@ -1030,6 +1114,22 @@
                     },
                     "val": {
                       "bool": true
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "released_at"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "swept"
+                    },
+                    "val": {
+                      "bool": false
                     }
                   }
                 ]
