@@ -3,7 +3,16 @@
 React + Vite, seven screens: public plan page (T3), owner and check-in (T4), plan creation (T5), death
 confirmation (T12), estate designation (T13), the heir's private claim (T15) and payment to the estate,
 including the sweep of unclaimed shares (T18). The look follows the
-landing page; `site/` is not changed. The interface is in Portuguese (pt-BR) only for now.
+landing page; `site/` is not changed.
+
+## Languages
+
+The interface is available in Portuguese (pt-BR) and English, switched in the header. A `?lang=pt` or
+`?lang=en` link wins over the saved choice, which wins over the browser language (Portuguese browsers
+get Portuguese, everyone else English). Both texts sit side by side where they are used, as
+`L('pt', 'en')` from `src/i18n.ts`. In English only a dot is accepted as the decimal mark, so `1,000`
+is refused instead of being read as 1. The screen and parameter names in the URL stay in Portuguese in
+both languages, so existing links keep working.
 
 ## Run
 
