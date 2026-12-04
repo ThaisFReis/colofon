@@ -10,13 +10,14 @@
     "build:preview": "tsc --noEmit -p tsconfig.preview.json && COLOFON_PREVIEW=1 vite build"
   },
   "dependencies": {
+    "@stellar/freighter-api": "^6.0.0",
     "@stellar/stellar-sdk": "17.4.0",
     "buffer": "^6.0.3",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "@stellar/freighter-api": "^6.0.0"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@types/node": "^24.19.4",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "typescript": "5.9.3",
