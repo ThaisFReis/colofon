@@ -27,7 +27,7 @@ test('executed does not mean paid and zero-balance plans are not labeled paid', 
 });
 test('revocation and private claims are not shown as estate payout eligibility', () => {
   const s = base(); s.status.state = 3; assert.match(nextStep(s), /encerrado/);
-  s.status.state = 2; s.plan.config.destination = ['Heirs', 123n]; s.estate = ['estate', new Uint8Array(32)]; assert.match(nextStep(s), /Prazo dos herdeiros/);
+  s.status.state = 2; s.plan.config.destination = ['Heirs', 123n]; s.estate = ['estate', new Uint8Array(32)]; assert.match(nextStep(s), /janela dos herdeiros/i);
 });
 test('contract errors are explained in plain language', () => {
   assert.match(explain(new Error('Error(Contract, #312)')), /proposta mudou/);

@@ -47,7 +47,7 @@ async function checkWallet(expected: string) {
 }
 export async function receipt(record: PendingRecord) {
   if (record.network && record.network !== Networks.TESTNET) throw new Error('Esta transação pertence a outra rede. Confira o registro na rede de origem.');
-  const expected = record.method === 'create_plan' ? contracts.registry.contractId : ['deposit', 'claim_estate'].includes(record.method) ? contracts.vault.contractId : contracts.trigger.contractId;
+  const expected = record.method === 'create_plan' ? contracts.registry.contractId : ['deposit', 'claim_estate', 'claim_zk', 'sweep'].includes(record.method) ? contracts.vault.contractId : contracts.trigger.contractId;
   if (record.contract && record.contract !== expected) throw new Error('Esta transação pertence a outra versão dos contratos. Confira o explorador antes de continuar.');
   return recoverTracked(record, { storage: localStorage, get: async () => {
     const result = await server.getTransaction(record.hash);

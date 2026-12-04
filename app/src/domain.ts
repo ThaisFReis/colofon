@@ -3,7 +3,7 @@ export type Plan = { owner: string; config: Config };
 export type Status = { state: number; last_check_in: bigint; grace_started: bigint; confirmations: string[] };
 export type Vault = { balance: bigint; frozen: bigint; paid: bigint; released: boolean; released_at: bigint; swept: boolean };
 export type Proposal = { account: string; doc_hash: Uint8Array; approvals: string[]; ready_at: bigint };
-export type Snapshot = { id: string; plan: Plan; status: Status; vault: Vault; proposal: Proposal | null; estate: [string, Uint8Array] | null; asset: { symbol: string; decimals: number }; at: number };
+export type Snapshot = { id: string; plan: Plan; status: Status; vault: Vault; proposal: Proposal | null; estate: [string, Uint8Array] | null; asset: { symbol: string; decimals: number; classic?: { code: string; issuer: string } | null }; at: number };
 export const stateNames = ['Ativo', 'Carência', 'Executado', 'Encerrado'];
 /** A classic asset's contract reports `name()` as `CODE:ISSUER`; other tokens do not. */
 export function classicAsset(name: string): { code: string; issuer: string } | null {
@@ -46,16 +46,35 @@ export function nextStep(s: Snapshot, now = Math.floor(Date.now() / 1000)): stri
     return `${Number(end) > now ? 'Carência termina em ' + date(end) + '.' : 'O prazo de carência terminou.'} ${missing ? `Faltam ${missing} confirmações de guardiões.` : 'Quórum atingido.'} O titular pode fazer check-in antes da execução.`;
   }
   if (t.state !== 2) return 'Estado não reconhecido. Atualize a consulta antes de continuar.';
+  if (c.destination[0] === 'Heirs') {
+    const end = v.released_at + c.claim_window_secs;
+    const rest = s.estate ? '' : p?.ready_at ? ' A conta do espólio ainda está no prazo de contestação.'
+      : ' Os guardiões ainda precisam designar a conta que recebe o que sobrar.';
+    return Number(end) > now ? `Os herdeiros podem receber suas partes. O restante só pode seguir ao espólio depois de ${date(end)}.${rest}`
+      : `A janela dos herdeiros terminou em ${date(end)}. Quem não recebeu ainda pode fazê-lo enquanto o restante não for enviado ao espólio.${rest}`;
+  }
   if (c.destination[0] === 'Trust') return 'O cofre paga à conta de trust registrada no plano.';
-  if (s.estate) return c.destination[0] === 'Heirs' ? `Prazo dos herdeiros: ${date(v.released_at + c.claim_window_secs)}. Depois, o restante pode seguir ao espólio.` : 'A conta do espólio está designada. O recebimento pode ser solicitado.';
+  if (s.estate) return 'A conta do espólio está designada. O recebimento pode ser solicitado.';
   if (!p) return 'Os guardiões precisam propor e aprovar a conta do espólio.';
   if (!p.ready_at) return `Proposta em análise: ${p.approvals.length} de ${c.threshold} aprovações.`;
   return `Prazo de contestação: ${date(p.ready_at)}. Atualize a consulta ao fim do prazo.`;
 }
+/** Why the unclaimed rest cannot be sent to the estate yet, or null when it can. */
+export function sweepBlock(s: Snapshot, now = Math.floor(Date.now() / 1000)): string | null {
+  const { vault: v, plan: { config: c } } = s;
+  if (s.status.state !== 2 || !v.released) return 'O plano ainda não foi executado.';
+  if (v.swept) return 'O restante já foi enviado ao espólio.';
+  if (v.frozen - v.paid <= 0n) return 'Todas as partes já foram recebidas.';
+  const end = v.released_at + c.claim_window_secs;
+  if (Number(end) > now) return `A janela dos herdeiros está aberta até ${date(end)}.`;
+  if (!s.estate) return 'Falta os guardiões designarem a conta do espólio, e o prazo de contestação passar.';
+  return null;
+}
 export const errors: Record<number, string> = {
   13: 'Falta a trustline deste ativo. No depósito, é a sua carteira que precisa aceitá-lo; no recebimento, é a conta de destino.',
   104: 'O valor precisa ser positivo.', 105: 'O saldo do cofre é insuficiente.', 106: 'O cofre já foi liberado.', 107: 'O plano ainda não foi executado.',
-  115: 'Não há saldo a receber.', 116: 'O espólio ainda não está designado ou está no prazo de contestação.', 117: 'O prazo dos herdeiros terminou.', 118: 'O prazo dos herdeiros ainda está aberto.',
+  108: 'A parte informada na prova é inválida.', 109: 'Esta parte já foi recebida.', 110: 'A prova não é válida para este plano e esta conta. Gere a prova novamente.', 111: 'O saldo que resta no cofre não cobre esta parte.', 112: 'A prova tem um identificador fora do formato aceito.', 113: 'Este plano não tem partes privadas.', 119: 'Este plano não tem partes privadas.',
+  115: 'Não há saldo a receber.', 116: 'O espólio ainda não está designado ou está no prazo de contestação.', 117: 'O restante já foi enviado ao espólio. Não há mais partes a receber.', 118: 'O prazo dos herdeiros ainda está aberto.',
   202: 'Este plano não existe nesta rede.', 206: 'Confira os guardiões: de 1 a 10, sem repetição e diferentes do titular.', 207: 'Confira o número de confirmações.', 208: 'Os prazos precisam ser positivos.', 209: 'O plano só pode ser editado enquanto estiver ativo.',
   302: 'Este plano não existe nesta rede.', 304: 'O estado do plano mudou. Atualize a consulta.', 305: 'Ainda não chegou a hora. Confira o prazo do plano.', 306: 'Esta carteira não é guardiã deste plano.', 307: 'Você já confirmou.', 308: 'Faltam confirmações de guardiões.', 309: 'Este plano tem destino fixo.', 310: 'Não há proposta de espólio.', 311: 'A designação já é definitiva.', 312: 'A proposta mudou. Confira novamente a conta e o documento.'
 };

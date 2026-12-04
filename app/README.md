@@ -1,7 +1,8 @@
-# Colofon · app (phase 1)
+# Colofon · app
 
-React + Vite, six screens: public plan page (T3), owner and check-in (T4), plan creation (T5), death
-confirmation (T12), estate designation (T13) and payment to the estate (T18). The look follows the
+React + Vite, seven screens: public plan page (T3), owner and check-in (T4), plan creation (T5), death
+confirmation (T12), estate designation (T13), the heir's private claim (T15) and payment to the estate,
+including the sweep of unclaimed shares (T18). The look follows the
 landing page; `site/` is not changed. The interface is in Portuguese (pt-BR) only for now.
 
 ## Run
@@ -16,12 +17,21 @@ npm run dev -- --port 5173
 
 Open http://127.0.0.1:5173. The screen and plan number live in the URL fragment, for example
 `/#tela=publico&plano=1` (screens: `publico`, `titular`, `criar`, `confirmar`, `designar`,
-`receber`). The app never asks for a private key.
+`parte`, `receber`). The app never asks for a private key.
 
 Contract IDs come from `../caatinga.artifacts.json` (testnet). Reads use simulation without a
 signature. Signing goes through Freighter, with the account and network checked before and after, and
 the signed transaction must be the one that was prepared. Token symbol, precision and issuer come
 from the asset contract; amounts are integers.
+
+## Heir claim
+
+The heir proves their share outside the app and loads `proof.json` and `public.json` (the output of
+`snarkjs groth16 fullprove`). Never the kit or `input.json`: they hold the secret, and the app refuses
+them. Before asking for a signature the app checks the plan number, the root, the recipient bound to the
+proof, the nullifier, the remaining balance and the recipient's trustline. The proof itself is verified
+by the contract. Any wallet can sign; the Vault only pays the account in the proof. Creating a private
+plan from the app is not supported yet.
 
 ## History
 
@@ -51,7 +61,7 @@ failed deposit can be resumed from the owner screen instead of creating another 
 
 ```sh
 npm test            # domain, argument encoding, transaction recovery (no network)
-npm run test:ui     # server-side rendering of the six screens
+npm run test:ui     # server-side rendering of the screens
 npm run build       # type check and production build
 ```
 
@@ -65,10 +75,21 @@ designation and payment to the estate
 ([`3020d6ea…`](https://stellar.expert/explorer/testnet/tx/3020d6ea7a8001628ae82aa6b76133b1e8d179cf49f17b1391d535fd57c6166e)).
 The plan used for the last three steps was created from the command line with periods of minutes.
 
+The heir screen was exercised in headless Chromium at 390px with real proofs (valid, wrong account,
+already claimed, file with the secret). A claim built by the app's code and signed by a command line
+identity was accepted on testnet
+([`f20151a7…`](https://stellar.expert/explorer/testnet/tx/f20151a7d80751cf6b568050cf14476b8f75d4cfc0c9ac3c78278c1ac900d2eb)).
+
+With Freighter, by hand: an heir claimed 60 TUSDC with a proof
+([`f3c21083…`](https://stellar.expert/explorer/testnet/tx/f3c21083ed1bca9ef0893fbd3efbd2aef4fd8796288cc8eab8376fd34cb53415))
+and the unclaimed rest of another plan was swept to the estate account
+([`6b82143b…`](https://stellar.expert/explorer/testnet/tx/6b82143b09b4b52b9e57571532a1c21c628275c16a541f39fb84d493686d2544)).
+
 Not tested by hand: contest and proposal replacement, trust destination, the "create trustline"
-button, a cancelled signature, switching account or network, small screens and keyboard navigation.
+button, a cancelled signature, switching account or network, other screens at small sizes and keyboard
+navigation.
 
 ## Not in this phase
 
-Heir kit and ZK proof, `sweep` from the interface, editing, closing, withdrawal, notifications and the
+Heir kit and proof generation in the browser, creating a private plan, editing, closing, withdrawal, notifications and the
 PDF report.

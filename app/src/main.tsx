@@ -1,18 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { amount, date, explain, hex, money, nextStep, paid, planId, short, stateNames, type Snapshot } from './domain';
+import { nativeToScVal } from '@stellar/stellar-sdk';
+import { amount, date, explain, hex, money, nextStep, paid, planId, short, stateNames, sweepBlock, type Snapshot } from './domain';
 import { addTrustline, address, assetInfo, configScVal, connect, contracts, depositArgs, hashArg, invoke, loadPlan, PendingTransaction, read, receipt, u64, validAccount, validateCreate, type CreateInput } from './chain';
+import { checkClaim, claimArgs, parseProof, type HeirProof } from './claim.ts';
 import { FinalTransactionError, readPending, type PendingRecord } from './transactions.ts';
 import logo from '../../site/assets/colofon.svg';
 import './style.css';
 
-type View = 'publico' | 'titular' | 'criar' | 'confirmar' | 'designar' | 'receber';
-const views: [View, string][] = [['publico', 'Consultar plano'], ['titular', 'Sou titular'], ['confirmar', 'Sou guardião'], ['receber', 'Receber pelo espólio']];
+const allViews = ['publico', 'titular', 'criar', 'confirmar', 'designar', 'parte', 'receber'] as const;
+type View = typeof allViews[number];
+const views: [View, string][] = [['publico', 'Consultar plano'], ['titular', 'Sou titular'], ['confirmar', 'Sou guardião'], ['parte', 'Sou herdeiro'], ['receber', 'Receber pelo espólio']];
 const txUrl = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
 function Tx({ hash }: { hash: string }) { return <a href={txUrl(hash)} target="_blank" rel="noreferrer">Ver transação {short(hash)} ↗</a>; }
 function App() {
   const initial = new URLSearchParams(location.hash.slice(1));
-  const [view, setView] = useState<View>((['publico', 'titular', 'criar', 'confirmar', 'designar', 'receber'].includes(initial.get('tela') || '') ? initial.get('tela') : 'publico') as View);
+  const [view, setView] = useState<View>(((allViews as readonly string[]).includes(initial.get('tela') || '') ? initial.get('tela') : 'publico') as View);
   const [id, setId] = useState(initial.get('plano') || '');
   const [data, setData] = useState<Snapshot | null>(null);
   const [wallet, setWallet] = useState('');
@@ -39,7 +42,7 @@ function App() {
     const listener = () => {
       const q = new URLSearchParams(location.hash.slice(1));
       const next = q.get('tela');
-      if (!next || !['publico', 'titular', 'criar', 'confirmar', 'designar', 'receber'].includes(next)) return;
+      if (!next || !(allViews as readonly string[]).includes(next)) return;
       setView(next as View);
       const n = q.get('plano') || '';
       setId(n);
@@ -83,7 +86,7 @@ function App() {
       if (pending.method === 'create_plan') {
         const newId = String(result.value); planId(newId);
         localStorage.setItem('colofon:created-plan', newId); setId(newId); navigate('titular', newId); await refresh(newId);
-      } else if (pending.planId || id) { const plan = pending.planId || id; setId(plan); const recoveredView: View = ({ check_in: 'titular', deposit: 'titular', confirm_death: 'confirmar', propose_estate: 'designar', approve_estate: 'designar', contest_estate: 'designar', claim_estate: 'receber' } as Record<string, View>)[pending.method] || 'publico'; navigate(recoveredView, plan); await refresh(plan); }
+      } else if (pending.planId || id) { const plan = pending.planId || id; setId(plan); const recoveredView: View = ({ check_in: 'titular', deposit: 'titular', confirm_death: 'confirmar', propose_estate: 'designar', approve_estate: 'designar', contest_estate: 'designar', claim_estate: 'receber', claim_zk: 'parte', sweep: 'receber' } as Record<string, View>)[pending.method] || 'publico'; navigate(recoveredView, plan); await refresh(plan); }
       setLastTx(result.hash); setMessage('Transação confirmada. Confira o saldo antes de continuar.');
       localStorage.removeItem('colofon:pending'); setPending(null);
     } catch (e) {
@@ -99,7 +102,7 @@ function App() {
     <div className="network">Stellar · Rede de testes <span>Use apenas ativos de teste.</span></div>
     <nav className="tabs" aria-label="Seu papel no plano">{views.map(([key, label]) => <button key={key} aria-current={view === key || (key === 'confirmar' && view === 'designar') ? 'page' : undefined} disabled={disabled} onClick={() => navigate(key)}>{label}</button>)}<button className="create-link" disabled={disabled} onClick={() => navigate('criar')}>Criar plano <span>↗</span></button></nav>
     <main id="conteudo">
-      <div className="page-heading"><p className="eyebrow">{view === 'publico' ? 'Registro público' : view === 'criar' ? 'Organizar em vida' : 'Acompanhar o plano'}</p><h1>{({ publico: 'Um plano, às claras.', titular: 'Seu plano está por aqui.', criar: 'Deixe tudo em ordem.', confirmar: 'Cuidar também é conferir.', designar: 'O destino, com cuidado.', receber: 'Receber pelo espólio.' })[view]}</h1><p className="intro">{({ publico: 'Consulte o estado e os registros de um plano. Não é preciso conectar uma carteira.', titular: 'Um sinal seu renova o prazo. Confira o cofre e mantenha seu plano em dia.', criar: 'Escolha o destino, as pessoas de confiança e os prazos do seu plano.', confirmar: 'Confira os prazos e as informações antes de confirmar o falecimento.', designar: 'Os guardiões conferem o documento e aprovam a mesma conta do espólio.', receber: 'Acompanhe a designação e confira quando os ativos podem ser recebidos.' })[view]}</p></div>
+      <div className="page-heading"><p className="eyebrow">{view === 'publico' ? 'Registro público' : view === 'criar' ? 'Organizar em vida' : 'Acompanhar o plano'}</p><h1>{({ publico: 'Um plano, às claras.', titular: 'Seu plano está por aqui.', criar: 'Deixe tudo em ordem.', confirmar: 'Cuidar também é conferir.', designar: 'O destino, com cuidado.', parte: 'Receber a minha parte.', receber: 'Receber pelo espólio.' })[view]}</h1><p className="intro">{({ publico: 'Consulte o estado e os registros de um plano. Não é preciso conectar uma carteira.', titular: 'Um sinal seu renova o prazo. Confira o cofre e mantenha seu plano em dia.', criar: 'Escolha o destino, as pessoas de confiança e os prazos do seu plano.', confirmar: 'Confira os prazos e as informações antes de confirmar o falecimento.', designar: 'Os guardiões conferem o documento e aprovam a mesma conta do espólio.', parte: 'Sua prova mostra que a parte é sua, sem revelar quem são os outros herdeiros.', receber: 'Acompanhe a designação e confira quando os ativos podem ser recebidos.' })[view]}</p></div>
       {view !== 'criar' && <form className="lookup" onSubmit={e => { e.preventDefault(); location.hash = new URLSearchParams({ tela: view, plano: id }).toString(); void refresh(); }}><label htmlFor="plan-id">Número do plano</label><div><input id="plan-id" inputMode="numeric" pattern="[1-9][0-9]*" required value={id} disabled={disabled} onChange={e => { setId(e.target.value); setData(null); ++request.current; }}/><button disabled={disabled}>{loading ? 'Consultando…' : 'Consultar plano'}</button></div></form>}
       <div aria-live="polite" aria-atomic="true">{message && <p className="notice">{message}</p>}{lastTx && <p className="transaction"><Tx hash={lastTx}/></p>}{error && <div className="notice error" role="alert"><p>{error}</p><details><summary>Detalhes técnicos</summary><pre>{details}</pre></details></div>}</div>
       {journalError && <p className="notice error" role="alert">{journalError}</p>}
@@ -110,6 +113,7 @@ function App() {
         : view === 'titular' ? <Owner key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction}/>
         : view === 'confirmar' ? <Guardian key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} designate={() => navigate('designar')}/>
         : view === 'designar' ? <Estate key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction}/>
+        : view === 'parte' ? <Heir key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} run={run} progress={setMessage}/>
         : <Receive key={data.id} data={data} disabled={disabled || !wallet} action={planAction}/>}
         {view !== 'publico' && <button className="text-button" disabled={disabled} onClick={() => navigate('publico')}>Ver página pública do plano ↗</button>}
         <p className="updated">Consulta de {new Date(data.at).toLocaleString('pt-BR')}. <button className="text-button" disabled={disabled} onClick={() => void refresh()}>Atualizar dados</button></p>
@@ -181,7 +185,60 @@ function Receive({ data: s, disabled, action }: Omit<ScreenProps, 'wallet'>) {
   const privateMode = s.plan.config.destination[0] === 'Heirs';
   const trust = s.plan.config.destination[0] === 'Trust';
   const canReceive = !!s.estate && s.status.state === 2 && !privateMode && s.vault.balance > 0n;
-  return <section className="section"><p className="eyebrow">Recebimento</p><h2>O valor segue ao destino registrado.</h2><p>Qualquer carteira pode pagar a taxa. Os ativos só vão para a conta registrada; a carteira que envia não pode escolher outro destino.</p><dl className="detail-list"><dt>Conta de destino</dt><dd className="identifier">{s.estate?.[0] || s.proposal?.account || 'Aguardando proposta dos guardiões'}</dd><dt>Valor disponível</dt><dd>{money(s.vault.balance, s.asset.decimals)} {s.asset.symbol}</dd></dl>{!trust && s.proposal && <><p className="identifier">Documento · {hex(s.proposal.doc_hash)}</p><label htmlFor="receive-document">Conferir uma cópia do documento</label><input id="receive-document" type="file" disabled={disabled} onChange={async e => { const version = ++fileVersion.current; setFileHash(''); setError(''); const f = e.target.files?.[0]; if (!f) return; if (f.size > 25 * 1024 * 1024) { setError('Escolha um documento de até 25 MB.'); return; } try { const digest = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))); if (version === fileVersion.current) setFileHash(digest); } catch { if (version === fileVersion.current) setError('Não foi possível ler o arquivo.'); } }}/>{fileHash && <p role="status">{fileHash === hex(s.proposal.doc_hash) ? '✓ O documento confere.' : 'O documento não confere com a proposta.'}</p>}{error && <p role="alert">{error}</p>}</>}{privateMode ? <p className="notice">Este é um plano de partes privadas. O recebimento e a transferência das partes não reclamadas serão disponibilizados na fase seguinte.</p> : <><p>{nextStep(s)}</p><button disabled={disabled || !canReceive} onClick={() => void action('claim_estate', [u64(s.id)], contracts.vault.contractId)}>{paid(s) ? 'Pagamento concluído' : trust ? 'Receber na conta do trust' : 'Receber no espólio'}</button></>}<p>Se a conta ainda não aceita o ativo, o responsável pela conta deve criar a trustline na carteira de destino antes do recebimento.</p></section>;
+  return <section className="section"><p className="eyebrow">Recebimento</p><h2>{privateMode ? 'O que sobrar segue ao espólio.' : 'O valor segue ao destino registrado.'}</h2><p>Qualquer carteira pode pagar a taxa. Os ativos só vão para a conta registrada; a carteira que envia não pode escolher outro destino.</p><dl className="detail-list"><dt>Conta de destino</dt><dd className="identifier">{s.estate?.[0] || s.proposal?.account || 'Aguardando proposta dos guardiões'}</dd><dt>{privateMode ? 'Ainda no cofre' : 'Valor disponível'}</dt><dd>{money(s.vault.balance, s.asset.decimals)} {s.asset.symbol}</dd></dl>{!trust && s.proposal && <><p className="identifier">Documento · {hex(s.proposal.doc_hash)}</p><label htmlFor="receive-document">Conferir uma cópia do documento</label><input id="receive-document" type="file" disabled={disabled} onChange={async e => { const version = ++fileVersion.current; setFileHash(''); setError(''); const f = e.target.files?.[0]; if (!f) return; if (f.size > 25 * 1024 * 1024) { setError('Escolha um documento de até 25 MB.'); return; } try { const digest = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))); if (version === fileVersion.current) setFileHash(digest); } catch { if (version === fileVersion.current) setError('Não foi possível ler o arquivo.'); } }}/>{fileHash && <p role="status">{fileHash === hex(s.proposal.doc_hash) ? '✓ O documento confere.' : 'O documento não confere com a proposta.'}</p>}{error && <p role="alert">{error}</p>}</>}{privateMode ? <Sweep data={s} disabled={disabled} action={action}/> : <><p>{nextStep(s)}</p><button disabled={disabled || !canReceive} onClick={() => void action('claim_estate', [u64(s.id)], contracts.vault.contractId)}>{paid(s) ? 'Pagamento concluído' : trust ? 'Receber na conta do trust' : 'Receber no espólio'}</button></>}<p>Se a conta ainda não aceita o ativo, o responsável pela conta deve criar a trustline na carteira de destino antes do recebimento.</p></section>;
+}
+function Sweep({ data: s, disabled, action }: Omit<ScreenProps, 'wallet'>) {
+  const block = sweepBlock(s);
+  return <><p>Este é um plano de partes privadas. Cada herdeiro recebe a própria parte com uma prova. Depois da janela, o que não foi recebido pode ser enviado de uma vez à conta do espólio.</p>
+    {s.vault.released && !s.vault.swept && <p>Já recebido pelos herdeiros: <strong>{money(s.vault.paid, s.asset.decimals)}</strong> de {money(s.vault.frozen, s.asset.decimals)} {s.asset.symbol}.</p>}
+    {block && <p className="notice">{block}</p>}
+    <button disabled={disabled || !!block} onClick={() => void action('sweep', [u64(s.id)], contracts.vault.contractId)}>Enviar o restante ao espólio</button>
+    {!block && <p>Depois deste envio, nenhum herdeiro poderá mais receber a parte.</p>}</>;
+}
+function Heir({ data: s, wallet, disabled, action, run, progress }: ScreenProps & { run: (f: () => Promise<void>) => Promise<void>; progress: (s: string) => void }) {
+  const [recipient, setRecipient] = useState(wallet);
+  const [proof, setProof] = useState<HeirProof | null>(null);
+  const [problem, setProblem] = useState('');
+  const [ready, setReady] = useState<bigint | null>(null);
+  const [needsTrust, setNeedsTrust] = useState(false);
+  const version = useRef(0);
+  useEffect(() => () => { ++version.current; }, []);
+  const [kind, root] = s.plan.config.destination;
+  if (kind !== 'Heirs') return <section className="section"><p className="eyebrow">Herdeiro</p><h2>Este plano não tem partes privadas.</h2><p>O valor segue para a conta do espólio ou do trust, que faz a divisão conforme o inventário.</p></section>;
+  const open = s.status.state === 2 && s.vault.released && !s.vault.swept;
+  const reset = () => { setReady(null); setNeedsTrust(false); };
+  async function files(e: React.ChangeEvent<HTMLInputElement>) {
+    const current = ++version.current; reset(); setProof(null); setProblem('');
+    const chosen = Array.from(e.target.files || []);
+    if (!chosen.length) return;
+    try {
+      if (chosen.length !== 2 || chosen.some(f => f.size > 64 * 1024)) throw new Error('Selecione juntos os dois arquivos: proof.json e public.json.');
+      const parsed = parseProof(await Promise.all(chosen.map(f => f.text())));
+      if (current === version.current) setProof(parsed);
+    } catch (error) { if (current === version.current) setProblem(explain(error)); }
+  }
+  async function check() {
+    reset();
+    if (!proof) throw new Error('Carregue os arquivos da prova.');
+    if (!validAccount(recipient) && !/^C[A-Z2-7]{55}$/.test(recipient)) throw new Error('Informe a conta que a prova paga.');
+    const value = checkClaim(proof, { id: s.id, root: root as bigint, frozen: s.vault.frozen, paid: s.vault.paid }, recipient);
+    if (await read<boolean>(contracts.vault.contractId, 'is_nullifier_used', [u64(s.id), nativeToScVal(proof.nullifier, { type: 'u256' })])) throw new Error('Esta parte já foi recebida.');
+    try { await read<bigint>(s.plan.config.asset, 'balance', [address(recipient)]); }
+    catch (e) { if (/#13\b/.test(String(e))) setNeedsTrust(true); throw e; }
+    setReady(value); progress('Prova conferida. Revise o valor e a conta antes de assinar.');
+  }
+  return <section className="section"><p className="eyebrow">Herdeiro</p><h2>A sua parte, só para a sua conta.</h2>
+    {!open && <p className="notice">{s.vault.swept ? 'O restante já foi enviado ao espólio. Não há mais partes a receber.' : 'O recebimento só abre depois que o plano é executado.'}</p>}
+    <label htmlFor="proof-files">Arquivos da prova: proof.json e public.json</label><input id="proof-files" type="file" multiple accept=".json,application/json" disabled={disabled || !open} onChange={e => void files(e)}/>
+    <p>A prova é gerada fora do app, com o seu kit. Não carregue aqui o kit nem o arquivo com o segredo.</p>
+    {proof && <p>Prova do plano nº {String(proof.planId)}, para uma parte de {(proof.bps / 100).toLocaleString('pt-BR')}%.</p>}
+    {problem && <p className="notice error" role="alert">{problem}</p>}
+    <label htmlFor="proof-recipient">Conta que a prova paga</label><input id="proof-recipient" className="identifier" value={recipient} disabled={disabled || !open} placeholder="G…" onChange={e => { setRecipient(e.target.value.trim()); reset(); }}/>
+    <p>Qualquer carteira pode assinar e pagar a taxa. O valor só vai para a conta acima.</p>
+    {needsTrust && <div className="notice"><p>Esta conta ainda não aceita {s.asset.symbol}.{s.asset.classic && <> Emissor: <span className="identifier">{s.asset.classic.issuer}</span></>}</p>{recipient === wallet && s.asset.classic ? <button type="button" disabled={disabled} onClick={() => void run(async () => { await addTrustline(wallet, s.asset.classic!.code, s.asset.classic!.issuer, progress); setNeedsTrust(false); progress('Trustline criada. Confira a prova novamente.'); })}>Criar trustline</button> : <p>O responsável pela conta precisa criar a trustline antes.</p>}</div>}
+    {ready === null ? <button disabled={disabled || !open || !proof || !recipient} onClick={() => void run(check)}>Conferir prova</button>
+      : <div className="review"><p>Você vai receber <strong>{money(ready, s.asset.decimals)} {s.asset.symbol}</strong> na conta <span className="identifier">{recipient}</span>.</p><p>Na rede pública ficam visíveis esta conta, a parte e o valor. Os outros herdeiros continuam ocultos.</p><button disabled={disabled || !wallet || !open} onClick={() => void action('claim_zk', claimArgs(recipient, proof!), contracts.vault.contractId)}>{wallet ? 'Receber minha parte' : 'Conecte a Freighter para assinar'}</button></div>}
+  </section>;
 }
 function Create({ wallet, disabled, run, call, progress, complete }: { wallet: string; disabled: boolean; run: (f: () => Promise<void>) => Promise<void>; call: (c: string, m: string, a: Parameters<typeof invoke>[3]) => ReturnType<typeof invoke>; progress: (s: string) => void; complete: (id: string) => Promise<void> }) {
   const [input, setInput] = useState<CreateInput>({ asset: '', value: '', guardians: [''], threshold: 1, inactivity: 90, grace: 30, challenge: 14, trust: '', mode: 'Designated' });
@@ -240,5 +297,5 @@ function History({ id }: { id: string }) {
   const names: Record<string, string> = { plan_created: 'Plano criado', deposited: 'Depósito no cofre', withdrawn: 'Saque do cofre', checked_in: 'Check-in realizado', grace_started: 'Carência aberta', death_confirmed: 'Falecimento confirmado por guardião', executed: 'Plano executado', released: 'Cofre liberado', estate_proposed: 'Conta do espólio proposta', estate_approved: 'Proposta aprovada por guardião', estate_contested: 'Proposta contestada', claimed_estate: 'Pagamento ao espólio', claimed_zk: 'Parte recebida', swept: 'Restante enviado ao espólio', revoked: 'Plano encerrado', plan_updated: 'Plano atualizado' };
   return <section className="section history"><p className="eyebrow">Registros da rede</p><h2>O caminho até aqui.</h2>{failed ? <p className="notice">O histórico está indisponível. O resumo acima foi consultado diretamente nos contratos; tente consultar o histórico novamente mais tarde.</p> : events === null ? <p role="status">Consultando o histórico…</p> : !events.length ? <p>Nenhum evento foi encontrado pelo indexador. Isso não significa que o plano não tenha histórico na rede.</p> : <ol>{events.map(e => <li key={e.id}><span className="event-date">{e.closed_at ? new Date(e.closed_at).toLocaleString('pt-BR') : `Ledger ${e.ledger}`}</span><div><h3>{names[e.name] || 'Evento do contrato'}</h3>{e.tx_hash && /^[a-f\d]{64}$/i.test(e.tx_hash) ? <Tx hash={e.tx_hash}/> : <a href={`https://stellar.expert/explorer/testnet/ledger/${e.ledger}`} target="_blank" rel="noreferrer">Ver ledger {e.ledger} ↗</a>}</div></li>)}</ol>}<p className="privacy">O histórico depende da cobertura do indexador e pode estar incompleto.</p></section>;
 }
-export { App, PlanSummary, Owner, Guardian, Estate, Receive, Create };
+export { App, PlanSummary, Owner, Guardian, Estate, Receive, Heir, Create };
 if (typeof document !== 'undefined') createRoot(document.getElementById('root')!).render(<App/>);
