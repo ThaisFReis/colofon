@@ -1,0 +1,15 @@
+Estate off-ramp on testnet (SEP-10 + SEP-24), 2026-12-04
+anchor: testanchor.stellar.org (Stellar's reference anchor)
+account: GA6LZF7U7FWR3GCMY4UQV2YNH7I6YXTAEAXBWDFWYF3C7QJJ3CXFUAZM (the designated estate account of the demos)
+
+The form was filled in the browser with test data. The script refused to pay at first,
+because the form asked for more than the amount requested; it resumed with --id and --max.
+
+authenticated with testanchor.stellar.org (SEP-10)
+status: pending_user_transfer_start
+payment sent to the anchor: 5d4972bb9a487f20982e991d51948c17d7231e5950a0294e308a931854c61d28
+status: completed
+{"id":"eb9aa668-a1e0-401d-872b-1ce37040c5e0","amount_in":"14.0000000","amount_out":"12.6","payment":"5d4972bb9a487f20982e991d51948c17d7231e5950a0294e308a931854c61d28"}
+
+Checked on Horizon: successful, ledger 6066058, native payment of 14 XLM with the anchor's id memo.
+The asset is testnet XLM and the USD payout is the test anchor's simulation: no real money moved.
