@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Keypair, scValToNative, StrKey } from '@stellar/stellar-sdk';
+import { configScVal, depositArgs, hashArg, validateCreate, type CreateInput } from '../src/config.ts';
+const owner = Keypair.random().publicKey();
+const guardian = Keypair.random().publicKey();
+const trust = Keypair.random().publicKey();
+const asset = StrKey.encodeContract(new Uint8Array(32).fill(1));
+const input = (): CreateInput => ({ asset, value: '1000,1234567', guardians: [guardian], threshold: 1, inactivity: 90, grace: 30, challenge: 14, trust: '', mode: 'Designated' });
+test('estate config serializes the exact contract fields and day-to-second conversion', () => {
+  const i = input(); validateCreate(i, owner);
+  const c = scValToNative(configScVal(i));
+  assert.deepEqual(c.destination, ['Designated']); assert.equal(c.asset, asset);
+  assert.deepEqual(c.guardians, [guardian]); assert.equal(c.threshold, 1);
+  assert.equal(c.inactivity_secs, 7776000n); assert.equal(c.grace_secs, 2592000n);
+  assert.equal(c.challenge_secs, 1209600n); assert.equal(c.claim_window_secs, 31536000n);
+  assert.deepEqual(Object.keys(c).sort(), ['asset', 'challenge_secs', 'claim_window_secs', 'destination', 'grace_secs', 'guardians', 'inactivity_secs', 'threshold']);
+});
+test('trust config fixes the intended recipient inside the destination enum', () => {
+  const i = { ...input(), mode: 'Trust' as const, trust };
+  validateCreate(i, owner); assert.deepEqual(scValToNative(configScVal(i)).destination, ['Trust', trust]);
+});
+test('invalid guardian sets, periods, thresholds and trust accounts cannot be created', () => {
+  for (const patch of [{ guardians: [] }, { guardians: [owner] }, { guardians: [guardian, guardian] }, { threshold: 2 }, { threshold: 0 }, { inactivity: 0 }, { grace: 1.5 }, { mode: 'Trust' as const, trust: 'invalid' }]) {
+    assert.throws(() => validateCreate({ ...input(), ...patch }, owner));
+  }
+});
+test('deposit preserves full u64 plan ID, exact i128 amount and source account', () => {
+  const args = depositArgs('18446744073709551615', owner, '1000,1234567', 7).map(scValToNative);
+  assert.deepEqual(args, [18446744073709551615n, owner, 10001234567n]);
+});
+test('document hashes are encoded as bytes, never strings or a document upload', () => {
+  const digest = new Uint8Array(32).fill(7);
+  assert.deepEqual(Array.from(scValToNative(hashArg(digest))), Array.from(digest));
+});

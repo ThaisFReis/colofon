@@ -10,8 +10,13 @@ const NOT_FOUND_CODES = new Set([202, 302]);
 type EstateProposal = { account: string; doc_hash: Uint8Array; approvals: string[]; ready_at: bigint };
 const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
 
-export function startApi(keeper: Keeper, port: number, corsOrigin = "*"): Server {
-  const server = createServer(async (req, res) => {
+type ApiRequest = { url?: string; method?: string };
+type ApiResponse = { writeHead(code: number, headers: Record<string, string>): unknown; end(body: string): unknown };
+
+// Export the same request handler used by the HTTP server so routes can be
+// verified without opening a socket or mutating the blockchain.
+export function createApiHandler(keeper: Keeper, corsOrigin = "*") {
+  return async (req: ApiRequest, res: ApiResponse) => {
     const send = (code: number, body: unknown) => {
       // Read-only and unauthenticated: a web app on another origin may read it.
       res.writeHead(code, { "content-type": "application/json", "access-control-allow-origin": corsOrigin });
@@ -38,9 +43,9 @@ export function startApi(keeper: Keeper, port: number, corsOrigin = "*"): Server
       }
       if (url.pathname === "/actions") return send(200, keeper.db.recentActions());
       if (parts[0] === "plans" && parts.length === 1) return send(200, keeper.db.allPlans());
-      if (parts[0] === "plans" && parts.length >= 2) {
+      if (parts[0] === "plans" && (parts.length === 2 || (parts.length === 3 && parts[2] === "events"))) {
         const id = Number(parts[1]);
-        if (!Number.isInteger(id) || id < 1) return send(400, { error: "invalid plan_id" });
+        if (!/^[1-9]\d*$/.test(parts[1]) || !Number.isSafeInteger(id) || id < 1) return send(400, { error: "invalid plan_id" });
         if (parts[2] === "events") return send(200, keeper.db.planEvents(id));
         const c = keeper.artifacts.current;
         const [status, plan, vault, estate, proposal] = await Promise.all([
@@ -65,7 +70,11 @@ export function startApi(keeper: Keeper, port: number, corsOrigin = "*"): Server
       if (err instanceof ContractError && NOT_FOUND_CODES.has(err.code)) return send(404, { error: "plan not found" });
       return send(502, { error: String((err as any)?.message ?? err) });
     }
-  });
+  };
+}
+
+export function startApi(keeper: Keeper, port: number, corsOrigin = "*"): Server {
+  const server = createServer(createApiHandler(keeper, corsOrigin));
   server.listen(port);
   return server;
 }

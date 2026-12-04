@@ -43,6 +43,13 @@ jobs:
           mkdir -p .artifacts/zk/heir_membership
           circom circuits/heir_membership/main.circom --wasm --prime bls12381 -o .artifacts/zk/heir_membership
       - run: npm test
+      - name: Web app (install, tests, screen rendering, build)
+        working-directory: app
+        run: |
+          npm ci
+          npm test
+          npm run test:ui
+          npm run build
 
   testnet:
     needs: test

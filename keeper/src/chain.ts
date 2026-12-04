@@ -66,6 +66,8 @@ export type ChainEvent = {
   name: string;
   planId: bigint | null;
   data: unknown;
+  txHash?: string;
+  closedAt?: string;
 };
 
 export class Chain {
@@ -165,6 +167,8 @@ export class Chain {
           name: String(topics[0]),
           planId: typeof topics[1] === "bigint" ? topics[1] : null,
           data: scValToNative(e.value),
+          txHash: e.txHash,
+          closedAt: e.ledgerClosedAt,
         };
       });
       return { events, cursor: res.cursor as string, latestLedger: res.latestLedger as number };
