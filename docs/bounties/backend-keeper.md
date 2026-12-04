@@ -15,8 +15,9 @@ The keeper is the reliable "anyone": it holds no power over funds, and more than
   plans from `plan_created`.
 - **Keeper:** reads on-chain state each cycle and calls `trigger.start_grace`, `trigger.execute`,
   `vault.sweep`, and `bump` (TTL/rent renewal) on the three contracts.
-- **Notifications:** logged once per occasion (owner close to the check-in deadline; guardians need
-  to confirm) — the hook for e-mail/WhatsApp.
+- **Notifications:** once per occasion (owner close to the check-in deadline; guardians need to
+  confirm), logged and optionally e-mailed over SMTP; a failed send is retried without mailing again
+  those who already got it.
 - **API:** `GET /health`, `/contracts`, `/actions`, `/plans`, `/plans/:id`, `/plans/:id/events`.
 
 Node 24 runs the TypeScript directly (no build); SQLite is Node's built-in `node:sqlite`; the only
@@ -66,7 +67,7 @@ on its own [`29e6edec…`](https://stellar.expert/explorer/testnet/tx/29e6edec37
 
 ## Tests
 
-`cd keeper && npm test` — 15 tests, no network: decision per state (deadline, warning, grace,
+`cd keeper && npm test` — 19 tests, no network: decision per state (deadline, warning, grace,
 threshold, invalid guardian), contract error extraction, backoff, no retry on contract errors,
 action idempotency, reprocessed events don't duplicate, WASM/ID changes in artifacts, broken
 artifacts file, and no resend after an accepted transaction.

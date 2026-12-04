@@ -12,6 +12,7 @@ import { Artifacts } from "./artifacts.ts";
 import { Chain, ContractError, u64 } from "./chain.ts";
 import { Db } from "./db.ts";
 import type { Log } from "./log.ts";
+import { message, recipients, type Contacts, type Send } from "./notify.ts";
 
 export const STATE_NAMES = ["Active", "Grace", "Executed", "Revoked"] as const;
 export type StateName = (typeof STATE_NAMES)[number];
@@ -84,7 +85,13 @@ export function sweepDue(config: PlanConfig, vault: VaultState, now: number): bo
   return vault.paid < vault.frozen && now >= Number(vault.released_at + config.claim_window_secs);
 }
 
-export type KeeperOptions = { bumpIntervalSecs: number; startLedger?: number; seedPlans: number[] };
+export type KeeperOptions = {
+  bumpIntervalSecs: number;
+  startLedger?: number;
+  seedPlans: number[];
+  /** E-mail for the notices; without it they are only logged. */
+  mail?: { send: Send; contacts: Contacts };
+};
 
 export class Keeper {
   lastTick?: { at: string; ms: number; plans: number; ledger?: number };
@@ -175,17 +182,37 @@ export class Keeper {
     }
     this.db.setPlanState(planId, d.state, closed);
 
-    if (d.notify) this.notifyOnce(planId, d);
+    if (d.notify) await this.notifyOnce(planId, d);
     if (d.action) await this.act(planId, d.action, d.marker!, c.trigger.contractId);
     if (!closed) await this.bump(planId, now);
   }
 
-  /** Notification (here, a structured log line) once per occasion. */
-  private notifyOnce(planId: number, d: Decision): void {
-    const key = `${planId}:notify:${d.notify}:${d.nextAt ?? d.state}`;
-    if (!this.db.claimAction(key, planId, `notify:${d.notify}`)) return;
-    this.log.info("notify", { plan_id: planId, kind: d.notify, reason: d.reason });
-    this.db.finishAction(key, "done");
+  /**
+   * Notification once per occasion: a log line, and e-mail when configured.
+   * Each recipient has its own key, so a failed send is retried next cycle
+   * without mailing again those who already got it.
+   */
+  private async notifyOnce(planId: number, d: Decision): Promise<void> {
+    const kind = d.notify!;
+    const base = `${planId}:notify:${kind}:${d.nextAt ?? d.state}`;
+    if (this.db.claimAction(base, planId, `notify:${kind}`)) {
+      this.log.info("notify", { plan_id: planId, kind, reason: d.reason });
+      this.db.finishAction(base, "done");
+    }
+    const mail = this.opts.mail;
+    if (!mail) return;
+    for (const [i, to] of recipients(mail.contacts, planId, kind).entries()) {
+      const key = `${base}:mail:${i}`;
+      if (!this.db.claimAction(key, planId, `mail:${kind}`)) continue;
+      try {
+        await mail.send({ to, ...message(kind, planId) });
+        this.db.finishAction(key, "done");
+        this.log.info("mail_sent", { plan_id: planId, kind, recipient: i });
+      } catch (err) {
+        this.db.finishAction(key, "failed", { error: String((err as any)?.message ?? err) });
+        this.log.error("mail_failed", { plan_id: planId, kind, recipient: i, error: String((err as any)?.message ?? err) });
+      }
+    }
   }
 
   private async act(planId: number, action: "start_grace" | "execute" | "sweep", marker: string, contractId: string): Promise<void> {

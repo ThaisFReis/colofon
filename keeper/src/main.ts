@@ -12,6 +12,7 @@ import { Chain } from "./chain.ts";
 import { Db } from "./db.ts";
 import { Keeper } from "./keeper.ts";
 import { startApi } from "./api.ts";
+import { loadContacts, smtpSender } from "./notify.ts";
 import { createLog } from "./log.ts";
 
 const env = process.env;
@@ -36,10 +37,15 @@ artifacts.watch();
 
 const chain = new Chain(rpcUrl, passphrase, keypair, log);
 const db = new Db(resolve(env.DB_PATH ?? "data/keeper.db"));
+// E-mail is optional and needs all three; contacts are read once, at start.
+const mail = env.SMTP_URL && env.SMTP_FROM && env.NOTIFY_CONTACTS
+  ? { send: smtpSender(env.SMTP_URL, env.SMTP_FROM), contacts: loadContacts(resolve(env.NOTIFY_CONTACTS)) }
+  : undefined;
 const keeper = new Keeper(artifacts, chain, db, log, {
   bumpIntervalSecs: Number(env.BUMP_INTERVAL_SECS ?? 86_400),
   startLedger: env.START_LEDGER ? Number(env.START_LEDGER) : undefined,
   seedPlans: (env.PLAN_IDS ?? "").split(",").filter(Boolean).map(Number),
+  mail,
 });
 
 const port = Number(env.PORT ?? 8787);

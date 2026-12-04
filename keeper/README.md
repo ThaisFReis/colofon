@@ -10,7 +10,7 @@ moving without any operator having power over the funds:
   ends with a majority of guardians, and `bump` on the three contracts once a day (this is where the
   code and instance rent is paid; see `docs/costs.md`).
 - **Alerts:** logs, once per occasion, when the owner is close to the check-in deadline and when the
-  guardians need to confirm (the hook point for email/WhatsApp).
+  guardians need to confirm, and e-mails them when SMTP is configured.
 - **API** (read only): `GET /health`, `/contracts`, `/actions`, `/plans`, `/plans/:id`,
   `/plans/:id/events`. `/plans/:id` includes `estate` (the account the Vault can pay, or `null`) and
   `estate_proposal`; an unknown plan is `404`, an unreachable RPC `502`; the heirs root is left out.
@@ -36,6 +36,7 @@ KEEPER_SECRET=S... npm start                      # secret from the environment/
 | `BUMP_INTERVAL_SECS` | `86400` | `bump` frequency per plan |
 | `PORT` | `8787` | API |
 | `CORS_ORIGIN` | `*` | Origin allowed to read the API from a browser |
+| `SMTP_URL` / `SMTP_FROM` / `NOTIFY_CONTACTS` | — | E-mail notices (all three or none). `smtps://user:pass@host:465`; the contacts file is `{"<plan id>": {"owner": "...", "guardians": ["..."]}}` |
 | `DB_PATH` | `data/keeper.db` | Local state (SQLite) |
 | `START_LEDGER` / `PLAN_IDS` | — | Where to start indexing / plans to follow even without an event |
 
@@ -89,7 +90,7 @@ heir plan where nobody claims, and the keeper calling `vault.sweep` once after t
 ## Tests
 
 ```bash
-npm test     # 15 tests, no network
+npm test     # 19 tests, no network
 ```
 
 Decision by state (deadline, warning, grace period, majority, invalid guardian), contract error
