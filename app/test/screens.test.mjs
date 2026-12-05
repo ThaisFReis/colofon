@@ -127,3 +127,10 @@ test('T8 renders the editable owner form in both languages with exact sub-day pe
     assert.doesNotMatch(text, /[ãõçáéíóúâêô]|\b(plano|cofre|titular|prazo|espólio|não|você|para)\b/i);
   } finally { setLang('pt'); }
 });
+test('a settled designation offers no forms, and an expired grace period is described in the past', () => {
+  const s = base(); s.status.state = 2; s.proposal = { account: 'GESTATE', doc_hash: new Uint8Array(32), approvals: ['GA', 'GB'], ready_at: 1n };
+  s.estate = ['GESTATE', new Uint8Array(32)];
+  const html = render(Estate, s, 'GA'); assert.match(html, /GESTATE/); assert.doesNotMatch(html, /document-file|estate-account|Contestar proposta/);
+  assert.match(render(Guardian, s, 'GA', { designate: action }), /Ver a designação/);
+  s.status.state = 1; s.status.grace_started = 1n; assert.match(render(Guardian, s, 'GA', { designate: action }), /carência terminou em/);
+});
