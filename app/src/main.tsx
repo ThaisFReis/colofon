@@ -17,7 +17,7 @@ type View = typeof allViews[number];
 const views = (): [View, string][] => [['publico', L('Consultar plano', 'Look up a plan')], ['titular', L('Sou titular', 'I am the owner')], ['confirmar', L('Sou guardião', 'I am a guardian')], ['parte', L('Sou herdeiro', 'I am an heir')], ['receber', L('Receber pelo espólio', 'Receive for the estate')]];
 // The site is bilingual too: English lives under `en/`.
 function siteUrl() {
-  const base = import.meta.env?.VITE_SITE_URL || './site/index.html';
+  const base = import.meta.env?.VITE_SITE_URL || '../index.html';
   return lang() === 'pt' ? base : base.replace(/\/?(index\.html)?$/, '/en/index.html');
 }
 const txUrl = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;

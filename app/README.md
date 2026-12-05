@@ -24,8 +24,8 @@ npm ci
 npm run dev -- --port 5173
 ```
 
-Open http://127.0.0.1:5173. The screen and plan number live in the URL fragment, for example
-`/#tela=publico&plano=1` (screens: `publico`, `titular`, `criar`, `confirmar`, `designar`,
+The landing page is at http://127.0.0.1:5173 and the app at http://127.0.0.1:5173/app/. The screen and plan number live in the URL fragment, for example
+`/app/#tela=publico&plano=1` (screens: `publico`, `titular`, `criar`, `confirmar`, `designar`,
 `parte`, `receber`). The app never asks for a private key.
 
 Contract IDs come from `../caatinga.artifacts.json` (testnet). Contract reads go through
@@ -58,8 +58,8 @@ keeper stored transaction hashes show only the ledger.
 - `VITE_RPC_URL`: **testnet** RPC, default `https://soroban-testnet.stellar.org`.
 - `VITE_KEEPER_API`: history API, default `/api`. If it is on another origin, the keeper must allow it
   (`CORS_ORIGIN`).
-- `VITE_SITE_URL`: landing page address. By default Vite serves a copy of `site/` under `/site/`, and
-  the build copies it to `dist/site/`.
+- `VITE_SITE_URL`: landing page address. By default it is `../index.html`: Vite serves `site/` at the
+  root, and the build writes it to `dist/` with the app in `dist/app/`. Publish the whole `dist/`.
 
 The `/api` proxy exists only in development; in production, proxy it or set `VITE_KEEPER_API`.
 

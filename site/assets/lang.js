@@ -6,7 +6,9 @@
   // Without storage a manual choice could not be remembered, so nothing is redirected.
   try { saved = localStorage.getItem(key); } catch { return; }
   const wanted = saved === 'pt' || saved === 'en' ? saved : (navigator.language || '').toLowerCase().startsWith('pt') ? 'pt' : 'en';
-  if (wanted !== page) {
+  // Only on arrival: links inside the site and the app already carry the reader's language.
+  const arriving = !document.referrer.startsWith(location.origin + '/');
+  if (arriving && wanted !== page) {
     const other = document.querySelector(`link[rel="alternate"][hreflang="${wanted === 'pt' ? 'pt-BR' : 'en'}"]`);
     if (other) location.replace(other.href + location.hash);
   }
