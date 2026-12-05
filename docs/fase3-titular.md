@@ -22,7 +22,7 @@ npm run test:ui
 npm run dev -- --port 5175
 ```
 
-The implementation was based on the locally available `origin/main` at `a0f6ddf` (includes PR #3). It does not incorporate the unmerged Caatinga-client branch (PR #4) or change that worktree. Dependencies were copied locally from the existing bilingual worktree; the package manifest and lockfile are unchanged.
+Initially based on `a0f6ddf` (PR #3), this branch was rebased onto `origin/main` at `1197285`, which includes PR #4 and the Caatinga client. The normal build, owner-rule tests and SSR checks passed again after the rebase. No other worktree was changed; the package manifest and lockfile are unchanged from the new base.
 
 Local checks:
 
