@@ -24,7 +24,7 @@ export async function read<T>(contract: string, method: string, args: xdr.ScVal[
 export async function assetInfo(asset: string) {
   const [symbol, decimals, name] = await Promise.all([read<string>(asset, 'symbol'), read<number>(asset, 'decimals'), read<string>(asset, 'name')]);
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) throw new AppError(L('Precisão do ativo não suportada.', 'Unsupported asset precision.'));
-  return { symbol, decimals, classic: classicAsset(name) };
+  return { symbol: name === 'native' ? 'XLM' : symbol, decimals, classic: classicAsset(name) };
 }
 export async function loadPlan(id: string): Promise<Snapshot> {
   const key = planId(id);

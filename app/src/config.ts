@@ -5,11 +5,21 @@ export const u64 = (n: bigint | string) => nativeToScVal(BigInt(n), { type: 'u64
 export const address = (s: string) => new Address(s).toScVal();
 export function validAccount(s: string) { return StrKey.isValidEd25519PublicKey(s); }
 export type CreateInput = { asset: string; value: string; guardians: string[]; threshold: number; inactivity: number; grace: number; challenge: number; trust: string; mode: 'Designated' | 'Trust' };
+/** The same rules, one per field group, so the form can show them while the person types. */
+export function guardiansIssue(guardians: string[], wallet: string): string | null {
+  if (guardians.length && guardians.length <= 10 && guardians.every(g => validAccount(g) && g !== wallet) && new Set(guardians).size === guardians.length) return null;
+  return L('Escolha de 1 a 10 guardiões diferentes, com endereços válidos e diferentes do titular.', 'Choose 1 to 10 distinct guardians, with valid addresses other than the owner.');
+}
+export function quorumIssue(threshold: number, total: number): string | null {
+  return Number.isInteger(threshold) && threshold >= 1 && threshold <= total ? null : L('O quórum precisa estar entre 1 e o total de guardiões.', 'The quorum must be between 1 and the number of guardians.');
+}
+export function periodsIssue(days: number[]): string | null {
+  return days.every(d => Number.isInteger(d) && d >= 1 && d <= 3650) ? null : L('Escolha prazos inteiros entre 1 e 3.650 dias.', 'Choose whole periods between 1 and 3,650 days.');
+}
 export function validateCreate(input: CreateInput, wallet: string) {
   if (!StrKey.isValidContract(input.asset)) throw new AppError(L('Informe o endereço de contrato do ativo de teste.', 'Enter the contract address of the test asset.'));
-  if (!input.guardians.length || input.guardians.length > 10 || input.guardians.some(g => !validAccount(g) || g === wallet) || new Set(input.guardians).size !== input.guardians.length) throw new AppError(L('Escolha de 1 a 10 guardiões diferentes, com endereços válidos e diferentes do titular.', 'Choose 1 to 10 distinct guardians, with valid addresses other than the owner.'));
-  if (!Number.isInteger(input.threshold) || input.threshold < 1 || input.threshold > input.guardians.length) throw new AppError(L('O quórum precisa estar entre 1 e o total de guardiões.', 'The quorum must be between 1 and the number of guardians.'));
-  for (const days of [input.inactivity, input.grace, input.challenge]) if (!Number.isInteger(days) || days < 1 || days > 3650) throw new AppError(L('Escolha prazos inteiros entre 1 e 3.650 dias.', 'Choose whole periods between 1 and 3,650 days.'));
+  const issue = guardiansIssue(input.guardians, wallet) || quorumIssue(input.threshold, input.guardians.length) || periodsIssue([input.inactivity, input.grace, input.challenge]);
+  if (issue) throw new AppError(issue);
   if (input.mode === 'Trust' && !validAccount(input.trust)) throw new AppError(L('Informe a conta pública do trust.', 'Enter the public account of the trust.'));
 }
 export function configScVal(input: CreateInput): xdr.ScVal {

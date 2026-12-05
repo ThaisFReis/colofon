@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Keypair, scValToNative, StrKey } from '@stellar/stellar-sdk';
-import { configScVal, depositArgs, hashArg, validateCreate, type CreateInput } from '../src/config.ts';
+import { guardiansIssue, periodsIssue, quorumIssue, configScVal, depositArgs, hashArg, validateCreate, type CreateInput } from '../src/config.ts';
 const owner = Keypair.random().publicKey();
 const guardian = Keypair.random().publicKey();
 const trust = Keypair.random().publicKey();
@@ -32,4 +32,9 @@ test('deposit preserves full u64 plan ID, exact i128 amount and source account',
 test('document hashes are encoded as bytes, never strings or a document upload', () => {
   const digest = new Uint8Array(32).fill(7);
   assert.deepEqual(Array.from(scValToNative(hashArg(digest))), Array.from(digest));
+});
+test('field checks flag impossible values before anything is submitted', () => {
+  assert.ok(periodsIssue([90, -5, 14])); assert.equal(periodsIssue([90, 30, 14]), null);
+  assert.ok(quorumIssue(5, 1)); assert.equal(quorumIssue(1, 1), null);
+  assert.ok(guardiansIssue(['GABC'], owner)); assert.equal(guardiansIssue([guardian], owner), null);
 });
