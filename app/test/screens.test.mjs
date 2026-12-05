@@ -134,3 +134,8 @@ test('a settled designation offers no forms, and an expired grace period is desc
   assert.match(render(Guardian, s, 'GA', { designate: action }), /Ver a designação/);
   s.status.state = 1; s.status.grace_started = 1n; assert.match(render(Guardian, s, 'GA', { designate: action }), /carência terminou em/);
 });
+test('a fully paid private plan shows the closing message and no claim form', () => {
+  const s = base(); s.status.state = 2; s.plan.config.destination = ['Heirs', 1n]; s.vault.released = true; s.vault.frozen = 100n; s.vault.paid = 100n; s.vault.balance = 0n;
+  const html = render(Heir, s, '', { run: action, progress: action });
+  assert.match(html, /Não há mais partes/); assert.doesNotMatch(html, /proof-files/);
+});
