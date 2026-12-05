@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { PlanSummary, Owner, Guardian, Estate, Receive, Heir, Create, setLang } from '../.qa/main.js';
+import { VaultManage, EditPlan, ClosePlan, OwnerLinks, PlanSummary, Owner, Guardian, Estate, Receive, Heir, Create, setLang } from '../.qa/main.js';
 const base = () => ({ id: '12', plan: { owner: 'GOWNER', config: { asset: 'CASSET', destination: ['Designated'], guardians: ['GA', 'GB', 'GC'], threshold: 2, inactivity_secs: 7776000n, grace_secs: 2592000n, challenge_secs: 1209600n, claim_window_secs: 31536000n } }, status: { state: 0, last_check_in: 1796342400n, grace_started: 1796342400n, confirmations: [] }, vault: { balance: 10000000000n, frozen: 0n, paid: 0n, released: false, released_at: 0n, swept: false }, proposal: null, estate: null, asset: { symbol: 'TUSDC', decimals: 7 }, at: 1796342400000 });
 const action = async () => { throw new Error('SSR must not send a transaction'); };
 const render = (Screen, data, wallet = '', extras = {}) => renderToStaticMarkup(createElement(Screen, { data, wallet, disabled: false, action, ...extras }));
@@ -74,5 +74,56 @@ test('every screen renders in English with no Portuguese left behind', () => {
     const text = html.join(' ').replace(/<[^>]*>/g, ' ');
     assert.match(text, /two signatures/);
     assert.doesNotMatch(text, /[ãõçáéíóúâêô]|\b(plano|conta|cofre|herdeiros?|titular|prazo|espólio|não|você|de|da|com|para|que)\b/i);
+  } finally { setLang('pt'); }
+});
+
+
+test('T7 shows deposit and withdrawal, fixes the destination and permits withdrawal after revocation', () => {
+  const s = base(); const active = render(VaultManage, s, 'GOWNER');
+  assert.match(active, /Depositar/); assert.match(active, /Sacar/); assert.match(active, /GOWNER/);
+  s.status.state = 3; const closed = render(VaultManage, s, 'GOWNER');
+  assert.match(closed, /O cofre paga à conta do titular/);
+  assert.match(closed, /Sacar para minha conta/);
+  assert.doesNotMatch(closed, /name="destination"/);
+  assert.match(render(VaultManage, s, 'OTHER'), /não é titular/);
+});
+test('T8 denies non-owners and inactive plans, with the asset immutable', () => {
+  const s = base(); assert.match(render(EditPlan, s, 'OTHER'), /não é titular/);
+  assert.doesNotMatch(render(EditPlan, s, 'OTHER'), /<form/);
+  s.status.state = 1; assert.match(render(EditPlan, s, 'GOWNER'), /só pode ser editado enquanto estiver ativo/);
+});
+test('T9 asks for a typed word and closure and withdrawal stay separate', () => {
+  const s = base(); const html = render(ClosePlan, s, 'GOWNER', { withdraw: action });
+  assert.match(html, /ENCERRAR/); assert.match(html, /class="danger" disabled=""/);
+  assert.match(html, /operações separadas/);
+  s.status.state = 3; const closed = render(ClosePlan, s, 'GOWNER', { withdraw: action });
+  assert.match(closed, /Sacar saldo do cofre/); assert.doesNotMatch(closed, /close-word/);
+});
+test('owner navigation offers withdrawal on a revoked plan while edit and closure are disabled', () => {
+  const s = base(); s.status.state = 3;
+  const html = render(OwnerLinks, s, '', { navigate: action });
+  assert.match(html, /<button class="secondary">Depositar e sacar/);
+  assert.match(html, /<button class="secondary" disabled="">Editar plano/);
+});
+test('the new owner screens have English copy including locked and closed states', () => {
+  setLang('en'); try {
+    const s = base(); const html = [render(VaultManage, s, 'GOWNER'), render(EditPlan, s, 'OTHER'), render(ClosePlan, s, 'GOWNER', { withdraw: action })];
+    s.status.state = 3; html.push(render(ClosePlan, s, 'GOWNER', { withdraw: action }));
+    const text = html.join(' ').replace(/<[^>]*>/g, ' ');
+    assert.match(text, /CLOSE/); assert.doesNotMatch(text, /[ãõçáéíóúâêô]|\b(plano|cofre|titular|prazo|espólio|não|você|para)\b/i);
+  } finally { setLang('pt'); }
+});
+
+test('T8 renders the editable owner form in both languages with exact sub-day periods', () => {
+  const s = base(); s.plan.config.inactivity_secs = 91n; s.plan.config.grace_secs = 120n;
+  const html = render(EditPlan, s, 'GOWNER');
+  assert.match(html, /Revisar alterações/); assert.match(html, /value="91"/); assert.match(html, /Ativo fixo/);
+  assert.doesNotMatch(html, /id="asset"/);
+  s.plan.config.destination = ['Heirs', 123n];
+  assert.match(render(EditPlan, s, 'GOWNER'), /Gerei e entreguei|Nova raiz pública/);
+  setLang('en'); try {
+    const text = render(EditPlan, s, 'GOWNER').replace(/<[^>]*>/g, ' ');
+    assert.match(text, /Review changes/); assert.match(text, /New public list root/);
+    assert.doesNotMatch(text, /[ãõçáéíóúâêô]|\b(plano|cofre|titular|prazo|espólio|não|você|para)\b/i);
   } finally { setLang('pt'); }
 });

@@ -1,5 +1,5 @@
 import { Address, nativeToScVal, xdr, StrKey } from '@stellar/stellar-sdk';
-import { amount } from './domain.ts';
+import { amount, type Config } from './domain.ts';
 import { AppError, L } from './i18n.ts';
 export const u64 = (n: bigint | string) => nativeToScVal(BigInt(n), { type: 'u64' });
 export const address = (s: string) => new Address(s).toScVal();
@@ -13,10 +13,25 @@ export function validateCreate(input: CreateInput, wallet: string) {
   if (input.mode === 'Trust' && !validAccount(input.trust)) throw new AppError(L('Informe a conta pública do trust.', 'Enter the public account of the trust.'));
 }
 export function configScVal(input: CreateInput): xdr.ScVal {
+  return planConfigScVal({
+    asset: input.asset, destination: input.mode === 'Trust' ? ['Trust', input.trust] : ['Designated'],
+    guardians: input.guardians, threshold: input.threshold,
+    inactivity_secs: BigInt(input.inactivity) * 86400n, grace_secs: BigInt(input.grace) * 86400n,
+    challenge_secs: BigInt(input.challenge) * 86400n, claim_window_secs: 31536000n,
+  });
+}
+/** Shared encoding for create and edit. Preserve private roots and exact seconds. */
+export function planConfigScVal(config: Config): xdr.ScVal {
+  const [mode, value] = config.destination;
+  if (!['Designated', 'Trust', 'Heirs'].includes(mode)) throw new AppError(L('Destino do plano não reconhecido.', 'Unrecognized plan destination.'));
+  const destination: xdr.ScVal[] = [xdr.ScVal.scvSymbol(mode)];
+  if (mode === 'Trust') destination.push(address(String(value)));
+  if (mode === 'Heirs') destination.push(nativeToScVal(BigInt(String(value)), { type: 'u256' }));
   const values: Record<string, xdr.ScVal> = {
-    asset: address(input.asset), destination: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(input.mode), ...(input.mode === 'Trust' ? [address(input.trust)] : [])]),
-    guardians: xdr.ScVal.scvVec(input.guardians.map(address)), threshold: nativeToScVal(input.threshold, { type: 'u32' }),
-    inactivity_secs: u64(BigInt(input.inactivity) * 86400n), grace_secs: u64(BigInt(input.grace) * 86400n), challenge_secs: u64(BigInt(input.challenge) * 86400n), claim_window_secs: u64(31536000n)
+    asset: address(config.asset), destination: xdr.ScVal.scvVec(destination),
+    guardians: xdr.ScVal.scvVec(config.guardians.map(address)), threshold: nativeToScVal(config.threshold, { type: 'u32' }),
+    inactivity_secs: u64(config.inactivity_secs), grace_secs: u64(config.grace_secs),
+    challenge_secs: u64(config.challenge_secs), claim_window_secs: u64(config.claim_window_secs),
   };
   return xdr.ScVal.scvMap(Object.keys(values).sort().map(key => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val: values[key] })));
 }
