@@ -103,6 +103,7 @@ export const errors: Record<number, [pt: string, en: string]> = {
   207: ['Confira o número de confirmações.', 'Check the number of confirmations.'],
   208: ['Os prazos precisam ser positivos.', 'Periods must be positive.'],
   209: ['O plano só pode ser editado enquanto estiver ativo.', 'The plan can only be edited while it is active.'],
+  210: ['O ativo do plano não pode ser alterado.', 'The plan asset cannot be changed.'],
   302: ['Este plano não existe nesta rede.', 'This plan does not exist on this network.'],
   304: ['O estado do plano mudou. Atualize a consulta.', 'The plan state has changed. Refresh.'],
   305: ['Ainda não chegou a hora. Confira o prazo do plano.', 'It is not time yet. Check the plan deadline.'],

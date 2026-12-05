@@ -3,3 +3,13 @@
 @media(max-width:650px){.mast{gap:12px}.edition{display:none}.brand{font-size:34px}.brand img{width:30px;height:30px}.wallet{padding:10px;font-size:12px}.network span{display:block;margin:0}.tabs{column-gap:20px;row-gap:0}.tabs button{padding:12px 0}.tabs .create-link{margin:0}main{padding-top:40px}.summary-panel{padding:25px 20px}.facts{gap:24px 18px}dd{font-size:20px}.steps li{flex-direction:column;align-items:flex-start;font-size:12px;gap:10px}.owner-check{flex-direction:column;align-items:flex-start;gap:20px}.day-number{border-right:0}.periods{grid-template-columns:1fr}.lookup>div,.inline{flex-wrap:wrap}.lookup button{flex:1}.lookup input{flex-basis:150px}.history li{grid-template-columns:1fr;gap:8px}.notice button{margin-left:0}.review{padding:24px}.deposit{padding:22px}.section{padding-top:35px}footer{flex-wrap:wrap;gap:10px 20px}footer p{margin:0}footer a{margin-left:0}h1{font-size:46px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 .grace-number{color:#a24a2a}
+/* Owner tools reuse the existing editorial palette and form rhythm. */
+.owner-links{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:28px 0}
+.close-link{color:#a24a2a;margin-left:auto}.close-link:hover:enabled{color:#83371d}
+.owner-screen form>button{margin-top:22px}.owner-screen form>input{max-width:680px;display:block}
+.vault-tabs{display:flex;gap:10px;margin:28px 0}.vault-tabs [aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}
+.owner-screen select{display:block;width:100%;margin-top:8px;border:1px solid #b4aca0;border-radius:3px;padding:11px;background:#fffdf9;font:inherit;color:inherit}
+.owner-screen select:focus-visible{outline:3px solid var(--teal);outline-offset:4px}
+.review-periods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0}.review-periods dd{font-size:18px}
+.back-owner{display:block;margin:28px 0 12px}.owner-screen .review ul{padding-left:20px;overflow-wrap:anywhere}
+@media(max-width:650px){.owner-links{align-items:stretch}.owner-links button{flex:1 1 160px}.close-link{margin-left:0}.review-periods{grid-template-columns:1fr}}
