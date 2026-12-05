@@ -36,6 +36,8 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: keeper
+      - run: npm ci
+        working-directory: tools/prove
       # Only the witness generator is needed by the tests. No ceremony runs here,
       # so the committed verification key and proof fixtures stay as they are.
       - name: Compile the circuit

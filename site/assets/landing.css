@@ -396,3 +396,20 @@ footer small { margin-right: auto; color: var(--muted) }
     animation: none;
   }
 }
+
+/* Entry points into the app */
+.guide-actions { display: flex; flex-wrap: wrap; gap: 12px }
+.hero-actions { margin-top: 24px }
+.hero-actions a { display: inline-block; margin: 0 6px 12px }
+.mast-links a { white-space: nowrap }
+@media (max-width: 1180px) { .mast-links { gap: 14px; font-size: 14px } }
+@media (max-width: 1060px) { .mast-links { gap: 10px; font-size: 13px } }
+@media (max-width: 650px) { .hero-actions a { margin-inline: 0 12px } }
+.hero-actions a, .guide-actions a { border: 1px solid currentColor; border-radius: 4px; padding: 11px 20px; font-size: 15px; font-weight: 550; text-decoration: none }
+.hero-actions a { color: var(--paper) }
+.hero-actions a.primary { background: var(--paper); border-color: var(--paper); color: #174e56 }
+.hero-actions a:focus-visible { outline-color: var(--paper) }
+.hero-note { margin-top: 2px; font-size: 13px; color: var(--paper) }
+.guide-actions { padding-block: 0 24px }
+.guide-actions a { color: var(--teal) }
+.guide-actions a.primary { background: var(--teal); border-color: var(--teal); color: var(--paper) }
