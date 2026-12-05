@@ -9,7 +9,7 @@
     "build": "ctg build verifier && ctg build registry && ctg build vault && ctg build trigger",
     "deploy": "ctg deploy --network testnet --source ${CAATINGA_SOURCE:-heranca-titular}",
     "doctor": "ctg doctor",
-    "test": "ctg build verifier && cargo test --manifest-path contracts/verifier/Cargo.toml && cargo test --manifest-path contracts/vault/Cargo.toml && cargo test --manifest-path contracts/trigger/Cargo.toml && cargo build --release --manifest-path tools/heir-tree/Cargo.toml && cargo test --release --manifest-path tools/heir-tree/Cargo.toml && node --test tools/seal/seal.test.mjs && scripts/test-circuit.sh && (cd keeper && npm test)",
+    "test": "ctg build verifier && cargo test --manifest-path contracts/verifier/Cargo.toml && cargo test --manifest-path contracts/vault/Cargo.toml && cargo test --manifest-path contracts/trigger/Cargo.toml && cargo build --release --manifest-path tools/heir-tree/Cargo.toml && cargo test --release --manifest-path tools/heir-tree/Cargo.toml && node --test tools/seal/seal.test.mjs && node --test tools/prove/prove.test.mjs && scripts/test-circuit.sh && (cd keeper && npm test)",
     "wire": "ctg wire --network testnet --source ${CAATINGA_SOURCE:-heranca-titular}",
     "status": "ctg status --network testnet --strict",
     "demo": "scripts/e2e-zk.sh",

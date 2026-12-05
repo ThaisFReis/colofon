@@ -66,6 +66,11 @@ go through `ctg wire` (`postDeploy`), checked by three `postDeployRead`. See `ca
   `start_grace`, `execute` and `bump` on schedule, with retries and idempotency, and keeps running
   during a `ctg upgrade`. See [`keeper/README.md`](keeper/README.md).
 
+### Generating an heir's proof
+
+An heir turns their kit into the two files the app takes, on their own computer:
+`node tools/prove/prove.mjs <kit> --out my-proof`. See [`tools/prove/README.md`](tools/prove/README.md).
+
 ### Handing the list to the executor
 
 ```bash
