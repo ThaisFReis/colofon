@@ -181,9 +181,9 @@ function App() {
         : view === 'cofre' ? <VaultManage key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction}/>
         : view === 'editar' ? <EditPlan key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction}/>
         : view === 'encerrar' ? <ClosePlan key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} withdraw={() => navigate('cofre')}/>
-        : view === 'confirmar' ? <Guardian key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} designate={() => navigate('designar')}/>
+        : view === 'confirmar' ? <><RoleGuide role="guardian" data={data}/><Guardian key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} designate={() => navigate('designar')}/></>
         : view === 'designar' ? <Estate key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction}/>
-        : view === 'parte' ? <><ReportDeath planId={data.id}/><Heir key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} run={run} progress={setMessage}/></>
+        : view === 'parte' ? <><RoleGuide role="heir" data={data}/><ReportDeath planId={data.id}/><Heir key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} run={run} progress={setMessage}/></>
         : <Receive key={data.id} data={data} disabled={disabled || !wallet} action={planAction}/>}
         {view === 'titular' && wallet && wallet === data.plan.owner && <NoticeContact planId={data.id} wallet={wallet} role="owner"/>}
         {view === 'confirmar' && wallet && data.plan.config.guardians.includes(wallet) && <NoticeContact planId={data.id} wallet={wallet} role="guardian"/>}
@@ -229,6 +229,24 @@ function Owner({ data: s, wallet, disabled, action, navigate }: ScreenProps & { 
       <OwnerLinks data={s} disabled={disabled} navigate={navigate}/>
       <div className="delivery"><h3>{L('Instruções para quem fica', 'Instructions for those who stay')}</h3><p>{L('Cite no testamento apenas o número do plano, a rede e o contrato público. Revise a referência com seu advogado.', 'In your will, cite only the plan number, the network and the public contract. Review the reference with your lawyer.')}</p><blockquote>{L(`Plano nº ${s.id} do protocolo Colofon, na rede de testes da Stellar. Registro:`, `Plan no. ${s.id} of the Colofon protocol, on the Stellar testnet. Registry:`)} <span className="identifier">{contracts.registry.contractId}</span>.</blockquote><p>{L('Entregue o link público aos guardiões e ao inventariante. Não inclua chaves ou segredos no testamento.', 'Give the public link to the guardians and the executor. Do not put keys or secrets in your will.')}</p><a href={'#' + new URLSearchParams({ tela: 'publico', plano: s.id }).toString()}>{L('Abrir referência pública ↗', 'Open public reference ↗')}</a></div>
     </section>;
+}
+/** What this role does and when, in order, with the step the plan is at highlighted. */
+function RoleGuide({ role, data: s }: { role: 'guardian' | 'heir'; data: Snapshot }) {
+  const n = s.plan.config.threshold;
+  const estate = s.plan.config.destination[0] !== 'Heirs';
+  const state = s.status.state;
+  const steps: [string, string][] = role === 'guardian' ? [
+    [L('Agora, com o titular vivo', 'Now, while the owner is alive'), L('Nada a fazer. Guarde o número do plano e mantenha o acesso à sua carteira. Você não movimenta o dinheiro.', 'Nothing to do. Keep the plan number and access to your wallet. You do not move the money.')],
+    [L('Se o titular parar de dar sinal de vida', 'If the owner stops checking in'), L('Passado o prazo de inatividade, abre-se o prazo de espera (qualquer pessoa pode abri-lo). Só então a confirmação do falecimento fica disponível.', 'After the inactivity period, the grace period opens (anyone can open it). Only then can the death be confirmed.')],
+    [L('Durante o prazo de espera', 'During the grace period'), L(`Em um computador, conecte sua carteira e confirme o falecimento só se tiver certeza. São necessárias ${n} confirmação(ões) de guardiões.`, `On a computer, connect your wallet and confirm the death only if you are certain. ${n} guardian confirmation(s) are needed.`)],
+    [L('Depois da liberação', 'After release'), estate ? L('Os guardiões propõem e aprovam a conta do espólio (botão "Ver a designação"). Passado o prazo de contestação, o valor segue para ela.', 'The guardians propose and approve the estate account ("View the designation" button). After the challenge period, the funds go to it.') : L('O cofre paga ao destino registrado; os guardiões não têm mais nada a fazer.', 'The vault pays the registered destination; the guardians have nothing more to do.')],
+  ] : [
+    [L('Agora, com o titular vivo', 'Now, while the owner is alive'), L('Nada a fazer no app. Peça a quem criou o plano o número dele e, se o plano for privado, o seu kit. Envie a ele o endereço da sua carteira.', 'Nothing to do in the app. Ask whoever created the plan for its number and, if it is private, your kit. Send them your wallet address.')],
+    [L('Se o titular falecer', 'If the owner dies'), L('Os guardiões confirmam o falecimento durante o prazo de espera. Você não precisa fazer nada nesta fase.', 'The guardians confirm the death during the grace period. You do not need to do anything in this phase.')],
+    [L('Depois da liberação', 'After release'), estate ? L('O valor segue para a conta do espólio, que divide conforme o inventário. Você não recebe por este app: converse com o inventariante.', 'The funds go to the estate account, which divides them through probate. You do not claim through this app: talk to the executor.') : L('Em um computador, gere a sua prova com o kit (passo a passo abaixo), carregue os dois arquivos e assine. O valor chega à conta que a prova indica.', 'On a computer, generate your proof with the kit (steps below), load the two files and sign. The funds arrive at the account the proof names.')],
+  ];
+  const current = role === 'guardian' ? (state === 0 ? 0 : state === 1 ? 2 : 3) : (state === 0 ? 0 : state === 1 ? 1 : 2);
+  return <section className="role-guide" aria-label={L('O que faz este papel', 'What this role does')}><p className="eyebrow">{role === 'guardian' ? L('Seu papel como guardião', 'Your role as guardian') : L('Seu papel como herdeiro', 'Your role as heir')}</p><ol>{steps.map(([title, text], i) => <li key={i} aria-current={i === current ? 'step' : undefined}><strong>{title}{i === current ? ` · ${L('você está aqui', 'you are here')}` : ''}</strong><span>{text}</span></li>)}</ol></section>;
 }
 function Guardian({ data: s, wallet, disabled, action, designate }: ScreenProps & { designate: () => void }) {
   const [checks, setChecks] = useState([false, false, false]); const [typed, setTyped] = useState('');

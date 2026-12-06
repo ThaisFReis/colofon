@@ -46,3 +46,5 @@ main.login{width:89%;max-width:1280px;min-height:calc(100svh - 188px);display:gr
 @media(max-width:400px){.login-back{display:none}.login-mast .lang{margin-left:auto}.login-story h1{font-size:52px}.login-wallets{font-size:10px}}
 .field-error { color: #9b2c1c; margin: 4px 0 0; font-size: .92rem; }
 .why { margin: 6px 0 0; font-size: .92rem; color: #5b574c; }
+
+.role-guide{border:1px solid var(--line);background:#fffdf9;padding:24px 28px;margin:28px 0 8px}.role-guide .eyebrow{margin-bottom:14px}.role-guide ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}.role-guide li{display:grid;gap:3px;padding-left:16px;border-left:3px solid var(--line);color:#6e675d}.role-guide li strong{color:#45403a;font-weight:600;font-size:15px}.role-guide li span{font-size:15px;max-width:75ch}.role-guide li[aria-current]{border-left-color:var(--teal);color:#45403a}.role-guide li[aria-current] strong{color:var(--teal)}
