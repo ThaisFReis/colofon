@@ -39,7 +39,7 @@ test("the owner proves the wallet and the mailbox, then gets the report", async 
   assert.deepEqual(keeper.db.contactStatus(1), [{ role: "owner", address: owner.publicKey(), verified: false }]);
   confirmContact(keeper, 1, { address: owner.publicKey(), code: codeOf(sent) }, NOW + 5);
   await reportDeath(keeper, 1, NOW + 10);
-  assert.match(sent.at(-1)!.text, /faça o check-in/);
+  assert.match(sent.at(-1)!.text, /sinal de vida/);
   assert.equal(sent.at(-1)!.to, "dono@example.com");
 });
 

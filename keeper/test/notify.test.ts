@@ -41,7 +41,7 @@ test("notify: sends one message with the notice", async () => {
   assert.ok(f.lines.includes("RCPT TO:<owner@example.org>"));
   assert.ok(f.lines.some((l) => l === "Subject: Colofon: check-in, plan 3"));
   const body = f.lines.slice(f.lines.indexOf("") + 1, f.lines.indexOf("."));
-  assert.match(Buffer.from(body.join(""), "base64").toString("utf8"), /check-in do plano 3/);
+  assert.match(Buffer.from(body.join(""), "base64").toString("utf8"), /sinal de vida do plano 3/);
 });
 
 test("notify: a refusal from the server is an error", async () => {

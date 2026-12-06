@@ -13,7 +13,7 @@ test('plan IDs enforce u64 without Number truncation', () => {
   for (const invalid of ['0', '01', '-1', '1.5', '18446744073709551616']) assert.throws(() => planId(invalid));
 });
 test('active, overdue, grace with and without quorum have distinct next steps', () => {
-  const s = base(); assert.match(nextStep(s, 150), /Próximo check-in/); assert.match(nextStep(s, 191), /prazo de check-in passou/);
+  const s = base(); assert.match(nextStep(s, 150), /Próximo sinal de vida/); assert.match(nextStep(s, 191), /prazo do sinal de vida passou/);
   s.status.state = 1; s.status.grace_started = 200n; assert.match(nextStep(s, 215), /Faltam 2/);
   s.status.confirmations = ['a', 'removed']; assert.match(nextStep(s, 240), /Faltam 1/);
   s.status.confirmations = ['a', 'b']; assert.match(nextStep(s, 240), /Quórum atingido/);

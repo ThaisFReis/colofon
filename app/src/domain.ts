@@ -10,7 +10,7 @@ export type BindingPlan = { owner: string; config: Omit<Config, 'destination'> &
 export function toPlan({ owner, config }: BindingPlan): Plan {
   return { owner, config: { ...config, destination: [config.destination.tag, ...(config.destination.values ?? [])] } };
 }
-export const stateName = (state: number) => [L('Ativo', 'Active'), L('Carência', 'Grace period'), L('Executado', 'Executed'), L('Encerrado', 'Closed')][state];
+export const stateName = (state: number) => [L('Ativo', 'Active'), L('Prazo de espera', 'Grace period'), L('Liberado', 'Executed'), L('Encerrado', 'Closed')][state];
 /** A classic asset's contract reports `name()` as `CODE:ISSUER`; other tokens do not. */
 export function classicAsset(name: string): { code: string; issuer: string } | null {
   const m = /^([A-Za-z0-9]{1,12}):(G[A-Z2-7]{55})$/.exec(name);
@@ -47,14 +47,14 @@ export function nextStep(s: Snapshot, now = Math.floor(Date.now() / 1000)): stri
   if (paid(s)) return L('O pagamento deste plano foi concluído. Consulte os registros da rede.', 'This plan has been paid out. See the network records.');
   if (t.state === 0) {
     const end = t.last_check_in + c.inactivity_secs;
-    return Number(end) > now ? L(`Próximo check-in até ${date(end)}.`, `Next check-in due by ${date(end)}.`) : L('O prazo de check-in passou. A carência pode ser aberta; o titular ainda pode fazer check-in.', 'The check-in deadline has passed. The grace period can be started; the owner can still check in.');
+    return Number(end) > now ? L(`Próximo sinal de vida até ${date(end)}.`, `Next check-in due by ${date(end)}.`) : L('O prazo do sinal de vida passou. O prazo de espera pode ser aberto; o titular ainda pode dar o sinal de vida.', 'The check-in deadline has passed. The grace period can be started; the owner can still check in.');
   }
   if (t.state === 1) {
     const missing = Math.max(0, c.threshold - t.confirmations.filter(g => c.guardians.includes(g)).length);
     const end = t.grace_started + c.grace_secs;
-    const until = Number(end) > now ? L(`Carência termina em ${date(end)}.`, `Grace period ends on ${date(end)}.`) : L('O prazo de carência terminou.', 'The grace period has ended.');
+    const until = Number(end) > now ? L(`O prazo de espera termina em ${date(end)}.`, `Grace period ends on ${date(end)}.`) : L('O prazo de espera terminou.', 'The grace period has ended.');
     const quorum = !missing ? L('Quórum atingido.', 'Quorum reached.') : L(`Faltam ${missing} confirmações de guardiões.`, `${missing} guardian ${missing === 1 ? 'confirmation' : 'confirmations'} still needed.`);
-    return `${until} ${quorum} ${L('O titular pode fazer check-in antes da execução.', 'The owner can check in before execution.')}`;
+    return `${until} ${quorum} ${L('O titular pode dar o sinal de vida antes da liberação.', 'The owner can check in before execution.')}`;
   }
   if (t.state !== 2) return L('Estado não reconhecido. Atualize a consulta antes de continuar.', 'Unrecognized state. Refresh before continuing.');
   if (c.destination[0] === 'Heirs') {
@@ -73,7 +73,7 @@ export function nextStep(s: Snapshot, now = Math.floor(Date.now() / 1000)): stri
 /** Why the unclaimed rest cannot be sent to the estate yet, or null when it can. */
 export function sweepBlock(s: Snapshot, now = Math.floor(Date.now() / 1000)): string | null {
   const { vault: v, plan: { config: c } } = s;
-  if (s.status.state !== 2 || !v.released) return L('O plano ainda não foi executado.', 'The plan has not been executed yet.');
+  if (s.status.state !== 2 || !v.released) return L('O plano ainda não foi liberado.', 'The plan has not been executed yet.');
   if (v.swept) return L('O restante já foi enviado ao espólio.', 'The rest has already been sent to the estate.');
   if (v.frozen - v.paid <= 0n) return L('Todas as partes já foram recebidas.', 'All shares have already been claimed.');
   const end = v.released_at + c.claim_window_secs;
@@ -86,7 +86,7 @@ export const errors: Record<number, [pt: string, en: string]> = {
   104: ['O valor precisa ser positivo.', 'The amount must be positive.'],
   105: ['O saldo do cofre é insuficiente.', 'The vault balance is too low.'],
   106: ['O cofre já foi liberado.', 'The vault has already been released.'],
-  107: ['O plano ainda não foi executado.', 'The plan has not been executed yet.'],
+  107: ['O plano ainda não foi liberado.', 'The plan has not been executed yet.'],
   108: ['A parte informada na prova é inválida.', 'The share stated in the proof is invalid.'],
   109: ['Esta parte já foi recebida.', 'This share has already been claimed.'],
   110: ['A prova não é válida para este plano e esta conta. Gere a prova novamente.', 'The proof is not valid for this plan and account. Generate it again.'],

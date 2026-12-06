@@ -12,7 +12,7 @@ export default defineConfig(({ command, isPreview, isSsrBuild }) => ({
   // The generated bindings live outside app/: resolve their dependencies from here.
   resolve: {
     dedupe: ['@stellar/stellar-sdk', 'buffer'],
-    alias: (process.env.COLOFON_PREVIEW === '1' ? { '@stellar/freighter-api': new URL('./src/wallet-unavailable.ts', import.meta.url).pathname } : {}) as Record<string, string>,
+    alias: (process.env.COLOFON_PREVIEW === '1' ? { './wallet.ts': new URL('./src/wallet-unavailable.ts', import.meta.url).pathname } : {}) as Record<string, string>,
   },
   plugins: [{ name: 'colofon-site',
     configureServer(server) {

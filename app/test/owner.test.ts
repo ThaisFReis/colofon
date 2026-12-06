@@ -13,7 +13,7 @@ test('all owner mutations reject missing or wrong wallets before constructing a 
 });
 test('withdrawals are blocked in grace but available after revocation until release', () => {
   const s = base(); assert.equal(ownerBlock(s, owner, 'withdraw'), null);
-  s.status.state = 1; assert.match(ownerBlock(s, owner, 'withdraw')!, /check-in/);
+  s.status.state = 1; assert.match(ownerBlock(s, owner, 'withdraw')!, /sinal de vida/);
   assert.equal(ownerBlock(s, owner, 'revoke'), null);
   s.status.state = 3; assert.equal(ownerBlock(s, owner, 'withdraw'), null);
   for (const action of ['deposit', 'update_plan', 'revoke'] as const) assert.ok(ownerBlock(s, owner, action));

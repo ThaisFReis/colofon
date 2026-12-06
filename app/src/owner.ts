@@ -6,14 +6,14 @@ export type OwnerAction = 'deposit' | 'withdraw' | 'update_plan' | 'revoke';
 export function ownerBlock(s: Snapshot, wallet: string, action: OwnerAction): string | null {
   if (!wallet) return L('Conecte a carteira do titular.', "Connect the owner's wallet.");
   if (wallet !== s.plan.owner) return L('Esta carteira não é titular deste plano.', 'This wallet does not own this plan.');
-  if (s.vault.released || s.status.state === 2) return L('O plano foi executado. O titular não pode mais alterar ou movimentar o cofre.', 'The plan has been executed. The owner can no longer change or move the vault balance.');
+  if (s.vault.released || s.status.state === 2) return L('O plano foi liberado. O titular não pode mais alterar ou movimentar o cofre.', 'The plan has been executed. The owner can no longer change or move the vault balance.');
   if (action === 'withdraw') {
-    if (s.status.state === 1) return L('Faça check-in para cancelar a carência antes de sacar.', 'Check in to cancel the grace period before withdrawing.');
+    if (s.status.state === 1) return L('Dê o sinal de vida para cancelar o prazo de espera antes de sacar.', 'Check in to cancel the grace period before withdrawing.');
     if (s.status.state === 0 || s.status.state === 3) return null;
   }
   if (action === 'update_plan') {
     if (s.status.state === 0) return null;
-    return L('O plano só pode ser editado enquanto estiver ativo. Na carência, faça check-in primeiro.', 'The plan can only be edited while active. During grace, check in first.');
+    return L('O plano só pode ser editado enquanto estiver ativo. No prazo de espera, dê o sinal de vida primeiro.', 'The plan can only be edited while active. During grace, check in first.');
   }
   if ((action === 'revoke' || action === 'deposit') && (s.status.state === 0 || s.status.state === 1)) return null;
   return L('O plano está encerrado. Você pode sacar o saldo não liberado, mas não pode reativar ou depositar.', 'The plan is closed. You may withdraw the unreleased balance, but cannot reactivate it or deposit.');
