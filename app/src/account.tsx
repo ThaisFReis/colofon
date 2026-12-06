@@ -70,8 +70,8 @@ function HeirList({ wallet, open }: { wallet: string; open: Open }) {
     <p className="eyebrow">{L('Herdeiro', 'Heir')}</p>
     <h2>{L('Como herdeiro: planos que eu adicionei', 'As heir: plans I added')}</h2>
     <p>{L('A rede não mostra a quais planos você pertence: isso protege a sua parte. Esta lista fica só neste navegador. O número do plano está na carta que você recebeu.', 'The network does not show which plans you belong to: that protects your share. This list stays in this browser only. The plan number is in the letter you received.')}</p>
-    <div className="notice"><strong>{L('Seu endereço para receber', 'Your address to receive')}</strong><p className="identifier">{wallet}</p>
-      <button className="text-button" onClick={() => void navigator.clipboard?.writeText(wallet)}>{L('Copiar endereço', 'Copy address')}</button>
+    <div className="notice"><strong>{L('Seu endereço para receber', 'Your address to receive')}</strong><div className="address-row"><span className="identifier">{wallet}</span>
+      <button className="secondary" onClick={() => void navigator.clipboard?.writeText(wallet)}>{L('Copiar', 'Copy')}</button></div>
       <p>{L('Envie este endereço a quem prepara o seu kit, antes de qualquer coisa. O valor só chega a esta conta; trocar de carteira depois inutiliza o kit.', 'Send this address to whoever prepares your kit, before anything else. The funds only go to this account; switching wallets later makes the kit useless.')}</p></div>
     {!ids.length ? <p className="empty">{L('Você ainda não adicionou um plano.', 'You have not added a plan yet.')}</p> : <ul className="account-list">{ids.map((id) => {
       const s = snaps[id];
@@ -81,8 +81,8 @@ function HeirList({ wallet, open }: { wallet: string; open: Open }) {
         <button className="text-button" onClick={() => setIds(removeHeirPlan(localStorage, wallet, id))}>{L('Remover da lista', 'Remove from the list')}</button></li>;
     })}</ul>}
     <label htmlFor="heir-add">{L('Adicionar o número do plano', 'Add the plan number')}</label>
-    <input id="heir-add" inputMode="numeric" value={text} onChange={(e) => { setText(e.target.value.replace(/\D/g, '')); setError(''); }}/>
-    <button disabled={!text} onClick={() => void add()}>{L('Adicionar', 'Add')}</button>
+    <div className="inline heir-add"><input id="heir-add" inputMode="numeric" value={text} onChange={(e) => { setText(e.target.value.replace(/\D/g, '')); setError(''); }}/>
+    <button disabled={!text} onClick={() => void add()}>{L('Adicionar', 'Add')}</button></div>
     {error && <p role="alert">{error}</p>}
     <p className="privacy">{L('Para assinar e receber, use um computador.', 'To sign and receive, use a computer.')}</p>
   </section>;
@@ -126,25 +126,29 @@ export function Account({ wallet, connect, open, create, checkIn, reload, disabl
   const urgent = groups.filter((g) => g.action), rest = groups.filter((g) => !g.action);
   return <>
     <section className="section dashboard">
-      <p className="eyebrow">{L('Painel', 'Dashboard')} · <span className="identifier">{short(wallet)}</span></p>
-      <h2>{L('O que você quer fazer?', 'What would you like to do?')}</h2>
-      <div className="tiles">
-        <div className="tile"><h3>{L('Criar um plano', 'Create a plan')}</h3><p>{L('Deixe a herança em ordem, em vida, sem entregar suas chaves.', 'Arrange your inheritance in life, without handing over your keys.')}</p><button disabled={disabled} onClick={create}>{L('Criar plano', 'Create plan')}</button></div>
-        <div className="tile"><h3>{L('Consultar um plano', 'Look up a plan')}</h3><p>{L('Veja o estado e o histórico de qualquer plano pelo número.', 'See the state and history of any plan by its number.')}</p>
-          <label htmlFor="dash-lookup">{L('Número do plano', 'Plan number')}</label><input id="dash-lookup" inputMode="numeric" value={lookup} onChange={(e) => setLookup(e.target.value.replace(/\D/g, ''))}/>
-          <button disabled={disabled || !lookup} onClick={() => open('publico', lookup)}>{L('Consultar', 'Look up')}</button></div>
-        <ReportByNumber/>
+      <div className="dash-head">
+        <div><p className="eyebrow">{L('Painel', 'Dashboard')} · <span className="identifier">{short(wallet)}</span></p><h2>{L('Seus planos', 'Your plans')}</h2></div>
+        <button disabled={disabled} onClick={create}>{L('Criar plano', 'Create plan')}</button>
       </div>
-      {keeperDown && !failed && <p className="notice">{L(`O serviço de listas está fora do ar. Estes dados foram lidos direto da rede e cobrem só os ${CHAIN_PLANS} planos mais novos; se o seu for mais antigo, abra-o pelo número em “Consultar um plano”. Os avisos por e-mail também podem atrasar.`, `The listing service is down. This data was read straight from the network and covers only the ${CHAIN_PLANS} newest plans; if yours is older, open it by number in “Look up a plan”. E-mail notices may also be delayed.`)}</p>}
-      {failed && <p className="notice" role="alert">{L('Não foi possível ler os planos agora, nem pelo serviço de listas nem pela rede.', 'Plans could not be read now, neither from the listing service nor from the network.')} <button className="text-button" onClick={() => setRound((n) => n + 1)}>{L('Atualizar', 'Refresh')}</button></p>}
+      {keeperDown && !failed && <p className="notice">{L(`A lista completa não carregou agora. Mostramos os ${CHAIN_PLANS} planos mais recentes, lidos direto da rede. Para abrir um plano mais antigo, use o número em “Consultar um plano”. Os avisos por e-mail podem atrasar.`, `The full list did not load right now. We show the ${CHAIN_PLANS} most recent plans, read straight from the network. To open an older plan, use its number in “Look up a plan”. E-mail notices may be delayed.`)}</p>}
+      {failed && <p className="notice" role="alert">{L('Não foi possível carregar seus planos agora. Confira a internet e tente atualizar, ou abra um plano pelo número em “Consultar um plano”.', 'Your plans could not be loaded right now. Check your connection and try refreshing, or open a plan by number in “Look up a plan”.')} <button className="text-button" onClick={() => setRound((n) => n + 1)}>{L('Atualizar', 'Refresh')}</button></p>}
       {entries === null && !failed && <p role="status">{L('Consultando seus planos…', 'Loading your plans…')}</p>}
       {entries !== null && <>
         {urgent.length > 0 && <div className="notice urgent"><strong>{L(`Precisa da sua ação (${urgent.length})`, `Needs your action (${urgent.length})`)}</strong><ul className="account-list">{urgent.map((g) => <PlanCard key={g.id} g={g} a={a} disabled={disabled}/>)}</ul></div>}
-        <h3>{L('Seus planos', 'Your plans')}</h3>
+        {urgent.length > 0 && rest.length > 0 && <h3>{L('Outros planos', 'Other plans')}</h3>}
         {rest.length ? <ul className="account-list">{rest.map((g) => <PlanCard key={g.id} g={g} a={a} disabled={disabled}/>)}</ul>
-          : !urgent.length && <p className="empty">{L('Nenhum plano em que esta carteira seja titular ou guardiã. Se você criou ou recebeu um plano com outra carteira, troque de carteira. Para criar o primeiro, use “Criar plano” acima.', 'No plan where this wallet is the owner or a guardian. If you created or were given a plan with another wallet, switch wallets. To create your first, use “Create plan” above.')}</p>}
+          : !urgent.length && <div className="empty"><p>{L('Nenhum plano em que esta carteira seja titular ou guardiã. Se você criou ou recebeu um plano com outra carteira, troque de carteira.', 'No plan where this wallet is the owner or a guardian. If you created or were given a plan with another wallet, switch wallets.')}</p><button disabled={disabled} onClick={create}>{L('Criar o primeiro plano', 'Create your first plan')}</button></div>}
         <p className="privacy">{L(`Atualizado às ${new Date(stamp).toLocaleTimeString(locale())}. Mostramos até ${MAX_DETAILS} planos.`, `Updated at ${new Date(stamp).toLocaleTimeString(locale())}. Up to ${MAX_DETAILS} plans are shown.`)} <button className="text-button" onClick={() => setRound((n) => n + 1)}>{L('Atualizar', 'Refresh')}</button></p>
       </>}
+      <details className="tools">
+        <summary>{L('Consultar um plano ou comunicar um falecimento', 'Look up a plan or report a death')}</summary>
+        <div className="tiles">
+          <div className="tile"><h3>{L('Consultar um plano', 'Look up a plan')}</h3><p>{L('Veja o estado e o histórico de qualquer plano pelo número.', 'See the state and history of any plan by its number.')}</p>
+            <label htmlFor="dash-lookup">{L('Número do plano', 'Plan number')}</label>
+            <div className="inline"><input id="dash-lookup" inputMode="numeric" value={lookup} onChange={(e) => setLookup(e.target.value.replace(/\D/g, ''))}/><button disabled={disabled || !lookup} onClick={() => open('publico', lookup)}>{L('Consultar', 'Look up')}</button></div></div>
+          <ReportByNumber/>
+        </div>
+      </details>
     </section>
     <HeirList wallet={wallet} open={open}/>
   </>;

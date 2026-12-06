@@ -16,6 +16,11 @@ export function quorumIssue(threshold: number, total: number): string | null {
 export function periodsIssue(days: number[]): string | null {
   return days.every(d => Number.isInteger(d) && d >= 1 && d <= 3650) ? null : L('Escolha prazos inteiros entre 1 e 3.650 dias.', 'Choose whole periods between 1 and 3,650 days.');
 }
+export function assetIssue(asset: string): string | null {
+  if (!asset || StrKey.isValidContract(asset)) return null;
+  if (StrKey.isValidEd25519PublicKey(asset)) return L('Isso é o endereço de uma conta (começa com G). O ativo é um contrato, e o endereço dele começa com C.', 'That is an account address (it starts with G). The asset is a contract, and its address starts with C.');
+  return L('Endereço inválido. O contrato do ativo começa com C e tem 56 caracteres.', 'Invalid address. The asset contract starts with C and is 56 characters long.');
+}
 export function validateCreate(input: CreateInput, wallet: string) {
   if (!StrKey.isValidContract(input.asset)) throw new AppError(L('Informe o endereço de contrato do ativo de teste.', 'Enter the contract address of the test asset.'));
   const issue = guardiansIssue(input.guardians, wallet) || quorumIssue(input.threshold, input.guardians.length) || periodsIssue([input.inactivity, input.grace, input.challenge]);
