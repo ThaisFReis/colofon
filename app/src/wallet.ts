@@ -2,12 +2,28 @@
 // The app never sees keys or seed phrases: the wallet holds them and only returns signatures.
 import { StellarWalletsKit } from '@creit.tech/stellar-wallets-kit/sdk';
 import { defaultModules } from '@creit.tech/stellar-wallets-kit/modules/utils';
-import { Networks } from '@creit.tech/stellar-wallets-kit/types';
+import { Networks, SwkAppLightTheme, type SwkAppTheme } from '@creit.tech/stellar-wallets-kit/types';
+
+// Acervo palette (see style.css), so the wallet picker looks like the rest of the app.
+const acervo: SwkAppTheme = {
+  ...SwkAppLightTheme,
+  'background': '#fbfaf7',
+  'background-secondary': '#f1ece0',
+  'foreground-strong': '#45403a',
+  'foreground': '#45403a',
+  'foreground-secondary': '#6e675d',
+  'primary': '#1e6b78',
+  'primary-foreground': '#ffffff',
+  'border': '#d6d0c5',
+  'danger': '#a24a2a',
+  'border-radius': '4px',
+  'font-family': "'Helvetica Neue', Helvetica, Arial, sans-serif",
+};
 
 let started = false;
 function kit() {
   if (!started) {
-    StellarWalletsKit.init({ modules: defaultModules(), network: Networks.TESTNET });
+    StellarWalletsKit.init({ modules: defaultModules(), network: Networks.TESTNET, theme: acervo, authModal: { showInstallLabel: true, hideUnsupportedWallets: true } });
     started = true;
   }
   return StellarWalletsKit;
