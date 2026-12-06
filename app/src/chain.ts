@@ -1,6 +1,6 @@
 import { Buffer } from 'buffer/';
 import { Account, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, Transaction, TransactionBuilder, scValToNative, rpc, xdr } from '@stellar/stellar-sdk';
-import { getAddress, getNetworkDetails, isConnected, requestAccess, signTransaction } from '@stellar/freighter-api';
+import { pickWallet, signXdr, walletAddress, walletNetwork } from './wallet.ts';
 import { AppError, L } from './i18n.ts';
 import artifacts from '../../caatinga.artifacts.json';
 import { submitTracked, recoverTracked, PendingTransaction, type PendingRecord } from './transactions.ts';
@@ -34,17 +34,18 @@ export async function loadPlan(id: string): Promise<Snapshot> {
   return { id, plan, status, vault, proposal: proposal ?? null, estate: estate ?? null, asset, at: Date.now() };
 }
 export async function connect() {
-  const installed = await isConnected();
-  if (!installed.isConnected || installed.error) throw new AppError(L('Instale ou desbloqueie a Freighter para continuar.', 'Install or unlock Freighter to continue.'));
-  const access = await requestAccess();
-  if (access.error || !access.address) throw access.error?.message ? new Error(access.error.message) : new AppError(L('A carteira não autorizou o acesso.', 'The wallet did not authorize access.'));
-  await checkWallet(access.address);
-  return access.address;
+  let address: string;
+  try { address = await pickWallet(); } catch (e) {
+    throw new AppError(L('Nenhuma carteira foi conectada. Instale uma carteira Stellar (por exemplo Varial ou xBull) e tente de novo.', 'No wallet was connected. Install a Stellar wallet (for example Varial or xBull) and try again.'));
+  }
+  if (!address) throw new AppError(L('A carteira não autorizou o acesso.', 'The wallet did not authorize access.'));
+  await checkWallet(address);
+  return address;
 }
 async function checkWallet(expected: string) {
-  const [account, network] = await Promise.all([getAddress(), getNetworkDetails()]);
-  if (account.error || account.address !== expected) throw new AppError(L('A carteira mudou. Conecte novamente antes de assinar.', 'The wallet changed. Connect again before signing.'));
-  if (network.error || network.networkPassphrase !== Networks.TESTNET) throw new AppError(L('Selecione a rede de testes da Stellar na Freighter.', 'Select the Stellar testnet in Freighter.'));
+  const [account, network] = await Promise.all([walletAddress().catch(() => ''), walletNetwork()]);
+  if (account !== expected) throw new AppError(L('A carteira mudou. Conecte novamente antes de assinar.', 'The wallet changed. Connect again before signing.'));
+  if (network && network !== Networks.TESTNET) throw new AppError(L('Selecione a rede de testes da Stellar na carteira.', 'Select the Stellar testnet in the wallet.'));
 }
 export async function receipt(record: PendingRecord) {
   if (record.network && record.network !== Networks.TESTNET) throw new AppError(L('Esta transação pertence a outra rede. Confira o registro na rede de origem.', 'This transaction belongs to another network. Check it on the original network.'));
@@ -63,11 +64,10 @@ export async function addTrustline(wallet: string, code: string, issuer: string,
   await checkWallet(wallet);
   const tx = new TransactionBuilder(await server.getAccount(wallet), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(Operation.changeTrust({ asset: new Asset(code, issuer) })).setTimeout(180).build();
-  progress(L('Confira a trustline na Freighter e assine para continuar.', 'Review the trustline in Freighter and sign to continue.'));
-  const signed = await signTransaction(tx.toXDR(), { networkPassphrase: Networks.TESTNET, address: wallet });
-  if (signed.error || !signed.signedTxXdr) throw signed.error?.message ? new Error(signed.error.message) : new AppError(L('Assinatura cancelada.', 'Signature cancelled.'));
+  progress(L('Confira a trustline na carteira e assine para continuar.', 'Review the trustline in your wallet and sign to continue.'));
+  const signedXdr = await signXdr(tx.toXDR(), wallet, Networks.TESTNET).catch(() => { throw new AppError(L('Assinatura cancelada.', 'Signature cancelled.')); });
   await checkWallet(wallet);
-  const signedTx = TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET);
+  const signedTx = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
   if (!(signedTx instanceof Transaction) || !Buffer.from(signedTx.hash()).equals(Buffer.from(tx.hash()))) {
     throw new AppError(L('A carteira retornou uma transação diferente da preparada. Nada foi enviado.', 'The wallet returned a transaction different from the prepared one. Nothing was sent.'));
   }
@@ -83,11 +83,10 @@ export async function invoke(wallet: string, contract: string, method: string, a
   const account = await server.getAccount(wallet);
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET }).addOperation(new Contract(contract).call(method, ...args)).setTimeout(180).build();
   const prepared = await server.prepareTransaction(tx);
-  progress(L('Confira a transação na Freighter e assine para continuar.', 'Review the transaction in Freighter and sign to continue.'));
-  const signed = await signTransaction(prepared.toXDR(), { networkPassphrase: Networks.TESTNET, address: wallet });
-  if (signed.error || !signed.signedTxXdr) throw signed.error?.message ? new Error(signed.error.message) : new AppError(L('Assinatura cancelada.', 'Signature cancelled.'));
+  progress(L('Confira a transação na carteira e assine para continuar.', 'Review the transaction in your wallet and sign to continue.'));
+  const signedXdr = await signXdr(prepared.toXDR(), wallet, Networks.TESTNET).catch(() => { throw new AppError(L('Assinatura cancelada.', 'Signature cancelled.')); });
   await checkWallet(wallet);
-  const signedTx = TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET);
+  const signedTx = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
   if (!(signedTx instanceof Transaction) || !Buffer.from(signedTx.hash()).equals(Buffer.from(prepared.hash()))) {
     throw new AppError(L('A carteira retornou uma transação diferente da preparada. Nada foi enviado.', 'The wallet returned a transaction different from the prepared one. Nothing was sent.'));
   }

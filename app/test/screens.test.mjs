@@ -13,8 +13,8 @@ test('T3 shows public amounts and states without exposing a private root or an h
 });
 test('T4 check-in is available only for the owner, is distinct during grace, and disappears after execution', () => {
   const s = base(); assert.match(render(Owner, s), /disabled=""/);
-  const owner = render(Owner, s, 'GOWNER'); assert.match(owner, /Estou aqui \(check-in\)/); assert.doesNotMatch(owner, /<button disabled="">Estou aqui/);
-  s.status.state = 1; const grace = render(Owner, s, 'GOWNER'); assert.match(grace, /cancelar a carência/); assert.match(grace, /grace-number/);
+  const owner = render(Owner, s, 'GOWNER'); assert.match(owner, /Estou aqui \(sinal de vida\)/); assert.doesNotMatch(owner, /<button disabled="">Estou aqui/);
+  s.status.state = 1; const grace = render(Owner, s, 'GOWNER'); assert.match(grace, /cancelar o prazo de espera/); assert.match(grace, /grace-number/);
   s.status.state = 2; const closed = render(Owner, s, 'GOWNER'); assert.match(closed, /modo de consulta/); assert.doesNotMatch(closed, /<button/);
 });
 test('T12 requires a guardian and explicit confirmation, with no death action outside grace', () => {
@@ -40,7 +40,7 @@ test('T18 gates payment on final designation, never redirects to the submitting 
 test('T5 starts with the estate destination and explains two separate signatures', () => {
   globalThis.localStorage = { getItem: () => null };
   const html = renderToStaticMarkup(createElement(Create, { wallet: '', disabled: false, run: action, call: action, progress: action, complete: action }));
-  assert.match(html, /duas assinaturas/); assert.match(html, /Conta do espólio/); assert.match(html, /Conecte a Freighter/); assert.match(html, /checked=""/);
+  assert.match(html, /duas assinaturas/); assert.match(html, /Conta do espólio/); assert.match(html, /Conecte a carteira/); assert.match(html, /checked=""/);
 });
 test('T15 opens only for an executed private plan, and T18 sweeps only after the window with a designated estate', () => {
   const s = base();
@@ -132,10 +132,15 @@ test('a settled designation offers no forms, and an expired grace period is desc
   s.estate = ['GESTATE', new Uint8Array(32)];
   const html = render(Estate, s, 'GA'); assert.match(html, /GESTATE/); assert.doesNotMatch(html, /document-file|estate-account|Contestar proposta/);
   assert.match(render(Guardian, s, 'GA', { designate: action }), /Ver a designação/);
-  s.status.state = 1; s.status.grace_started = 1n; assert.match(render(Guardian, s, 'GA', { designate: action }), /carência terminou em/);
+  s.status.state = 1; s.status.grace_started = 1n; assert.match(render(Guardian, s, 'GA', { designate: action }), /prazo de espera terminou em/);
 });
 test('a fully paid private plan shows the closing message and no claim form', () => {
   const s = base(); s.status.state = 2; s.plan.config.destination = ['Heirs', 1n]; s.vault.released = true; s.vault.frozen = 100n; s.vault.paid = 100n; s.vault.balance = 0n;
   const html = render(Heir, s, '', { run: action, progress: action });
   assert.match(html, /Não há mais partes/); assert.doesNotMatch(html, /proof-files/);
+});
+test('T20 my account asks for a wallet, never for a password or recovery phrase', async () => {
+  const { Account } = await import('../.qa/main.js');
+  const html = renderToStaticMarkup(createElement(Account, { wallet: '', connect: () => {}, open: () => {}, disabled: false }));
+  assert.match(html, /Conectar carteira/); assert.match(html, /nunca aqui/); assert.doesNotMatch(html, /type="password"/);
 });

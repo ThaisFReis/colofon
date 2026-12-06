@@ -21,8 +21,8 @@ export function recipients(contacts: Contacts, planId: number, kind: NoticeKind)
 /** No amounts, names or addresses: e-mail is not a private channel. */
 export function message(kind: NoticeKind, planId: number): Omit<Mail, "to"> {
   const pt = kind === "owner_check_in_soon"
-    ? `O prazo do check-in do plano ${planId} está terminando. Faça o check-in para manter o plano ativo.`
-    : `O plano ${planId} está em carência e aguarda a confirmação dos guardiões. Confirme somente se tiver certeza do falecimento.`;
+    ? `O prazo do sinal de vida do plano ${planId} está terminando. Dê o sinal de vida (check-in) para manter o plano ativo.`
+    : `O plano ${planId} está em prazo de espera (carência) e aguarda a confirmação dos guardiões. Confirme somente se tiver certeza do falecimento.`;
   const en = kind === "owner_check_in_soon"
     ? `The check-in deadline of plan ${planId} is close. Check in to keep the plan active.`
     : `Plan ${planId} is in its grace period and awaits the guardians. Confirm only if you are sure of the death.`;

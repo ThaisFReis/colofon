@@ -40,7 +40,7 @@ export function codeMail(planId: number, code: string) {
 
 export function reportMail(role: "owner" | "guardian", planId: number) {
   const pt = role === "owner"
-    ? `Alguém comunicou o seu falecimento no plano ${planId}. Se você está vivo, faça o check-in agora: ele cancela qualquer andamento.`
+    ? `Alguém comunicou o seu falecimento no plano ${planId}. Se você está vivo, dê o sinal de vida (check-in) agora: ele cancela qualquer andamento.`
     : `Alguém comunicou o falecimento do titular do plano ${planId}. Isso não confirma nada. Verifique por canais próprios e confirme somente se tiver certeza.`;
   const en = role === "owner"
     ? `Someone reported your death on plan ${planId}. If you are alive, check in now: it cancels any progress.`
