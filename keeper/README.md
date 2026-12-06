@@ -36,7 +36,7 @@ KEEPER_SECRET=S... npm start                      # secret from the environment/
 | `BUMP_INTERVAL_SECS` | `86400` | `bump` frequency per plan |
 | `PORT` | `8787` | API |
 | `CORS_ORIGIN` | `*` | Origin allowed to read the API from a browser |
-| `SMTP_URL` / `SMTP_FROM` / `NOTIFY_CONTACTS` | — | E-mail notices (all three or none). `smtps://user:pass@host:465`; the contacts file is `{"<plan id>": {"owner": "...", "guardians": ["..."]}}` |
+| `SMTP_URL` / `SMTP_FROM` / `NOTIFY_CONTACTS` | — | E-mail notices (`SMTP_URL` and `SMTP_FROM` are enough; the contacts file is optional). `smtps://user:pass@host:465`; the contacts file is `{"<plan id>": {"owner": "...", "guardians": ["..."]}}` |
 | `DB_PATH` | `data/keeper.db` | Local state (SQLite) |
 | `START_LEDGER` / `PLAN_IDS` | — | Where to start indexing / plans to follow even without an event |
 
@@ -97,3 +97,14 @@ Decision by state (deadline, warning, grace period, majority, invalid guardian),
 extraction, backoff, no retry on contract errors, action idempotency, reprocessed events without
 duplicates, WASM and ID swap in the artifacts, broken artifacts file, and no resend after the
 transaction has been accepted.
+
+## Notice contacts and death reports
+
+The owner and each guardian choose their own notice e-mail, with no operator-edited file:
+
+- `POST /plans/:id/contact` `{address, email, signed_at, signature}`: the signature is SEP-53 (`Keypair.signMessage`, any Stellar wallet that signs messages) over `Colofon notices v1\nplan: …\naddress: …\nemail: …\nsigned_at: …`, valid for 10 minutes. The address must be the plan's owner or one of its guardians. A 6-digit code goes to the e-mail.
+- `POST /plans/:id/contact/confirm` `{address, code}`: 15-minute code, 5 tries.
+- `POST /plans/:id/report-death`: anyone may call it; it only e-mails the confirmed contacts (the owner is told to check in), once an hour per plan and 20 per hour overall. It changes nothing on the network, and a finished plan refuses it.
+- `GET /plans/:id/contacts`: who has a confirmed contact. E-mail addresses are never returned or logged.
+
+It needs `SMTP_URL` and `SMTP_FROM`; `NOTIFY_CONTACTS` is now optional. Confirmed contacts also get the existing check-in and grace notices. Addresses live in the local SQLite database in plain text, so protect `DB_PATH`.

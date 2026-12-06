@@ -104,6 +104,9 @@ export class Keeper {
   private readonly log: Log;
   private readonly opts: KeeperOptions;
 
+  /** Sends e-mail, when SMTP is configured. */
+  get mailer(): Send | undefined { return this.opts.mail?.send; }
+
   constructor(artifacts: Artifacts, chain: Chain, db: Db, log: Log, opts: KeeperOptions) {
     this.artifacts = artifacts;
     this.chain = chain;
@@ -211,6 +214,20 @@ export class Keeper {
       } catch (err) {
         this.db.finishAction(key, "failed", { error: String((err as any)?.message ?? err) });
         this.log.error("mail_failed", { plan_id: planId, kind, recipient: i, error: String((err as any)?.message ?? err) });
+      }
+    }
+    // Contacts the owner and guardians confirmed themselves (notices.ts).
+    const role = kind === "owner_check_in_soon" ? "owner" : "guardian";
+    for (const c of this.db.verifiedContacts(planId).filter((x) => x.role === role)) {
+      const key = `${base}:mail:own:${c.address}`;
+      if (!this.db.claimAction(key, planId, `mail:${kind}`)) continue;
+      try {
+        await mail.send({ to: c.email, ...message(kind, planId) });
+        this.db.finishAction(key, "done");
+        this.log.info("mail_sent", { plan_id: planId, kind, recipient: "own" });
+      } catch (err) {
+        this.db.finishAction(key, "failed", { error: String((err as any)?.message ?? err) });
+        this.log.error("mail_failed", { plan_id: planId, kind, recipient: "own", error: String((err as any)?.message ?? err) });
       }
     }
   }
