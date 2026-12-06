@@ -38,8 +38,9 @@ artifacts.watch();
 const chain = new Chain(rpcUrl, passphrase, keypair, log);
 const db = new Db(resolve(env.DB_PATH ?? "data/keeper.db"));
 // E-mail is optional and needs all three; contacts are read once, at start.
-const mail = env.SMTP_URL && env.SMTP_FROM && env.NOTIFY_CONTACTS
-  ? { send: smtpSender(env.SMTP_URL, env.SMTP_FROM), contacts: loadContacts(resolve(env.NOTIFY_CONTACTS)) }
+// Contacts come from the owners and guardians themselves (notices.ts); NOTIFY_CONTACTS is an optional extra file.
+const mail = env.SMTP_URL && env.SMTP_FROM
+  ? { send: smtpSender(env.SMTP_URL, env.SMTP_FROM), contacts: env.NOTIFY_CONTACTS ? loadContacts(resolve(env.NOTIFY_CONTACTS)) : {} }
   : undefined;
 const keeper = new Keeper(artifacts, chain, db, log, {
   bumpIntervalSecs: Number(env.BUMP_INTERVAL_SECS ?? 86_400),

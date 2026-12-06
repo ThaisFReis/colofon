@@ -38,3 +38,8 @@ test('field checks flag impossible values before anything is submitted', () => {
   assert.ok(quorumIssue(5, 1)); assert.equal(quorumIssue(1, 1), null);
   assert.ok(guardiansIssue(['GABC'], owner)); assert.equal(guardiansIssue([guardian], owner), null);
 });
+
+test('notice message matches the keeper text exactly', async () => {
+  const { contactMessage } = await import('../src/notices.ts');
+  assert.equal(contactMessage(7, 'GABC', 'a@b.co', 1800000000), 'Colofon notices v1\nplan: 7\naddress: GABC\nemail: a@b.co\nsigned_at: 1800000000');
+});

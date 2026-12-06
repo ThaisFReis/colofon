@@ -7,6 +7,7 @@ import { addTrustline, address, assetInfo, configScVal, connect, contracts, depo
 import { checkClaim, claimArgs, parseProof, type HeirProof } from './claim.ts';
 import { FinalTransactionError, readPending, type PendingRecord } from './transactions.ts';
 import { AppError, detectLang, L, LANG_KEY, lang, locale, setLang, type Lang } from './i18n.ts';
+import { NoticeContact, ReportDeath } from './notices.tsx';
 import { VaultManage, EditPlan, ClosePlan, OwnerLinks, type OwnerView } from './owner-screens.tsx';
 import { assertOwnerAction, assertUnchangedPlan, ownerAmount, type OwnerAction } from './owner.ts';
 import logo from '../../site/assets/colofon.svg';
@@ -150,8 +151,10 @@ function App() {
         : view === 'encerrar' ? <ClosePlan key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} withdraw={() => navigate('cofre')}/>
         : view === 'confirmar' ? <Guardian key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} designate={() => navigate('designar')}/>
         : view === 'designar' ? <Estate key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction}/>
-        : view === 'parte' ? <Heir key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} run={run} progress={setMessage}/>
+        : view === 'parte' ? <><ReportDeath planId={data.id}/><Heir key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} run={run} progress={setMessage}/></>
         : <Receive key={data.id} data={data} disabled={disabled || !wallet} action={planAction}/>}
+        {view === 'titular' && wallet && wallet === data.plan.owner && <NoticeContact planId={data.id} wallet={wallet} role="owner"/>}
+        {view === 'confirmar' && wallet && data.plan.config.guardians.includes(wallet) && <NoticeContact planId={data.id} wallet={wallet} role="guardian"/>}
         {['cofre', 'editar', 'encerrar'].includes(view) && <button className="text-button back-owner" disabled={disabled} onClick={() => navigate('titular')}>{L('Voltar ao painel do titular', 'Back to the owner dashboard')}</button>}
         {view !== 'publico' && <button className="text-button" disabled={disabled} onClick={() => navigate('publico')}>{L('Ver página pública do plano ↗', 'View the plan\'s public page ↗')}</button>}
         <p className="updated">{L('Consulta de', 'Read on')} {new Date(data.at).toLocaleString(locale())}. <button className="text-button" disabled={disabled} onClick={() => void refresh()}>{L('Atualizar dados', 'Refresh data')}</button></p>

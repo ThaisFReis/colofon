@@ -38,6 +38,10 @@ export class Db {
       CREATE TABLE IF NOT EXISTS actions (
         key TEXT PRIMARY KEY, plan_id INTEGER, action TEXT, status TEXT, tx_hash TEXT, fee TEXT,
         attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, updated_at TEXT);
+      CREATE TABLE IF NOT EXISTS contacts (
+        plan_id INTEGER NOT NULL, address TEXT NOT NULL, role TEXT NOT NULL, email TEXT NOT NULL,
+        verified INTEGER NOT NULL DEFAULT 0, code_hash TEXT, code_expires INTEGER NOT NULL DEFAULT 0,
+        tries INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (plan_id, address));
     `);
     // Backward-compatible migration: historical rows keep null metadata.
     const columns = new Set((this.db.prepare("PRAGMA table_info(events)").all() as any[]).map(r => r.name));
@@ -120,6 +124,35 @@ export class Db {
     this.db
       .prepare("UPDATE actions SET status = ?, tx_hash = COALESCE(?, tx_hash), fee = COALESCE(?, fee), last_error = ?, updated_at = ? WHERE key = ?")
       .run(status, extra.tx_hash ?? null, extra.fee ?? null, extra.error ?? null, new Date().toISOString(), key);
+  }
+
+  // Notice contacts (see notices.ts). E-mail addresses never leave this class except for sending.
+  putContact(planId: number, role: string, address: string, email: string, codeHash: string, expires: number): void {
+    this.db.prepare(`INSERT INTO contacts(plan_id, address, role, email, verified, code_hash, code_expires, tries) VALUES(?,?,?,?,0,?,?,0)
+      ON CONFLICT(plan_id, address) DO UPDATE SET role = excluded.role, email = excluded.email, verified = 0,
+      code_hash = excluded.code_hash, code_expires = excluded.code_expires, tries = 0`).run(planId, address, role, email, codeHash, expires);
+  }
+  contact(planId: number, address: string): { code_hash: string | null; code_expires: number; tries: number } | undefined {
+    return this.db.prepare("SELECT code_hash, code_expires, tries FROM contacts WHERE plan_id = ? AND address = ?").get(planId, address) as any;
+  }
+  countTry(planId: number, address: string): void {
+    this.db.prepare("UPDATE contacts SET tries = tries + 1 WHERE plan_id = ? AND address = ?").run(planId, address);
+  }
+  verifyContact(planId: number, address: string): void {
+    this.db.prepare("UPDATE contacts SET verified = 1, code_hash = NULL, tries = 0 WHERE plan_id = ? AND address = ?").run(planId, address);
+  }
+  verifiedContacts(planId: number): { role: "owner" | "guardian"; address: string; email: string }[] {
+    return this.db.prepare("SELECT role, address, email FROM contacts WHERE plan_id = ? AND verified = 1 ORDER BY role, address").all(planId) as any[];
+  }
+  /** Public view: who has a confirmed contact, never the address. */
+  contactStatus(planId: number): { role: string; address: string; verified: boolean }[] {
+    return (this.db.prepare("SELECT role, address, verified FROM contacts WHERE plan_id = ? ORDER BY role, address").all(planId) as any[]).map((r) => ({ role: r.role, address: r.address, verified: !!r.verified }));
+  }
+  countActions(prefix: string): number {
+    return (this.db.prepare("SELECT COUNT(*) AS n FROM actions WHERE key LIKE ? ESCAPE '\\'").get(prefix.replace(/[%_\\]/g, "\\$&") + ":%") as any).n;
+  }
+  logAction(key: string, planId: number, action: string): void {
+    this.db.prepare("INSERT OR IGNORE INTO actions(key, plan_id, action, status, attempts, updated_at) VALUES(?,?,?,'done',1,?)").run(key, planId, action, new Date().toISOString());
   }
 
   recentActions(limit = 50): ActionRow[] {
