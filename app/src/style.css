@@ -75,3 +75,17 @@ main.app-content{width:100%;max-width:none;min-width:0;margin:0;padding:40px 0 7
 .help-topic{background:#fff;border:1px solid #b7c7be!important;border-radius:6px;margin:12px 0;padding:0 20px}.help-topic summary{color:#24332b;font-weight:600}.help-topic[open]{border-color:#427a70!important}.help-topic p{color:#435348}
 @media(max-width:1000px){.app-layout{gap:24px}}
 @media(max-width:720px){.app-sidebar{margin:20px 0 0;padding:16px;border-radius:8px;min-height:0}.app-sidebar nav button{font-size:14px}.app-layout{display:block}.app-content .account-card>div:first-child{padding:20px}.app-content .account-card .card-actions{padding:16px 20px}.app-content .section:not(.dashboard){padding:22px}.plan-card-role{flex-wrap:wrap}.app-content .card-actions button{flex:1 1 160px}}
+
+/* Critique pass (07/12): review panel, closing button, disabled contrast, touch targets, compact mobile menu */
+.review-panel{border:1px solid #d5ae7f;background:#fff5e8;border-radius:8px;padding:16px 20px;margin:16px 0;color:#673f1b}.review-panel ul{margin:8px 0 0;padding-left:20px}
+.danger-outline{background:#fff;color:#a24a2a;border:1px solid #a24a2a;border-radius:6px;padding:10px 16px;margin-left:auto}.danger-outline:hover:enabled{background:#a24a2a;color:#fff}
+.app-content button:disabled,.app-content input:disabled{opacity:1;background:#e9e4d9;color:#5f584e;border-color:#cfc8ba}
+.lang button{min-width:44px;min-height:44px}
+.with-unit{display:flex;align-items:center;gap:8px}.with-unit input{flex:1}.with-unit span{color:#5f584e}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.presets button[aria-pressed=true]{background:var(--teal);color:#fff}
+.computer-note{border:1px solid #d5ae7f;background:#fff5e8;border-radius:8px;padding:12px 16px;color:#673f1b;font-size:15px;margin:0 0 20px}
+@media(max-width:720px){
+ .app-sidebar nav{display:flex;overflow-x:auto;gap:8px;padding-bottom:4px}.app-sidebar .nav-group{display:none}
+ .app-sidebar nav button{flex:0 0 auto;white-space:nowrap;min-height:44px}
+ .app-sidebar{padding:10px 12px;margin:12px 0 0}
+}

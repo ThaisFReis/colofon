@@ -12,7 +12,7 @@ export function OwnerLinks({ data, disabled, navigate }: { data: Snapshot; disab
   return <nav className="owner-links" aria-label={L('Gerir o plano', 'Manage the plan')}>
     <button className="secondary" disabled={disabled || data.vault.released || data.status.state === 2} onClick={() => navigate('cofre')}>{L('Depositar e sacar', 'Deposit and withdraw')}</button>
     <button className="secondary" disabled={disabled || data.status.state !== 0} onClick={() => navigate('editar')}>{L('Editar plano', 'Edit plan')}</button>
-    <button className="text-button close-link" disabled={disabled || ![0, 1].includes(data.status.state)} onClick={() => navigate('encerrar')}>{L('Encerrar plano', 'Close plan')}</button>
+    <button className="danger-outline close-link" disabled={disabled || ![0, 1].includes(data.status.state)} onClick={() => navigate('encerrar')}>{L('Encerrar plano', 'Close plan')}</button>
   </nav>;
 }
 const periodLabels = (): Record<PeriodKey, string> => ({ inactivity_secs: L('Sinal de vida a cada', 'Check-in every'), grace_secs: L('Prazo de espera', 'Grace period'), challenge_secs: L('Contestação do espólio', 'Estate challenge'), claim_window_secs: L('Prazo dos herdeiros', 'Heir claim window') });
