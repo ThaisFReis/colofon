@@ -10,6 +10,8 @@ import { AppError, detectLang, L, LANG_KEY, lang, locale, setLang, type Lang } f
 import { NoticeContact, ReportDeath } from './notices.tsx';
 import { Account } from './account.tsx';
 import { phoneWalletEnabled } from './wallet.ts';
+import { accountWallets, loadProfile, type Profile } from './profile.ts';
+import { unlockWithPasskey } from './passkey.ts';
 import { VaultManage, EditPlan, ClosePlan, OwnerLinks, type OwnerView } from './owner-screens.tsx';
 import { assertOwnerAction, assertUnchangedPlan, ownerAmount, type OwnerAction } from './owner.ts';
 import logo from '../../site/assets/colofon.svg';
@@ -34,6 +36,16 @@ function App() {
   const [id, setId] = useState(initial.get('plano') || '');
   const [data, setData] = useState<Snapshot | null>(null);
   const [wallet, setWallet] = useState('');
+  const [profile, setProfile] = useState<Profile>(() => loadProfile(localStorage));
+  const [unlocked, setUnlocked] = useState(false);
+  // With a passkey, the linked list stays closed until the device verifies the user; a plain connected wallet still works.
+  const locked = !!profile.credentialId && !unlocked;
+  const accountList = accountWallets(locked ? { ...profile, wallets: [] } : profile, wallet);
+  const entered = !!wallet || (!locked && profile.wallets.length > 0);
+  async function unlockAccount() {
+    try { await unlockWithPasskey(profile.credentialId!); setUnlocked(true); setError(''); }
+    catch { setError(L('Não foi possível verificar a passkey. Tente de novo.', 'The passkey could not be verified. Try again.')); }
+  }
   useEffect(() => { void restoreSession().then(a => { if (a) setWallet(w => w || a); }); }, []);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -139,7 +151,7 @@ function App() {
   const langSwitch = <span className="lang" role="group" aria-label={L('Idioma', 'Language')}>{(['pt', 'en'] as const).map(code => <button key={code} type="button" lang={code === 'pt' ? 'pt-BR' : 'en'} aria-pressed={lang() === code} disabled={busy} onClick={() => switchLanguage(code)}>{code.toUpperCase()}</button>)}</span>;
   const signIn = () => void run(async () => { const connected = await connect(); setWallet(connected); if (view === 'publico' && !id) navigate('conta'); setMessage(L('Carteira conectada na rede de testes.', 'Wallet connected on testnet.')); });
   // Entry screen: only the sign-in, no tabs, no headings of the other screens.
-  if (view === 'conta' && !wallet) return <>
+  if (view === 'conta' && !entered) return <>
     <a className="skip" href="#conteudo">{L('Pular para o conteúdo', 'Skip to content')}</a>
     <div className="network" role="note"><strong>{L('Rede de testes.', 'Testnet.')}</strong> <span>{L('Use apenas ativos de teste, sem valor.', 'Use test assets only, with no value.')}</span></div>
     <header className="mast login-mast"><a className="brand" href={siteUrl()}><img src={logo} alt=""/>Colofon</a><a className="login-back" href={siteUrl()}>{L('← Voltar ao início', '← Back to home')}</a>{langSwitch}</header>
@@ -155,7 +167,8 @@ function App() {
         <p className="eyebrow">{L('Minha conta', 'My account')}</p>
         <h2 id="login-title">{L('Bom ter você por aqui.', 'Good to have you here.')}</h2>
         <p className="login-description">{L('Conecte sua carteira para acessar seus planos e os convites em que você tem um papel.', 'Connect your wallet to access your plans and the invitations where you have a role.')}</p>
-        <button className="login-button" disabled={disabled} aria-busy={busy} onClick={signIn}><span>{busy ? L('Conectando…', 'Connecting…') : L('Conectar carteira', 'Connect wallet')}</span><span aria-hidden="true">↗</span></button>
+        {profile.credentialId && <button className="login-button" disabled={disabled} onClick={() => void unlockAccount()}><span>{L('Entrar com passkey', 'Sign in with passkey')}</span><span aria-hidden="true">↗</span></button>}
+        <button className={profile.credentialId ? 'secondary login-alt' : 'login-button'} disabled={disabled} aria-busy={busy} onClick={signIn}><span>{busy ? L('Conectando…', 'Connecting…') : L('Conectar carteira', 'Connect wallet')}</span><span aria-hidden="true">↗</span></button>
         {error && <p role="alert" className="login-error">{error}</p>}
         <p className="login-wallets">Varial · xBull · Albedo · LOBSTR · Hana</p>
         <div className="login-assurance"><span aria-hidden="true">⌘</span><p><strong>{L('Sua carteira é a sua conta.', 'Your wallet is your account.')}</strong>{L('Sem senha ou cadastro por e-mail. Suas chaves e sua frase de recuperação ficam na sua carteira.', 'No password or e-mail sign-up. Your keys and recovery phrase stay in your wallet.')}</p></div>
@@ -191,7 +204,7 @@ function App() {
       <div aria-live="polite" aria-atomic="true">{message && <p className="notice">{message}</p>}{lastTx && <p className="transaction"><Tx hash={lastTx}/></p>}{error && <div className="notice error" role="alert"><p>{error}</p><details><summary>{L('Detalhes técnicos', 'Technical details')}</summary><pre>{details}</pre></details></div>}</div>
       {!!journalError && <p className="notice error" role="alert">{explain(journalError)}</p>}
       {pending && <aside className="notice"><h2>{L('Há uma transação aguardando confirmação.', 'A transaction is awaiting confirmation.')}</h2><p>{L('Confira o resultado antes de enviar outra operação, inclusive após recarregar a página.', 'Check the result before sending another operation, even after reloading the page.')}</p><Tx hash={pending.hash}/><button className="secondary" disabled={busy} onClick={() => void recover()}>{L('Consultar confirmação', 'Check confirmation')}</button></aside>}
-      {view === 'ajuda' ? null : view === 'conta' ? <Account wallet={wallet} disabled={disabled} reload={lastTx} connect={() => void run(async () => { setWallet(await connect()); })} open={(v, n) => { navigate(v, n); void refresh(n); }} create={() => navigate('criar')} checkIn={n => void run(async () => { await call(contracts.trigger.contractId, 'check_in', [u64(n)]); setMessage(L(`Sinal de vida registrado no plano nº ${n}.`, `Sign of life recorded on plan no. ${n}.`)); })}/>
+      {view === 'ajuda' ? null : view === 'conta' ? <Account locked={locked} unlock={() => void unlockAccount()} wallet={wallet} wallets={accountList} profile={profile} setProfile={setProfile} disabled={disabled} reload={lastTx} connect={() => void run(async () => { setWallet(await connect()); })} open={(v, n) => { navigate(v, n); void refresh(n); }} create={() => navigate('criar')} checkIn={n => void run(async () => { await call(contracts.trigger.contractId, 'check_in', [u64(n)]); setMessage(L(`Sinal de vida registrado no plano nº ${n}.`, `Sign of life recorded on plan no. ${n}.`)); })}/>
       : view === 'criar' ? <Create key={wallet} wallet={wallet} disabled={disabled} run={run} call={call} progress={setMessage} complete={async newId => { setId(newId); navigate('titular', newId); await refresh(newId); }}/>
       : loading ? <p className="empty" role="status">{L('Consultando os contratos na Stellar…', 'Reading the contracts on Stellar…')}</p>
       : data ? <><PlanSummary data={data}/>{view === 'publico' ? <History id={data.id}/>

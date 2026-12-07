@@ -114,3 +114,16 @@ scan the QR code with a mobile wallet. It is enabled only when a free Reown proj
 time (`VITE_WALLETCONNECT_PROJECT_ID=...`, from dashboard.reown.com); without it the option is not
 offered and the app says to sign with a wallet installed on the computer. Testnet only
 (`stellar:testnet`). Not yet tested end to end with a real phone wallet.
+
+## Account: several wallets and a passkey
+
+The "My account" screen can link up to 8 wallets and shows the plans of all of them in one list. The list is
+kept in this browser only (`colofon:profile` in localStorage); no server knows which wallets belong together,
+which keeps the heirs' privacy intact. Signing is always done by the wallet that holds the role: a plan that
+belongs to a linked wallet that is not connected shows "To sign, connect the wallet G…".
+
+An optional **passkey** (WebAuthn, created on the device) locks the linked list: after it is set, the list opens
+only after the device verifies the user. It is a local access lock, **not** a Stellar account: it signs nothing,
+and nothing is verified by a server (the list holds public addresses only). Using a passkey as the Stellar
+wallet itself (a Soroban smart account) is future work. Sign-in on another device means linking again.
+Code: `src/profile.ts` (tested in `test/profile.test.ts`), `src/passkey.ts`.
