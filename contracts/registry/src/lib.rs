@@ -195,3 +195,6 @@ fn save(env: &Env, id: u64, plan: &Plan) {
 fn bump_instance(env: &Env) {
     env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
 }
+
+#[cfg(test)]
+mod test;
