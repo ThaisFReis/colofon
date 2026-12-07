@@ -90,3 +90,15 @@ main.app-content{width:100%;max-width:none;min-width:0;margin:0;padding:40px 0 7
  .app-sidebar{padding:10px 12px;margin:12px 0 0}
 }
 .helper-box{border:1px solid var(--teal);background:#eef5f6;border-radius:8px;padding:16px 20px;margin:16px 0}.helper-box p{margin:6px 0}.helper-box ul{margin:6px 0 0;padding-left:20px}
+/* Persona findings: mobile menu, asset choice, lighter text contrast */
+.menu-toggle{display:none}
+.asset-choice{border:0;padding:0;margin:12px 0}.asset-choice legend{font-weight:600;padding:0}
+.create-form .notice ul{margin:8px 0 0;padding-left:20px}
+:root{--muted:#5f584e}
+@media(max-width:720px){
+ .menu-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin:12px 0 0;padding:10px 16px;background:#173e43;color:#fff;border:0;border-radius:8px;font-size:15px}
+ .app-sidebar{display:none;margin-top:8px}.app-sidebar.open{display:flex}
+ .app-sidebar nav{display:grid;grid-template-columns:1fr;overflow:visible}
+ .app-sidebar .nav-group{display:block}
+}
+.asset-choice legend{font:600 16px/1.4 inherit;font-family:inherit;float:none;margin:0 0 6px}
