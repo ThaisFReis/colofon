@@ -415,3 +415,5 @@ footer small { margin-right: auto; color: var(--muted) }
 .guide-actions a.primary { background: var(--teal); border-color: var(--teal); color: var(--paper) }
 
 .testnet-banner { background: #fff5e8; color: #673f1b; border-bottom: 1px solid #d5ae7f; text-align: center; padding: 8px 5%; font-size: 14px; line-height: 1.4 }
+
+.hero-note { font-size: 15px }

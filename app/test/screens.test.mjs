@@ -154,3 +154,12 @@ test('T21 a locked account hides the linked wallets until the passkey is verifie
   const open = renderToStaticMarkup(createElement(Account, { ...base, locked: false, profile: { v: 1, wallets: [A], credentialId: 'abc' } }));
   assert.match(open, /Desvincular/); assert.match(open, /Passkey ativa|Passkey active|passkey/i);
 });
+
+test('T22 create starts with 3 guardians and quorum 2, a visible pre-create notice and XLM as the default asset', () => {
+  const action = async () => {};
+  const html = renderToStaticMarkup(createElement(Create, { wallet: '', disabled: false, run: action, call: action, progress: action, complete: action }));
+  assert.match(html, /Guardião 3/); assert.doesNotMatch(html, /Guardião 4/);
+  assert.match(html, /name="threshold"|id="threshold"[^>]*value="2"/);
+  assert.match(html, /Antes de criar, saiba/); assert.match(html, /não substitui testamento/);
+  assert.match(html, /XLM de teste \(padrão/); assert.doesNotMatch(html, /id="asset"/, 'the contract field is hidden until "another asset" is chosen');
+});
