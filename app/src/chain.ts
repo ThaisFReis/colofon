@@ -1,6 +1,6 @@
 import { Buffer } from 'buffer/';
 import { Account, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, Transaction, TransactionBuilder, scValToNative, rpc, xdr } from '@stellar/stellar-sdk';
-import { pickWallet, signXdr, walletAddress, walletNetwork } from './wallet.ts';
+import { pickWallet, restoreWallet, signXdr, walletAddress, walletNetwork } from './wallet.ts';
 import { AppError, L } from './i18n.ts';
 import artifacts from '../../caatinga.artifacts.json';
 import { submitTracked, recoverTracked, PendingTransaction, type PendingRecord } from './transactions.ts';
@@ -41,6 +41,11 @@ export async function connect() {
   if (!address) throw new AppError(L('A carteira não autorizou o acesso.', 'The wallet did not authorize access.'));
   await checkWallet(address);
   return address;
+}
+/** Silent reconnect after a page reload: no popup, only what the wallet kit remembered. */
+export async function restoreSession() {
+  const address = await restoreWallet();
+  return /^G[A-Z2-7]{55}$/.test(address) ? address : '';
 }
 async function checkWallet(expected: string) {
   const [account, network] = await Promise.all([walletAddress().catch(() => ''), walletNetwork()]);

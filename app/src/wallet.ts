@@ -55,3 +55,8 @@ export async function signText(message: string, address: string, networkPassphra
   if (!signedMessage) throw new Error('empty signature');
   return signedMessage;
 }
+
+/** The account the kit remembered from a previous visit (it persists the choice in localStorage), or '' when none. */
+export async function restoreWallet(): Promise<string> {
+  try { return (await kit().getAddress()).address || ''; } catch { return ''; }
+}

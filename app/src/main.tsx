@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Asset, Networks } from '@stellar/stellar-sdk';
 import { assetIssue, guardiansIssue, periodsIssue, quorumIssue } from './config.ts';
 import { amount, date, explain, hex, money, nextStep, paid, planId, short, stateName, sweepBlock, type Snapshot } from './domain';
-import { addTrustline, address, assetInfo, configScVal, connect, contracts, depositArgs, hashArg, invoke, isNullifierUsed, loadPlan, PendingTransaction, read, receipt, u64, validAccount, validateCreate, type CreateInput } from './chain';
+import { addTrustline, address, assetInfo, configScVal, connect, contracts, restoreSession, depositArgs, hashArg, invoke, isNullifierUsed, loadPlan, PendingTransaction, read, receipt, u64, validAccount, validateCreate, type CreateInput } from './chain';
 import { checkClaim, claimArgs, parseProof, type HeirProof } from './claim.ts';
 import { FinalTransactionError, readPending, type PendingRecord } from './transactions.ts';
 import { AppError, detectLang, L, LANG_KEY, lang, locale, setLang, type Lang } from './i18n.ts';
@@ -32,6 +32,7 @@ function App() {
   const [id, setId] = useState(initial.get('plano') || '');
   const [data, setData] = useState<Snapshot | null>(null);
   const [wallet, setWallet] = useState('');
+  useEffect(() => { void restoreSession().then(a => { if (a) setWallet(w => w || a); }); }, []);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
