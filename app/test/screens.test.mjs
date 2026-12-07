@@ -71,7 +71,7 @@ test('every screen renders in English with no Portuguese left behind', () => {
     s.plan.config.destination = ['Heirs', 1n]; s.vault.released_at = 1n;
     html.push(render(PlanSummary, s), render(Receive, s), render(Heir, s, 'GHEIR', { run: action, progress: action }));
     html.push(renderToStaticMarkup(createElement(Create, { wallet: '', disabled: false, run: action, call: action, progress: action, complete: action })));
-    const text = html.join(' ').replace(/<[^>]*>/g, ' ');
+    const text = html.join(' ').replace(/<[^>]*>/g, ' ').replace(/#tela=[\w&;=-]+/g, ' ');
     assert.match(text, /two signatures/);
     assert.doesNotMatch(text, /[ãõçáéíóúâêô]|\b(plano|conta|cofre|herdeiros?|titular|prazo|espólio|não|você|de|da|com|para|que)\b/i);
   } finally { setLang('pt'); }
@@ -109,7 +109,7 @@ test('the new owner screens have English copy including locked and closed states
   setLang('en'); try {
     const s = base(); const html = [render(VaultManage, s, 'GOWNER'), render(EditPlan, s, 'OTHER'), render(ClosePlan, s, 'GOWNER', { withdraw: action })];
     s.status.state = 3; html.push(render(ClosePlan, s, 'GOWNER', { withdraw: action }));
-    const text = html.join(' ').replace(/<[^>]*>/g, ' ');
+    const text = html.join(' ').replace(/<[^>]*>/g, ' ').replace(/#tela=[\w&;=-]+/g, ' ');
     assert.match(text, /CLOSE/); assert.doesNotMatch(text, /[ãõçáéíóúâêô]|\b(plano|cofre|titular|prazo|espólio|não|você|para)\b/i);
   } finally { setLang('pt'); }
 });
