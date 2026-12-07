@@ -89,3 +89,4 @@ main.app-content{width:100%;max-width:none;min-width:0;margin:0;padding:40px 0 7
  .app-sidebar nav button{flex:0 0 auto;white-space:nowrap;min-height:44px}
  .app-sidebar{padding:10px 12px;margin:12px 0 0}
 }
+.helper-box{border:1px solid var(--teal);background:#eef5f6;border-radius:8px;padding:16px 20px;margin:16px 0}.helper-box p{margin:6px 0}.helper-box ul{margin:6px 0 0;padding-left:20px}
