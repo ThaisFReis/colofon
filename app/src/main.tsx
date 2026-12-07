@@ -141,6 +141,7 @@ function App() {
   // Entry screen: only the sign-in, no tabs, no headings of the other screens.
   if (view === 'conta' && !wallet) return <>
     <a className="skip" href="#conteudo">{L('Pular para o conteúdo', 'Skip to content')}</a>
+    <div className="network" role="note"><strong>{L('Rede de testes.', 'Testnet.')}</strong> <span>{L('Use apenas ativos de teste, sem valor.', 'Use test assets only, with no value.')}</span></div>
     <header className="mast login-mast"><a className="brand" href={siteUrl()}><img src={logo} alt=""/>Colofon</a><a className="login-back" href={siteUrl()}>{L('← Voltar ao início', '← Back to home')}</a>{langSwitch}</header>
     <main id="conteudo" className="login">
       <section className="login-story" aria-labelledby="welcome-title">
