@@ -55,6 +55,18 @@ tree depth.
 | Guardian | `trigger.approve_estate` | 246,302 | 0.025 |
 | Keeper (anyone) | `vault.claim_estate` | 9,845 | 0.0010 |
 | Keeper (anyone) | `vault.sweep` | 9,849 | 0.0010 |
+| Owner | `trigger.check_in` (the periodic sign of life) | 4,180 | 0.0004 |
+| Owner | `registry.update_plan` | 6,428 | 0.0006 |
+| Owner | `trigger.revoke` | 4,126 | 0.0004 |
+| Owner | `vault.withdraw` | 9,024 | 0.0009 |
+| Keeper (anyone) | `bump` on registry, trigger and vault (each) | 1,827 / 3,402 / 2,368 | 0.0002 / 0.0003 / 0.0002 |
+
+Measured on 2026-12-07 on testnet (plan 16, created and revoked only for this measurement): `check_in` ×2,
+`update_plan`, `revoke` and the three `bump`s; `withdraw` and the claims come from the earlier demo runs. Each
+figure is the fee charged on the transaction (from Horizon through `scripts/costs-from-horizon.py`, median
+over the calls seen), and it excludes the rent of new entries (none of these operations creates one). A
+yearly check-in therefore costs the owner about 0.0004 XLM; the periodic cost of the plan is the keeper's `bump`,
+a fraction of a thousandth of an XLM per contract per day.
 
 Per plan, with 2 heirs and 2 guardians confirming: **≈ 0.87 XLM in total**, of which 0.66 is paid by
 the owner, 0.05 by the guardians, 0.16 by the heirs and less than 0.001 by the keeper. With a
