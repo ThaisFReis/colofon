@@ -2,6 +2,7 @@
 // The app never sees keys or seed phrases: the wallet holds them and only returns signatures.
 import { StellarWalletsKit } from '@creit.tech/stellar-wallets-kit/sdk';
 import { defaultModules } from '@creit.tech/stellar-wallets-kit/modules/utils';
+import { WalletConnectModule, WalletConnectTargetChain } from '@creit.tech/stellar-wallets-kit/modules/wallet-connect';
 import { Networks, SwkAppLightTheme, type SwkAppTheme } from '@creit.tech/stellar-wallets-kit/types';
 
 // Acervo palette (see style.css), so the wallet picker looks like the rest of the app.
@@ -20,10 +21,20 @@ const acervo: SwkAppTheme = {
   'font-family': "'Helvetica Neue', Helvetica, Arial, sans-serif",
 };
 
+// WalletConnect lets a computer sign with the wallet on the phone (scan a QR code). It needs a free
+// Reown project ID in VITE_WALLETCONNECT_PROJECT_ID; without it the option is simply not offered.
+const wcProject = import.meta.env?.VITE_WALLETCONNECT_PROJECT_ID as string | undefined;
+export const phoneWalletEnabled = !!wcProject;
+const walletConnect = () => wcProject ? [new WalletConnectModule({
+  projectId: wcProject,
+  allowedChains: [WalletConnectTargetChain.TESTNET],
+  metadata: { name: 'Colofon', description: 'Estate plans on Stellar (testnet)', url: location.origin, icons: [location.origin + '/assets/colofon.svg'] },
+})] : [];
+
 let started = false;
 function kit() {
   if (!started) {
-    StellarWalletsKit.init({ modules: defaultModules({ filterBy: m => ['varial', 'xbull', 'albedo', 'lobstr', 'hana', 'rabet'].includes(m.productId) }), network: Networks.TESTNET, theme: acervo, authModal: { showInstallLabel: true, hideUnsupportedWallets: true } });
+    StellarWalletsKit.init({ modules: [...defaultModules({ filterBy: m => ['varial', 'xbull', 'albedo', 'lobstr', 'hana', 'rabet'].includes(m.productId) }), ...walletConnect()], network: Networks.TESTNET, theme: acervo, authModal: { showInstallLabel: true, hideUnsupportedWallets: true } });
     started = true;
   }
   return StellarWalletsKit;
