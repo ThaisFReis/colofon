@@ -8,3 +8,4 @@ export const walletAddress = unavailable;
 export const walletNetwork = async () => null;
 export const signXdr = unavailable;
 export const signText = unavailable;
+export const restoreWallet = async () => '';
