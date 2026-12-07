@@ -91,11 +91,13 @@ center: `artifact_change wasm_upgraded`; `ctg read trigger.version` → 3. Then 
 > A decisão vem sempre do estado na blockchain, cada ação tem uma chave reservada antes do envio, e o próprio contrato recusa duplicatas.\
 > *EN: The decision always comes from the on-chain state, each action has a key reserved before sending, and the contract itself refuses duplicates.*
 >
-> Na primeira rodada achamos um bug nosso: uma falha depois do envio fazia reenviar.\
-> *EN: In the first run we found a bug of ours: a failure after submission caused a resend.*
+> Achamos um bug nosso: uma falha depois do envio fazia reenviar. Agora a retentativa acompanha o mesmo hash.\
+> *EN: We found a bug of ours: a failure after submission caused a resend. Now the retry follows the same hash.*
 >
-> Agora a retentativa acompanha o mesmo hash, e há um teste para isso.\
-> *EN: Now the retry follows the same hash, and there is a test for it.*
+> E matar o processo no meio do ciclo e reiniciar não duplica nada: está no teste de queda e reinício.\
+> *EN: And killing the process mid-cycle and restarting duplicates nothing: see the crash-and-restart test.*
+
+**Screen (add):** `docs/evidence/keeper-crash-restart.txt` (2 tests passing).
 
 ### 2:35–2:50 · Keys
 **Screen:** `docs/keys.md`, key table and keeper section; `.gitignore`.
@@ -105,8 +107,11 @@ center: `artifact_change wasm_upgraded`; `ctg read trigger.version` → 3. Then 
 ### 2:50–3:00 · Close
 > Um keeper que qualquer um pode rodar, que sobrevive a queda de RPC e a upgrade de contrato.\
 > *EN: A keeper anyone can run, that survives an RPC outage and a contract upgrade.*
+>
+> É um keeper confiável e verificável, não um sistema de produção completo: só testnet.\
+> *EN: It is a reliable, verifiable keeper, not a complete production system: testnet only.*
 
-**Cut if over time:** the 2:35–2:50 block.
+**Cut if over time:** the 2:35–2:50 block (keys stay documented in `docs/keys.md`, which the submission links).
 
 ## Before recording
 

@@ -18,6 +18,9 @@
 Common opening (`README.md` in this folder), with one addition:
 > Na América Latina, cada vez mais gente guarda poupança em dólar digital, em autocustódia.\
 > *EN: In Latin America, more and more people keep their savings in digital dollars, in self-custody.*
+>
+> Isto é um problema de pagamento: liquidar um ativo sob condição, para vários beneficiários, sem deixar pagamento pela metade.\
+> *EN: This is a payment problem: settling an asset under a condition, for several beneficiaries, without leaving a payment half done.*
 
 ### 0:20–0:45 · Inside probate, not against it
 **Screen:** the two possible destinations: estate account (default) and heirs with a ZK proof.
@@ -102,6 +105,11 @@ partial states" table in `docs/bounties/payments-rwa.md`.
 >
 > e, pelas regras do Banco Central, o app não guarda chaves, não cobra sobre o valor e não converte para reais.\
 > *EN: and, under Central Bank rules, the app holds no keys, charges no fee on the amount and does not convert to reais.*
+>
+> Não afirmamos validade legal: a confirmação dos guardiões não vale como certidão de óbito.\
+> *EN: We do not claim legal validity: the guardians' confirmation is not a death certificate.*
+
+**Screen (add):** the section "What this project does not claim" in `docs/compliance.md`.
 
 ### 2:50–3:00 · Close
 > Herança em stablecoin, pronta para o inventário, na Stellar.\
