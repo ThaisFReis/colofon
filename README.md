@@ -13,6 +13,20 @@ Once the grace period ends and a majority of guardians confirm the death, the Va
 The whole cycle of build, deploy, contract linking, upgrade and ZK uses
 [Caatinga](https://github.com/Dione-b/caatinga) (`ctg`).
 
+## Contract IDs (testnet)
+
+Deployed and wired through Caatinga (`caatinga.config.ts`, `caatinga.artifacts.json`); the IDs below are read from that file.
+
+| Contract | ID (explorer) | WASM hash |
+| --- | --- | --- |
+| `verifier` | [`CDPWXTHIWDVX54EKMDI6HA3Y3GDAQ3YCPR4RR4SZUSBG5HQ4FU7P743O`](https://stellar.expert/explorer/testnet/contract/CDPWXTHIWDVX54EKMDI6HA3Y3GDAQ3YCPR4RR4SZUSBG5HQ4FU7P743O) | `25adf4c5` |
+| `registry` | [`CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5`](https://stellar.expert/explorer/testnet/contract/CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5) | `731f2062` |
+| `vault` | [`CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H`](https://stellar.expert/explorer/testnet/contract/CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H) | `de62f962` |
+| `trigger` | [`CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A`](https://stellar.expert/explorer/testnet/contract/CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A) | `c9d9b9ac` |
+
+`npx ctg status --network testnet --strict` on 2026-12-07: exit 0, all four deployed, bindings fresh
+(see [`docs/bounties/multi-contract.md`](docs/bounties/multi-contract.md)).
+
 ## Contracts
 
 ```
@@ -119,7 +133,7 @@ npx ctg status --network testnet --strict       # everything deployed, bindings 
 fixtures in `contracts/vault/test_fixtures/`; `ctg zk build --embed-vk` generates a *new* development
 ceremony and overwrites that key, so after it the vault's ZK tests fail (8 of 22) until you
 `git checkout contracts/` or regenerate the fixtures with `scripts/prove-heir.sh`. Verified on a clean
-clone on 2026-12-07: with the committed key, all tests pass (contracts 6 + 22 + 23 + 4, `tools/prove` 3,
+clone on 2026-12-07: with the committed key, all tests pass (contracts 7 (registry, new) + 6 + 22 + 23 + 4, `tools/prove` 3,
 circuit 8 cases, keeper 30, app 50).
 
 To redeploy with new IDs while keeping the history: `ctg deploy --upgrade`. To swap the code

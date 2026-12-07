@@ -76,3 +76,19 @@ npx ctg status --network testnet --strict && npx ctg smoke --network testnet --s
 npm test                                                   # 23 trigger + 21 vault + ...
 PLAN_ID=<next> scripts/e2e-zk.sh                           # full lifecycle on testnet
 ```
+
+## `ctg status --strict` (2026-12-07, fresh clone of `main`)
+
+```text
+$ npx ctg status --network testnet --strict
+✔ Project: heranca
+ℹ Network: testnet (flag)
+ℹ CONTRACT  CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ verifier  CDPWX…743O   25adf4c5   ✓         fresh     —
+ℹ registry  CD3AQ…TAK5   731f2062   ✓         fresh     —
+ℹ vault     CBGZC…JV7H   de62f962   ✓         fresh     registry, verifier
+ℹ trigger   CAH2M…VZ4A   c9d9b9ac   ✓         fresh     registry, vault
+ℹ ZK circuits:
+ℹ   heir_membership: not built   (expected on a fresh clone: `ctg zk build` is a separate step)
+exit code: 0
+```
