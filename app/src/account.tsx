@@ -4,6 +4,8 @@ import { KEEPER_API, keeperPost } from './notices.ts';
 import { loadPlan } from './chain';
 import { addHeirPlan, candidates, entriesFor, findLastId, groupEntries, heirPlans, MAX_DETAILS, removeHeirPlan, toDetail, type Entry, type Group, type PlanDetail, type PlanRow } from './account.ts';
 import { paid, planId, short, stateName, type Snapshot } from './domain';
+import { MAX_WALLETS, linkWallet, unlinkWallet, saveProfile, type Profile } from './profile.ts';
+import { createPasskey, passkeySupported } from './passkey.ts';
 
 const CHAIN_PLANS = 20;
 type Open = (view: 'titular' | 'confirmar' | 'parte' | 'publico', id: string) => void;
@@ -16,9 +18,11 @@ function actionText(g: Group) {
     : L('O prazo do sinal de vida está perto.', 'The sign-of-life deadline is close.');
 }
 
-function PlanCard({ g, a, disabled }: { g: Group; a: Actions; disabled: boolean }) {
+function PlanCard({ g, a, disabled, signer }: { g: Group; a: Actions; disabled: boolean; signer: string }) {
   const owner = g.roles.includes('owner'), guardian = g.roles.includes('guardian');
   const id = String(g.id);
+  // The plan may belong to another linked wallet: reading is free, signing needs that wallet connected.
+  const canSign = !g.wallets.length || g.wallets.includes(signer);
   return <li className={g.action ? 'account-card needs-action' : 'account-card'}>
     <div className="plan-card-content">
       <div className="plan-card-heading"><strong>{L('Plano nº', 'Plan no.')} {g.id}</strong><span className={'status-chip state-' + g.state}>{stateName(g.state)}</span></div>
@@ -28,12 +32,42 @@ function PlanCard({ g, a, disabled }: { g: Group; a: Actions; disabled: boolean 
       {g.action && <p className="plan-card-alert" role="status"><b>{L('Precisa da sua atenção', 'Needs your attention')}</b>{actionText(g)}</p>}
     </div>
     <div className="card-actions">
-      {owner && g.ownerAction && <button disabled={disabled} onClick={() => a.checkIn(id)}>{L('Dar sinal de vida', 'Give sign of life')}</button>}
-      {guardian && g.action === 'confirm' && <button className="danger" disabled={disabled} onClick={() => a.open('confirmar', id)}>{L('Revisar e confirmar', 'Review and confirm')}</button>}
+      {!canSign && <p className="plan-card-alert" role="note">{L('Para assinar, conecte a carteira', 'To sign, connect the wallet')} <span className="identifier">{short(g.wallets[0])}</span>.</p>}
+      {owner && g.ownerAction && <button disabled={disabled || !canSign} onClick={() => a.checkIn(id)}>{L('Dar sinal de vida', 'Give sign of life')}</button>}
+      {guardian && g.action === 'confirm' && <button className="danger" disabled={disabled || !canSign} onClick={() => a.open('confirmar', id)}>{L('Revisar e confirmar', 'Review and confirm')}</button>}
       {owner && <button className={g.ownerAction ? "secondary" : "plan-card-primary"} disabled={disabled} onClick={() => a.open('titular', id)}>{L('Abrir como titular', 'Open as owner')}</button>}
       {guardian && !(g.action === 'confirm') && <button className={owner ? "secondary" : "plan-card-primary"} disabled={disabled} onClick={() => a.open('confirmar', id)}>{L('Abrir como guardião', 'Open as guardian')}</button>}
     </div>
   </li>;
+}
+
+/** The account: wallets linked in this browser, and an optional passkey that locks them. */
+function WalletsPanel({ wallet, profile, setProfile }: { wallet: string; profile: Profile; setProfile: (p: Profile) => void }) {
+  const [error, setError] = useState('');
+  const save = (p: Profile) => { saveProfile(localStorage, p); setProfile(p); setError(''); };
+  const link = () => {
+    const r = linkWallet(profile, wallet);
+    if (r.ok) save(r.profile);
+    else setError(r.reason === 'duplicate' ? L('Esta carteira já está vinculada.', 'This wallet is already linked.') : r.reason === 'limit' ? L(`O limite é de ${MAX_WALLETS} carteiras.`, `The limit is ${MAX_WALLETS} wallets.`) : L('Conecte uma carteira Stellar para vincular.', 'Connect a Stellar wallet to link it.'));
+  };
+  const addPasskey = async () => {
+    try { save({ ...profile, credentialId: await createPasskey(L('Conta Colofon', 'Colofon account')) }); }
+    catch { setError(L('Não foi possível criar a passkey. Tente de novo ou use outro aparelho.', 'The passkey could not be created. Try again or use another device.')); }
+  };
+  const linked = profile.wallets.includes(wallet);
+  return <section className="section account-block" aria-labelledby="wallets-title">
+    <p className="eyebrow">{L('Conta', 'Account')}</p>
+    <h2 id="wallets-title">{L('Carteiras desta conta', 'Wallets in this account')}</h2>
+    <p>{L('Vincule mais de uma carteira para ver todos os seus planos num só lugar. Para trocar de carteira, use “Trocar” no topo da página. Assinar continua sendo sempre com a carteira de cada papel.', 'Link more than one wallet to see all your plans in one place. To switch wallets, use “Switch” at the top of the page. Signing is always done with the wallet that holds each role.')}</p>
+    {!profile.wallets.length ? <p className="empty">{L('Nenhuma carteira vinculada ainda.', 'No wallet linked yet.')}</p> : <ul className="account-list">{profile.wallets.map((w) => <li key={w} className="account-card"><div><span className="identifier">{short(w)}</span> {w === wallet && <span className="role-chip">{L('Conectada agora', 'Connected now')}</span>}</div><div className="card-actions"><button className="text-button" onClick={() => save(unlinkWallet(profile, w))} aria-label={L('Desvincular ', 'Unlink ') + short(w)}>{L('Desvincular', 'Unlink')}</button></div></li>)}</ul>}
+    {wallet && !linked && <button onClick={link}>{L('Vincular a carteira conectada', 'Link the connected wallet')} ({short(wallet)})</button>}
+    {error && <p role="alert" className="field-error">{error}</p>}
+    <h3>{L('Passkey', 'Passkey')}</h3>
+    {!passkeySupported() ? <p className="privacy">{L('Este navegador não oferece passkey.', 'This browser does not offer passkeys.')}</p>
+      : profile.credentialId ? <p>{L('Passkey ativa neste aparelho: a lista de carteiras só abre depois da sua biometria ou PIN.', 'Passkey active on this device: the wallet list only opens after your biometrics or PIN.')} <button className="text-button" onClick={() => save({ ...profile, credentialId: undefined })}>{L('Remover a passkey', 'Remove the passkey')}</button></p>
+      : <><p>{L('Proteja a entrada nesta conta com a biometria ou o PIN do aparelho.', 'Protect entry to this account with the device biometrics or PIN.')}</p><button className="secondary" disabled={!profile.wallets.length} onClick={() => void addPasskey()}>{L('Criar passkey neste aparelho', 'Create a passkey on this device')}</button>{!profile.wallets.length && <p className="privacy">{L('Vincule uma carteira primeiro.', 'Link a wallet first.')}</p>}</>}
+    <p className="privacy">{L('A lista e a passkey ficam só neste navegador; nenhum servidor sabe quais carteiras são suas. A passkey é uma trava de acesso: ela não assina transações e não substitui a carteira. Em outro aparelho, vincule de novo.', 'The list and the passkey stay in this browser only; no server knows which wallets are yours. The passkey is an access lock: it does not sign transactions or replace the wallet. On another device, link again.')}</p>
+  </section>;
 }
 
 /** Anyone may report: it only e-mails the contacts that owner and guardians confirmed. */
@@ -90,7 +124,7 @@ function HeirList({ wallet, open }: { wallet: string; open: Open }) {
   </section>;
 }
 
-export function Account({ wallet, connect, open, create, checkIn, reload, disabled }: { wallet: string; connect: () => void; open: Open; create: () => void; checkIn: (id: string) => void; reload: string; disabled: boolean }) {
+export function Account({ locked, unlock, wallet, wallets, profile, setProfile, connect, open, create, checkIn, reload, disabled }: { locked: boolean; unlock: () => void; wallet: string; wallets: string[]; profile: Profile; setProfile: (p: Profile) => void; connect: () => void; open: Open; create: () => void; checkIn: (id: string) => void; reload: string; disabled: boolean }) {
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [keeperDown, setKeeperDown] = useState(false);
   const [stamp, setStamp] = useState(0);
@@ -99,7 +133,7 @@ export function Account({ wallet, connect, open, create, checkIn, reload, disabl
   const [lookup, setLookup] = useState('');
   const a: Actions = { open, create, checkIn };
   useEffect(() => {
-    if (!wallet) return;
+    if (!wallets.length) return;
     let live = true; setEntries(null); setKeeperDown(false); setFailed(false);
     (async () => {
       // Without the keeper: probe the chain for the newest plans and read them directly (slower, newest only).
@@ -113,17 +147,17 @@ export function Account({ wallet, connect, open, create, checkIn, reload, disabl
       try {
         const rows = await (await fetch(`${KEEPER_API}/plans`)).json() as PlanRow[];
         if (!Array.isArray(rows)) throw new Error('keeper');
-        const ids = candidates(rows, wallet);
+        const ids = [...new Set(wallets.flatMap((w) => candidates(rows, w)))].slice(0, MAX_DETAILS);
         const details = (await Promise.all(ids.map((id) => fetch(`${KEEPER_API}/plans/${id}`).then((r) => r.ok ? r.json() as Promise<PlanDetail> : null).catch(() => null)))).filter((d): d is PlanDetail => !!d);
-        if (live) { setEntries(entriesFor(details, wallet, Math.floor(Date.now() / 1000))); setStamp(Date.now()); }
+        if (live) { setEntries(wallets.flatMap((w) => entriesFor(details, w, Math.floor(Date.now() / 1000)))); setStamp(Date.now()); }
       } catch {
-        try { const details = await fromChain(); if (live) { setKeeperDown(true); setEntries(entriesFor(details, wallet, Math.floor(Date.now() / 1000))); setStamp(Date.now()); } }
+        try { const details = await fromChain(); if (live) { setKeeperDown(true); setEntries(wallets.flatMap((w) => entriesFor(details, w, Math.floor(Date.now() / 1000)))); setStamp(Date.now()); } }
         catch { if (live) { setKeeperDown(true); setEntries(null); setFailed(true); } }
       }
     })();
     return () => { live = false; };
-  }, [wallet, round, reload]);
-  if (!wallet) return <section className="section"><p className="eyebrow">{L('Minha conta', 'My account')}</p><h2>{L('Conecte para ver seus planos.', 'Connect to see your plans.')}</h2><p>{L('Não há senha nem cadastro por e-mail: conecte a carteira e veja os planos em que ela tem um papel. Se você só tem uma frase de recuperação, importe-a na própria carteira, nunca aqui.', 'There is no password or e-mail sign-up: connect your wallet and see the plans where it has a role. If you only have a recovery phrase, import it in the wallet itself, never here.')}</p><button disabled={disabled} onClick={connect}>{L('Conectar carteira', 'Connect wallet')}</button></section>;
+  }, [wallets.join(','), round, reload]);
+  if (!wallets.length) return <section className="section"><p className="eyebrow">{L('Minha conta', 'My account')}</p><h2>{L('Conecte para ver seus planos.', 'Connect to see your plans.')}</h2><p>{L('Não há senha nem cadastro por e-mail: conecte a carteira e veja os planos em que ela tem um papel. Se você só tem uma frase de recuperação, importe-a na própria carteira, nunca aqui.', 'There is no password or e-mail sign-up: connect your wallet and see the plans where it has a role. If you only have a recovery phrase, import it in the wallet itself, never here.')}</p><button disabled={disabled} onClick={connect}>{L('Conectar carteira', 'Connect wallet')}</button></section>;
   const groups = groupEntries(entries ?? []);
   const urgent = groups.filter((g) => g.action), rest = groups.filter((g) => !g.action);
   // A degraded read that found nothing proves nothing: do not offer "create the first plan" on top of it.
@@ -131,7 +165,7 @@ export function Account({ wallet, connect, open, create, checkIn, reload, disabl
   return <>
     <section className="section dashboard">
       <div className="dash-head">
-        <div><p className="eyebrow">{L('Painel', 'Dashboard')} · <span className="identifier">{short(wallet)}</span></p><h2>{L('Seus planos', 'Your plans')}</h2></div>
+        <div><p className="eyebrow">{L('Painel', 'Dashboard')} · <span className="identifier">{wallets.length > 1 ? L(`${wallets.length} carteiras`, `${wallets.length} wallets`) : short(wallets[0])}</span></p><h2>{L('Seus planos', 'Your plans')}</h2></div>
         <button disabled={disabled} onClick={create}>{L('Criar plano', 'Create plan')}</button>
       </div>
       {unreliableEmpty && <div className="notice error" role="alert"><p><strong>{L('Não deu para carregar seus planos.', 'We could not load your plans.')}</strong></p><p>{L('Isso não quer dizer que você não tenha planos. Tente de novo em instantes ou abra um plano pelo número em “Consultar um plano”.', 'That does not mean you have no plans. Try again in a moment or open a plan by number in “Look up a plan”.')}</p><button className="secondary" disabled={disabled} onClick={() => setRound(r => r + 1)}>{L('Tentar de novo', 'Try again')}</button></div>}
@@ -139,9 +173,9 @@ export function Account({ wallet, connect, open, create, checkIn, reload, disabl
       {failed && <p className="notice" role="alert">{L('Não foi possível carregar seus planos agora. Confira a internet e tente atualizar, ou abra um plano pelo número em “Consultar um plano”.', 'Your plans could not be loaded right now. Check your connection and try refreshing, or open a plan by number in “Look up a plan”.')} <button className="text-button" onClick={() => setRound((n) => n + 1)}>{L('Atualizar', 'Refresh')}</button></p>}
       {entries === null && !failed && <p role="status">{L('Consultando seus planos…', 'Loading your plans…')}</p>}
       {entries !== null && !unreliableEmpty && <>
-        {urgent.length > 0 && <div className="notice urgent"><strong>{L(`Precisa da sua ação (${urgent.length})`, `Needs your action (${urgent.length})`)}</strong><ul className="account-list">{urgent.map((g) => <PlanCard key={g.id} g={g} a={a} disabled={disabled}/>)}</ul></div>}
+        {urgent.length > 0 && <div className="notice urgent"><strong>{L(`Precisa da sua ação (${urgent.length})`, `Needs your action (${urgent.length})`)}</strong><ul className="account-list">{urgent.map((g) => <PlanCard key={g.id} g={g} a={a} disabled={disabled} signer={wallet}/>)}</ul></div>}
         {urgent.length > 0 && rest.length > 0 && <h3>{L('Outros planos', 'Other plans')}</h3>}
-        {rest.length ? <ul className="account-list">{rest.map((g) => <PlanCard key={g.id} g={g} a={a} disabled={disabled}/>)}</ul>
+        {rest.length ? <ul className="account-list">{rest.map((g) => <PlanCard key={g.id} g={g} a={a} disabled={disabled} signer={wallet}/>)}</ul>
           : !urgent.length && <div className="empty"><p>{L('Nenhum plano em que esta carteira seja titular ou guardiã. Se você criou ou recebeu um plano com outra carteira, troque de carteira.', 'No plan where this wallet is the owner or a guardian. If you created or were given a plan with another wallet, switch wallets.')}</p><button disabled={disabled} onClick={create}>{L('Criar o primeiro plano', 'Create your first plan')}</button></div>}
         <p className="privacy">{L(`Atualizado às ${new Date(stamp).toLocaleTimeString(locale())}. `, `Updated at ${new Date(stamp).toLocaleTimeString(locale())}.`)} <button className="text-button" onClick={() => setRound((n) => n + 1)}>{L('Atualizar', 'Refresh')}</button></p>
       </>}
@@ -155,6 +189,7 @@ export function Account({ wallet, connect, open, create, checkIn, reload, disabl
         </div>
       </section>
     </section>
-    <HeirList wallet={wallet} open={open}/>
+    {locked ? <section className="section account-block"><h2>{L('Carteiras desta conta', 'Wallets in this account')}</h2><p>{L('A lista de carteiras vinculadas está protegida por passkey.', 'The linked wallet list is protected by a passkey.')}</p><button onClick={unlock}>{L('Desbloquear com passkey', 'Unlock with passkey')}</button></section> : <WalletsPanel wallet={wallet} profile={profile} setProfile={setProfile}/>}
+    {wallet && <HeirList wallet={wallet} open={open}/>}
   </>;
 }

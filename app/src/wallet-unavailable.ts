@@ -9,3 +9,5 @@ export const walletNetwork = async () => null;
 export const signXdr = unavailable;
 export const signText = unavailable;
 export const restoreWallet = async () => '';
+
+export const phoneWalletEnabled = false;

@@ -6,7 +6,7 @@ export type PlanDetail = {
   status: { state: number; last_check_in: string; grace_started: string; confirmations: string[] };
 };
 export type Role = 'owner' | 'guardian';
-export type Entry = { id: number; role: Role; state: number; deadline: number | null; action: 'check_in_soon' | 'grace' | 'confirm' | null; confirmed: number; threshold: number };
+export type Entry = { id: number; role: Role; wallet?: string; state: number; deadline: number | null; action: 'check_in_soon' | 'grace' | 'confirm' | null; confirmed: number; threshold: number };
 
 export const MAX_DETAILS = 40;
 export const SOON_SECS = 14 * 86400;
@@ -33,7 +33,7 @@ export function entriesFor(details: PlanDetail[], wallet: string, now: number): 
       let action: Entry['action'] = null;
       if (role === 'owner') action = s.state === 1 ? 'grace' : s.state === 0 && inactivityEnds - now <= SOON_SECS ? 'check_in_soon' : null;
       else if (s.state === 1 && !s.confirmations.includes(wallet)) action = 'confirm';
-      out.push({ id: d.plan_id, role, state: s.state, deadline, action, confirmed, threshold: c.threshold });
+      out.push({ id: d.plan_id, role, wallet, state: s.state, deadline, action, confirmed, threshold: c.threshold });
     }
   }
   return out.sort((a, b) => Number(!!b.action) - Number(!!a.action) || b.id - a.id);
@@ -75,13 +75,14 @@ export function toDetail(id: number, plan: { owner: string; config: { guardians:
   };
 }
 
-export type Group = { id: number; roles: Role[]; state: number; deadline: number | null; action: Entry['action']; ownerAction: Entry['action']; confirmed: number; threshold: number };
+export type Group = { id: number; roles: Role[]; wallets: string[]; state: number; deadline: number | null; action: Entry['action']; ownerAction: Entry['action']; confirmed: number; threshold: number };
 /** One card per plan: the wallet may be owner and guardian of the same plan. */
 export function groupEntries(entries: Entry[]): Group[] {
   const by = new Map<number, Group>();
   for (const e of entries) {
-    const g = by.get(e.id) ?? { id: e.id, roles: [], state: e.state, deadline: e.deadline, action: null, ownerAction: null, confirmed: e.confirmed, threshold: e.threshold };
-    g.roles.push(e.role);
+    const g = by.get(e.id) ?? { id: e.id, roles: [], wallets: [], state: e.state, deadline: e.deadline, action: null, ownerAction: null, confirmed: e.confirmed, threshold: e.threshold };
+    if (!g.roles.includes(e.role)) g.roles.push(e.role);
+    if (e.wallet && !g.wallets.includes(e.wallet)) g.wallets.push(e.wallet);
     if (e.role === 'owner') g.ownerAction = e.action;
     g.action = g.action ?? e.action;
     by.set(e.id, g);

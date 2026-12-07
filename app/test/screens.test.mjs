@@ -141,6 +141,16 @@ test('a fully paid private plan shows the closing message and no claim form', ()
 });
 test('T20 my account asks for a wallet, never for a password or recovery phrase', async () => {
   const { Account } = await import('../.qa/main.js');
-  const html = renderToStaticMarkup(createElement(Account, { wallet: '', connect: () => {}, open: () => {}, disabled: false }));
+  const html = renderToStaticMarkup(createElement(Account, { locked: false, unlock: () => {}, wallet: '', wallets: [], profile: { v: 1, wallets: [] }, setProfile: () => {}, connect: () => {}, open: () => {}, disabled: false }));
   assert.match(html, /Conectar carteira/); assert.match(html, /nunca aqui/); assert.doesNotMatch(html, /type="password"/);
+});
+
+test('T21 a locked account hides the linked wallets until the passkey is verified', async () => {
+  const { Account } = await import('../.qa/main.js');
+  const A = 'G' + 'A'.repeat(55);
+  const base = { unlock: () => {}, wallet: A, wallets: [A], setProfile: () => {}, connect: () => {}, open: () => {}, disabled: false };
+  const locked = renderToStaticMarkup(createElement(Account, { ...base, locked: true, profile: { v: 1, wallets: [A], credentialId: 'abc' } }));
+  assert.match(locked, /Desbloquear com passkey/); assert.doesNotMatch(locked, /Desvincular/);
+  const open = renderToStaticMarkup(createElement(Account, { ...base, locked: false, profile: { v: 1, wallets: [A], credentialId: 'abc' } }));
+  assert.match(open, /Desvincular/); assert.match(open, /Passkey ativa|Passkey active|passkey/i);
 });
