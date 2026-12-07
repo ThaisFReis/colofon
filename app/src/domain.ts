@@ -39,7 +39,7 @@ export function money(value: bigint, decimals: number) {
 }
 export const hex = (bytes: Uint8Array) => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
 export const short = (s: string) => s.length > 20 ? `${s.slice(0, 7)}…${s.slice(-6)}` : s;
-export const date = (s: bigint | number) => new Date(Number(s) * 1000).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
+export const date = (s: bigint | number) => new Date(Number(s) * 1000).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
 export function paid(s: Snapshot) { return s.vault.released && s.vault.frozen > 0n && (s.vault.paid >= s.vault.frozen || s.vault.swept); }
 export function nextStep(s: Snapshot, now = Math.floor(Date.now() / 1000)): string {
   const { status: t, plan: { config: c }, vault: v, proposal: p } = s;
