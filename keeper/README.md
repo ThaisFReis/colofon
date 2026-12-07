@@ -26,6 +26,15 @@ KEEPER_IDENTITY=heranca-keeper npm start          # Stellar CLI identity, or
 KEEPER_SECRET=S... npm start                      # secret from the environment/CI
 ```
 
+Or in a container (build from the repository root; tested: the service starts and reads the artifacts):
+
+```bash
+docker build -f keeper/Dockerfile -t colofon-keeper .
+docker run --env-file keeper/.env -v keeper-data:/app/keeper/data -p 8787:8787 colofon-keeper
+```
+
+`keeper/.env.example` lists every variable; copy it to `keeper/.env` (git-ignored).
+
 | Variable | Default | Use |
 | --- | --- | --- |
 | `KEEPER_IDENTITY` / `KEEPER_SECRET` | — | Key of the account that pays the fees (see `docs/keys.md`) |

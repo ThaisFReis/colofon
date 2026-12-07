@@ -1,0 +1,10 @@
+✔ a restart after a crash mid-action never duplicates start_grace or execute (4.942287ms)
+✔ a stale in-flight record is retried and the contract's WrongState closes it without a second effect (1.264297ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 332.678738

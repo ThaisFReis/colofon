@@ -132,6 +132,18 @@ SAC `CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75`):
 Since the Vault holds all plans at a single address, a freeze hits all of them. Recommendation for
 mainnet: one Vault per plan or per owner. Details in `docs/zk-threat-model.md` (T21–T23).
 
+## What this project does not claim
+
+- **Legal validity.** A guardians' confirmation of death is not a legal event. In Brazil the death
+  certificate (certidão de óbito) and the probate inventory (extrajudicial under Lei 11.441/2007 when
+  there is consensus) are what count; the protocol only moves test assets according to on-chain rules.
+- **Compulsory heirs.** Nothing here overrides the legitimate share of compulsory heirs (CC arts. 1.845–1.846).
+- **KYC/AML.** There is no identity verification of owner, guardians or heirs.
+- **Tax.** ITCMD and the declaration to the Receita Federal are not calculated or filed.
+- **Service-provider status.** Whether the operator would be a virtual asset service provider was not
+  verified with the regulator.
+- **Real funds.** Testnet and test assets only; no audit; development ceremony.
+
 ## Only a lawyer can settle
 
 **Brazil**

@@ -29,6 +29,27 @@ can do and how to rotate it.
 - **Multiple instances:** allowed. On-chain idempotency (`WrongState`) and the action key in the
   database prevent duplicate effects; in the worst case, one extra fee.
 
+### Threat model of the keeper key
+
+| If the key... | Then | Because |
+| --- | --- | --- |
+| leaks | the attacker can spend the account's XLM and send `start_grace`/`execute`/`bump` | those three calls give the caller no power over funds or destination, and the contracts reject them unless the rules allow them (`WrongState`, `TooEarly`); check it with `contracts/vault` test `only_trigger_can_release` and the keeper's `decide` tests |
+| is lost | the plans stop being advanced by *this* keeper until another instance starts | any account can run a keeper; nothing on chain refers to this one |
+| is stolen and used to flood | the cost is the account's balance, not the plans | the keeper is not an admin of anything |
+
+- **Paying account:** the same key. It is a plain Stellar account that holds only fee money; never
+  use the owner, a guardian, an heir or the contract admin as the keeper.
+- **Minimum balance:** alert before the balance can no longer cover the next bump: the six-monthly code and instance
+  rent in `docs/costs.md` is paid from this account, so size it from that table.
+- **Configuration:** copy `keeper/.env.example` to `keeper/.env` (git-ignored) or inject the variables
+  from the orchestrator; `KEEPER_SECRET` is read once at start and kept only in memory.
+- **What never reaches a log:** the secret, SMTP credentials, verification codes, e-mail addresses
+  (logs carry a recipient index, not the address), heir secrets and proof inputs. `/health` shows the
+  public key and the RPC URL only.
+- **Crash and restart:** the action table in SQLite plus the chain state make a restart safe;
+  evidence in [`docs/evidence/keeper-crash-restart.txt`](evidence/keeper-crash-restart.txt)
+  (`keeper/test/crash-restart.test.ts`).
+
 ## Contract admin
 
 Today (testnet) it is a single key. It can replace the code of any contract with
