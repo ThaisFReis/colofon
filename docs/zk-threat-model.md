@@ -125,6 +125,24 @@ Assuming an honest ceremony and a collision-resistant Poseidon:
 Transactions and plan numbers in the table refer to the first testnet deployment unless marked otherwise;
 the current IDs are in `caatinga.artifacts.json`.
 
+## Who sees what
+
+| Party | Before the claim | After the claim |
+| --- | --- | --- |
+| **Owner** | Everything: heirs, shares, destinations, secrets (they build the tree) | Same |
+| **Executor / designated estate** | The sealed list, if the owner hands it over; nothing from the chain beyond the public data | The sealed list and the claims |
+| **Guardians** | Plan rules, their own confirmation; not the heir list | The claims (public) |
+| **Heir (themself)** | Own secret, share, destination and the sibling hashes on their path | Same; others' claims are public |
+| **Other heirs** | Nothing about each other, except what the sibling hashes let them infer (see the leaks below) | Each claim's share, amount and destination |
+| **On-chain observer** | Owner, asset, amounts deposited, the Merkle root, the guardians, the deadlines | Per claim: share (`bps`), amount, destination, nullifier and time; the sum of shares reveals how much is left |
+
+`bps` and `recipient_hash` are public inputs by design: the contract assembles them so that the
+caller cannot choose them. **If an heir loses the secret**, the share cannot be claimed; after the
+claim window the executor can sweep the rest to the estate account. **Anonymity set:** with 2 to 5
+heirs it is small; empty leaves are filled with `0`, which is distinguishable from occupied ones
+(see the improvement below), so do not describe the heirs as hidden among strangers: the protection
+is against the public and against the other heirs *until the claim*.
+
 ## Residual privacy leaks
 
 What stays public, even with ZK:

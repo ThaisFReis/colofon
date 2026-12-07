@@ -20,16 +20,18 @@ function PlanCard({ g, a, disabled }: { g: Group; a: Actions; disabled: boolean 
   const owner = g.roles.includes('owner'), guardian = g.roles.includes('guardian');
   const id = String(g.id);
   return <li className={g.action ? 'account-card needs-action' : 'account-card'}>
-    <div>
-      <strong>{L('Plano nº', 'Plan no.')} {g.id}</strong> <span className="status-chip">{stateName(g.state)}</span> {g.roles.map((r) => <span key={r} className="role-chip">{roleName(r)}</span>)}
-      <small>{g.deadline && <>{g.state === 0 ? L('Sinal de vida até', 'Check-in by') : L('Prazo de espera até', 'Grace until')} {when(g.deadline)}. </>}{guardian && g.state === 1 && <>{g.confirmed} {L('de', 'of')} {g.threshold} {L('guardiões confirmaram.', 'guardians confirmed.')}</>}</small>
-      {g.action && <small role="status"><b>{L('Precisa da sua ação:', 'Needs your action:')}</b> {actionText(g)}</small>}
+    <div className="plan-card-content">
+      <div className="plan-card-heading"><strong>{L('Plano nº', 'Plan no.')} {g.id}</strong><span className={'status-chip state-' + g.state}>{stateName(g.state)}</span></div>
+      <p className="plan-card-role">{L('Seu papel neste plano', 'Your role in this plan')}<span>{g.roles.map(roleName).join(' · ')}</span></p>
+      {g.deadline && <div className="plan-card-deadline"><span>{g.state === 0 ? L('Próximo sinal de vida até', 'Next check-in by') : L('Prazo de espera até', 'Grace period until')}</span><strong>{when(g.deadline)}</strong></div>}
+      {guardian && g.state === 1 && <p className="plan-card-confirmations">{g.confirmed} {L('de', 'of')} {g.threshold} {L('guardiões confirmaram.', 'guardians confirmed.')}</p>}
+      {g.action && <p className="plan-card-alert" role="status"><b>{L('Precisa da sua atenção', 'Needs your attention')}</b>{actionText(g)}</p>}
     </div>
     <div className="card-actions">
-      {owner && g.ownerAction && <button disabled={disabled} onClick={() => a.checkIn(id)}>{L(`Dar o sinal de vida (plano nº ${g.id})`, `Give sign of life (plan no. ${g.id})`)}</button>}
+      {owner && g.ownerAction && <button disabled={disabled} onClick={() => a.checkIn(id)}>{L('Dar sinal de vida', 'Give sign of life')}</button>}
       {guardian && g.action === 'confirm' && <button className="danger" disabled={disabled} onClick={() => a.open('confirmar', id)}>{L('Revisar e confirmar', 'Review and confirm')}</button>}
-      {owner && <button className="secondary" disabled={disabled} onClick={() => a.open('titular', id)}>{L('Abrir como titular', 'Open as owner')}</button>}
-      {guardian && !(g.action === 'confirm') && <button className="secondary" disabled={disabled} onClick={() => a.open('confirmar', id)}>{L('Abrir como guardião', 'Open as guardian')}</button>}
+      {owner && <button className={g.ownerAction ? "secondary" : "plan-card-primary"} disabled={disabled} onClick={() => a.open('titular', id)}>{L('Abrir como titular', 'Open as owner')}</button>}
+      {guardian && !(g.action === 'confirm') && <button className={owner ? "secondary" : "plan-card-primary"} disabled={disabled} onClick={() => a.open('confirmar', id)}>{L('Abrir como guardião', 'Open as guardian')}</button>}
     </div>
   </li>;
 }
@@ -68,7 +70,7 @@ function HeirList({ wallet, open }: { wallet: string; open: Open }) {
   };
   return <section className="section account-block">
     <p className="eyebrow">{L('Herdeiro', 'Heir')}</p>
-    <h2>{L('Como herdeiro: planos que eu adicionei', 'As heir: plans I added')}</h2>
+    <h2>{L('Planos recebidos como herdeiro', 'Plans received as heir')}</h2>
     <p>{L('A rede não mostra a quais planos você pertence: isso protege a sua parte. Esta lista fica só neste navegador. O número do plano está na carta que você recebeu.', 'The network does not show which plans you belong to: that protects your share. This list stays in this browser only. The plan number is in the letter you received.')}</p>
     <div className="notice"><strong>{L('Seu endereço para receber', 'Your address to receive')}</strong><div className="address-row"><span className="identifier">{wallet}</span>
       <button className="secondary" onClick={() => void navigator.clipboard?.writeText(wallet)}>{L('Copiar', 'Copy')}</button></div>
@@ -77,8 +79,8 @@ function HeirList({ wallet, open }: { wallet: string; open: Open }) {
       const s = snaps[id];
       return <li key={id} className="account-card"><div><strong>{L('Plano nº', 'Plan no.')} {id}</strong> · {!s ? L('consultando…', 'loading…') : s === 'missing' ? L('indisponível agora', 'unavailable now') : <span>{paid(s) ? L('Pago', 'Paid') : stateName(s.status.state)}</span>}
         {s && s !== 'missing' && s.status.state === 2 && s.vault.released && !paid(s) && <small role="status"><b>{L('Pronto para receber.', 'Ready to claim.')}</b></small>}</div>
-        <button onClick={() => open('parte', id)}>{s && s !== 'missing' && s.status.state === 2 && s.vault.released && !paid(s) ? L('Receber', 'Claim') : L('Abrir', 'Open')}</button>
-        <button className="text-button" onClick={() => setIds(removeHeirPlan(localStorage, wallet, id))}>{L('Remover da lista', 'Remove from the list')}</button></li>;
+        <div className="card-actions"><button onClick={() => open('parte', id)}>{s && s !== 'missing' && s.status.state === 2 && s.vault.released && !paid(s) ? L('Receber', 'Claim') : L('Abrir', 'Open')}</button>
+        <button className="text-button" onClick={() => setIds(removeHeirPlan(localStorage, wallet, id))}>{L('Remover da lista', 'Remove from the list')}</button></div></li>;
     })}</ul>}
     <label htmlFor="heir-add">{L('Adicionar o número do plano', 'Add the plan number')}</label>
     <div className="inline heir-add"><input id="heir-add" inputMode="numeric" value={text} onChange={(e) => { setText(e.target.value.replace(/\D/g, '')); setError(''); }}/>
@@ -124,31 +126,34 @@ export function Account({ wallet, connect, open, create, checkIn, reload, disabl
   if (!wallet) return <section className="section"><p className="eyebrow">{L('Minha conta', 'My account')}</p><h2>{L('Conecte para ver seus planos.', 'Connect to see your plans.')}</h2><p>{L('Não há senha nem cadastro por e-mail: conecte a carteira e veja os planos em que ela tem um papel. Se você só tem uma frase de recuperação, importe-a na própria carteira, nunca aqui.', 'There is no password or e-mail sign-up: connect your wallet and see the plans where it has a role. If you only have a recovery phrase, import it in the wallet itself, never here.')}</p><button disabled={disabled} onClick={connect}>{L('Conectar carteira', 'Connect wallet')}</button></section>;
   const groups = groupEntries(entries ?? []);
   const urgent = groups.filter((g) => g.action), rest = groups.filter((g) => !g.action);
+  // A degraded read that found nothing proves nothing: do not offer "create the first plan" on top of it.
+  const unreliableEmpty = keeperDown && !failed && entries !== null && !groups.length;
   return <>
     <section className="section dashboard">
       <div className="dash-head">
         <div><p className="eyebrow">{L('Painel', 'Dashboard')} · <span className="identifier">{short(wallet)}</span></p><h2>{L('Seus planos', 'Your plans')}</h2></div>
         <button disabled={disabled} onClick={create}>{L('Criar plano', 'Create plan')}</button>
       </div>
-      {keeperDown && !failed && <p className="notice">{L(`A lista completa não carregou agora. Mostramos os ${CHAIN_PLANS} planos mais recentes, lidos direto da rede. Para abrir um plano mais antigo, use o número em “Consultar um plano”. Os avisos por e-mail podem atrasar.`, `The full list did not load right now. We show the ${CHAIN_PLANS} most recent plans, read straight from the network. To open an older plan, use its number in “Look up a plan”. E-mail notices may be delayed.`)}</p>}
+      {unreliableEmpty && <div className="notice error" role="alert"><p><strong>{L('Não deu para carregar seus planos.', 'We could not load your plans.')}</strong></p><p>{L('Isso não quer dizer que você não tenha planos. Tente de novo em instantes ou abra um plano pelo número em “Consultar um plano”.', 'That does not mean you have no plans. Try again in a moment or open a plan by number in “Look up a plan”.')}</p><button className="secondary" disabled={disabled} onClick={() => setRound(r => r + 1)}>{L('Tentar de novo', 'Try again')}</button></div>}
+      {keeperDown && !failed && !unreliableEmpty && <div className="notice"><p>{L(`Não conseguimos carregar a lista completa agora. Mostrando os ${CHAIN_PLANS} planos mais recentes. Para um plano mais antigo, use “Consultar um plano”.`, `We could not load the full list right now. Showing the ${CHAIN_PLANS} most recent plans. For an older plan, use “Look up a plan”.`)}</p><p>{L('Os avisos por e-mail podem demorar até o serviço voltar.', 'E-mail notices may be delayed until the service is back.')}</p><button className="secondary" disabled={disabled} onClick={() => setRound(r => r + 1)}>{L('Tentar de novo', 'Try again')}</button></div>}
       {failed && <p className="notice" role="alert">{L('Não foi possível carregar seus planos agora. Confira a internet e tente atualizar, ou abra um plano pelo número em “Consultar um plano”.', 'Your plans could not be loaded right now. Check your connection and try refreshing, or open a plan by number in “Look up a plan”.')} <button className="text-button" onClick={() => setRound((n) => n + 1)}>{L('Atualizar', 'Refresh')}</button></p>}
       {entries === null && !failed && <p role="status">{L('Consultando seus planos…', 'Loading your plans…')}</p>}
-      {entries !== null && <>
+      {entries !== null && !unreliableEmpty && <>
         {urgent.length > 0 && <div className="notice urgent"><strong>{L(`Precisa da sua ação (${urgent.length})`, `Needs your action (${urgent.length})`)}</strong><ul className="account-list">{urgent.map((g) => <PlanCard key={g.id} g={g} a={a} disabled={disabled}/>)}</ul></div>}
         {urgent.length > 0 && rest.length > 0 && <h3>{L('Outros planos', 'Other plans')}</h3>}
         {rest.length ? <ul className="account-list">{rest.map((g) => <PlanCard key={g.id} g={g} a={a} disabled={disabled}/>)}</ul>
           : !urgent.length && <div className="empty"><p>{L('Nenhum plano em que esta carteira seja titular ou guardiã. Se você criou ou recebeu um plano com outra carteira, troque de carteira.', 'No plan where this wallet is the owner or a guardian. If you created or were given a plan with another wallet, switch wallets.')}</p><button disabled={disabled} onClick={create}>{L('Criar o primeiro plano', 'Create your first plan')}</button></div>}
-        <p className="privacy">{L(`Atualizado às ${new Date(stamp).toLocaleTimeString(locale())}. Mostramos até ${MAX_DETAILS} planos.`, `Updated at ${new Date(stamp).toLocaleTimeString(locale())}. Up to ${MAX_DETAILS} plans are shown.`)} <button className="text-button" onClick={() => setRound((n) => n + 1)}>{L('Atualizar', 'Refresh')}</button></p>
+        <p className="privacy">{L(`Atualizado às ${new Date(stamp).toLocaleTimeString(locale())}. `, `Updated at ${new Date(stamp).toLocaleTimeString(locale())}.`)} <button className="text-button" onClick={() => setRound((n) => n + 1)}>{L('Atualizar', 'Refresh')}</button></p>
       </>}
-      <details className="tools">
-        <summary>{L('Consultar um plano ou comunicar um falecimento', 'Look up a plan or report a death')}</summary>
+      <section className="tools" aria-labelledby="account-tools-title">
+        <p className="eyebrow">{L('Outros caminhos', 'Other paths')}</p><h3 id="account-tools-title">{L('Consultar ou comunicar', 'Look up or report')}</h3>
         <div className="tiles">
           <div className="tile"><h3>{L('Consultar um plano', 'Look up a plan')}</h3><p>{L('Veja o estado e o histórico de qualquer plano pelo número.', 'See the state and history of any plan by its number.')}</p>
             <label htmlFor="dash-lookup">{L('Número do plano', 'Plan number')}</label>
             <div className="inline"><input id="dash-lookup" inputMode="numeric" value={lookup} onChange={(e) => setLookup(e.target.value.replace(/\D/g, ''))}/><button disabled={disabled || !lookup} onClick={() => open('publico', lookup)}>{L('Consultar', 'Look up')}</button></div></div>
           <ReportByNumber/>
         </div>
-      </details>
+      </section>
     </section>
     <HeirList wallet={wallet} open={open}/>
   </>;

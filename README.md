@@ -114,6 +114,14 @@ npx ctg generate --network testnet
 npx ctg status --network testnet --strict       # everything deployed, bindings fresh
 ```
 
+**Run the tests first, and install every package.** `npm test` needs `npm ci` in the root, `tools/prove`,
+`keeper` and `app`. The committed verification key (`contracts/verifier/src/vk.rs`) matches the proof
+fixtures in `contracts/vault/test_fixtures/`; `ctg zk build --embed-vk` generates a *new* development
+ceremony and overwrites that key, so after it the vault's ZK tests fail (8 of 22) until you
+`git checkout contracts/` or regenerate the fixtures with `scripts/prove-heir.sh`. Verified on a clean
+clone on 2026-12-07: with the committed key, all tests pass (contracts 6 + 22 + 23 + 4, `tools/prove` 3,
+circuit 8 cases, keeper 30, app 50).
+
 To redeploy with new IDs while keeping the history: `ctg deploy --upgrade`. To swap the code
 while keeping the ID: `ctg upgrade <contract>`.
 

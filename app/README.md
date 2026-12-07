@@ -106,3 +106,11 @@ navigation.
 
 Heir kit and proof generation in the browser, creating a private plan, editing, closing, withdrawal, notifications and the
 PDF report.
+
+## Signing with the wallet on your phone (WalletConnect)
+
+Stellar Wallets Kit includes WalletConnect: on a computer, choose "WalletConnect" when connecting and
+scan the QR code with a mobile wallet. It is enabled only when a free Reown project ID is set at build
+time (`VITE_WALLETCONNECT_PROJECT_ID=...`, from dashboard.reown.com); without it the option is not
+offered and the app says to sign with a wallet installed on the computer. Testnet only
+(`stellar:testnet`). Not yet tested end to end with a real phone wallet.
