@@ -43,3 +43,12 @@ test('notice message matches the keeper text exactly', async () => {
   const { contactMessage } = await import('../src/notices.ts');
   assert.equal(contactMessage(7, 'GABC', 'a@b.co', 1800000000), 'Colofon notices v1\nplan: 7\naddress: GABC\nemail: a@b.co\nsigned_at: 1800000000');
 });
+
+test('assetIssue tells an account address from a contract address', async () => {
+  const { assetIssue } = await import('../src/config.ts');
+  const { Asset, Networks, Keypair } = await import('@stellar/stellar-sdk');
+  assert.equal(assetIssue(''), null);
+  assert.equal(assetIssue(Asset.native().contractId(Networks.TESTNET)), null);
+  assert.match(assetIssue(Keypair.random().publicKey())!, /conta|account/);
+  assert.match(assetIssue('C123')!, /inválido|Invalid/);
+});

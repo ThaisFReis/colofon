@@ -23,7 +23,7 @@ const acervo: SwkAppTheme = {
 let started = false;
 function kit() {
   if (!started) {
-    StellarWalletsKit.init({ modules: defaultModules(), network: Networks.TESTNET, theme: acervo, authModal: { showInstallLabel: true, hideUnsupportedWallets: true } });
+    StellarWalletsKit.init({ modules: defaultModules({ filterBy: m => ['varial', 'xbull', 'albedo', 'lobstr', 'hana', 'rabet'].includes(m.productId) }), network: Networks.TESTNET, theme: acervo, authModal: { showInstallLabel: true, hideUnsupportedWallets: true } });
     started = true;
   }
   return StellarWalletsKit;

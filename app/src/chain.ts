@@ -64,7 +64,7 @@ export async function addTrustline(wallet: string, code: string, issuer: string,
   await checkWallet(wallet);
   const tx = new TransactionBuilder(await server.getAccount(wallet), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(Operation.changeTrust({ asset: new Asset(code, issuer) })).setTimeout(180).build();
-  progress(L('Confira a trustline na carteira e assine para continuar.', 'Review the trustline in your wallet and sign to continue.'));
+  progress(L('Confira na carteira a autorização para receber o ativo e assine para continuar.', 'Review the trustline in your wallet and sign to continue.'));
   const signedXdr = await signXdr(tx.toXDR(), wallet, Networks.TESTNET).catch(() => { throw new AppError(L('Assinatura cancelada.', 'Signature cancelled.')); });
   await checkWallet(wallet);
   const signedTx = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
@@ -72,10 +72,10 @@ export async function addTrustline(wallet: string, code: string, issuer: string,
     throw new AppError(L('A carteira retornou uma transação diferente da preparada. Nada foi enviado.', 'The wallet returned a transaction different from the prepared one. Nothing was sent.'));
   }
   const sent = await server.sendTransaction(signedTx);
-  if (sent.status === 'ERROR') throw new AppError(L('A rede recusou a trustline. Confira o XLM da conta e tente novamente.', 'The network refused the trustline. Check the account\'s XLM and try again.'));
+  if (sent.status === 'ERROR') throw new AppError(L('A rede recusou a autorização para receber o ativo. Confira o XLM da conta e tente novamente.', 'The network refused the trustline. Check the account\'s XLM and try again.'));
   progress(L('Enviando para a rede… aguardando confirmação.', 'Sending to the network… waiting for confirmation.'));
   const done = await server.pollTransaction(sent.hash, { attempts: 30 });
-  if (done.status !== 'SUCCESS') throw new AppError(L('A trustline não foi confirmada. Confira a carteira antes de tentar de novo.', 'The trustline was not confirmed. Check the wallet before trying again.'));
+  if (done.status !== 'SUCCESS') throw new AppError(L('A autorização para receber o ativo não foi confirmada. Confira a carteira antes de tentar de novo.', 'The trustline was not confirmed. Check the wallet before trying again.'));
 }
 export async function invoke(wallet: string, contract: string, method: string, args: xdr.ScVal[], progress: (s: string) => void) {
   await checkWallet(wallet);

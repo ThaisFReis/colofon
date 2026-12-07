@@ -82,7 +82,7 @@ export function sweepBlock(s: Snapshot, now = Math.floor(Date.now() / 1000)): st
   return null;
 }
 export const errors: Record<number, [pt: string, en: string]> = {
-  13: ['Falta a trustline deste ativo. No depósito, é a sua carteira que precisa aceitá-lo; no recebimento, é a conta de destino.', 'The trustline for this asset is missing. For a deposit, your wallet must accept it; for a payment, the destination account must.'],
+  13: ['Falta a autorização para receber este ativo (trustline). No depósito, é a sua carteira que precisa aceitá-lo; no recebimento, é a conta de destino.', 'The trustline for this asset is missing. For a deposit, your wallet must accept it; for a payment, the destination account must.'],
   104: ['O valor precisa ser positivo.', 'The amount must be positive.'],
   105: ['O saldo do cofre é insuficiente.', 'The vault balance is too low.'],
   106: ['O cofre já foi liberado.', 'The vault has already been released.'],
