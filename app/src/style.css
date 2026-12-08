@@ -102,3 +102,85 @@ main.app-content{width:100%;max-width:none;min-width:0;margin:0;padding:40px 0 7
  .app-sidebar .nav-group{display:block}
 }
 .asset-choice legend{font:600 16px/1.4 inherit;font-family:inherit;float:none;margin:0 0 6px}
+
+/* Account overview */
+.app-content .account-heading {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(24px, 4vw, 46px);
+  padding-right: 33%;
+  background: #f1ece0;
+  border: 1px solid #d6d0c5;
+  border-radius: 8px;
+}
+.account-heading::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 69%;
+  background: url('/assets/gravura.svg') center / cover no-repeat;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(to right, transparent, black 30%);
+}
+.app-content .account-heading h1 { margin: 0; color: #173e43; }
+.app-content .account-heading .intro { margin: 8px 0 0; }
+.dashboard .dash-head { align-items: center; }
+.app-content .dashboard .empty {
+  border-left: 4px solid var(--teal);
+  padding: clamp(20px, 3vw, 32px);
+  gap: 12px;
+}
+.app-content .dashboard .empty h3 { margin: 0; font-size: 26px; }
+.dashboard-updated {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.app-content .dashboard .tools { border-top: 0; padding-top: 0; }
+@media (max-width: 480px) {
+  .app-content .account-heading { padding: 22px; }
+  .account-heading::before { inset-inline-start: 78%; opacity: .28; }
+  .app-content .dashboard .notice.urgent { padding: 16px 12px; }
+}
+
+.login-card {
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: clamp(22px, 3.4vw, 48px);
+}
+.login-description { margin: 12px 0 24px; max-width: 40ch }
+.login-assurance { border-left: 2px solid var(--teal); padding: 12px 16px }
+.login-card .login-help summary { padding-block: 8px }
+.login-card .login-public { padding-top: 14px }
+.app-content .page-heading:not(.account-heading) {
+  padding: 0 0 clamp(18px, 2vw, 28px);
+  border-bottom: 2px solid #acc3bf;
+}
+.app-content .page-heading h1 { line-height: 1.07; text-wrap: balance }
+.app-content .page-heading .intro { margin: 12px 0 0; max-width: 60ch }
+.app-content .lookup { border-left: 3px solid var(--teal); background: #f5f3ed }
+.app-content .lookup input { min-width: 0 }
+.app-content .summary-panel { border-top: 3px solid var(--teal) }
+.app-content .summary-panel dd { overflow-wrap: anywhere }
+.app-content .owner-links { padding-block: 16px; border-block: 1px solid var(--line) }
+.app-content .review-panel, .app-content .helper-box { max-width: 72ch }
+.app-content .role-guide { background: #f6f4ee; border-radius: 6px }
+.app-content .help-topic[open] { background: #f5f4ed }
+.app-content .help-topic summary:focus-visible, .login-card summary:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+@media (max-width: 720px) {
+  .app-content .page-heading h1 { font-size: clamp(36px, 8vw, 46px) }
+  .app-content .section:not(.dashboard) { padding: 20px; margin-block: 24px }
+  .app-content .section h2 { font-size: 29px }
+  .app-content .owner-links { gap: 8px }
+  .app-content .lookup > div { gap: 8px }
+  main.login { gap: 24px; padding-top: 28px }
+}
