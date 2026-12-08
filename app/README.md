@@ -115,6 +115,16 @@ time (`VITE_WALLETCONNECT_PROJECT_ID=...`, from dashboard.reown.com); without it
 offered and the app says to sign with a wallet installed on the computer. Testnet only
 (`stellar:testnet`). Not yet tested end to end with a real phone wallet.
 
+## Nido passkey wallet (experimental)
+
+[Nido](https://github.com/nidohq/nido) is a smart account you open with Face ID, Touch ID or a security
+key (no seed phrase). Set `VITE_NIDO_BASE=https://test.nido.fyi` at build time and it appears in the
+wallet picker; unset, it is not offered and adds nothing to the bundle. A Nido account is a contract
+(a `C...` address), so it cannot be a classic transaction source: also set `VITE_NIDO_SIM_SOURCE` to
+a funded public `G...` account that only pays fees. The flow is **not verified with a real passkey
+ceremony** from this app; the headless run in [`tools/nido`](../tools/nido) is, and
+[`docs/nido-integration.md`](../docs/nido-integration.md) says exactly what was and was not proven.
+
 ## Account: several wallets and a passkey
 
 The "My account" screen can link up to 8 wallets and shows the plans of all of them in one list. The list is

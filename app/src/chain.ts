@@ -1,6 +1,8 @@
 import { Buffer } from 'buffer/';
 import { Account, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, Transaction, TransactionBuilder, scValToNative, rpc, xdr } from '@stellar/stellar-sdk';
-import { pickWallet, restoreWallet, signXdr, walletAddress, walletNetwork } from './wallet.ts';
+import { pickWallet, restoreWallet, signXdr, signXdrOutcome, walletAddress, walletNetwork } from './wallet.ts';
+import { isSmartAccount, validClassicAccount } from './config.ts';
+import { reviewCall, type Review } from './review.ts';
 import { AppError, L } from './i18n.ts';
 import artifacts from '../../caatinga.artifacts.json';
 import { submitTracked, recoverTracked, PendingTransaction, type PendingRecord } from './transactions.ts';
@@ -45,7 +47,7 @@ export async function connect() {
 /** Silent reconnect after a page reload: no popup, only what the wallet kit remembered. */
 export async function restoreSession() {
   const address = await restoreWallet();
-  return /^G[A-Z2-7]{55}$/.test(address) ? address : '';
+  return /^[GC][A-Z2-7]{55}$/.test(address) ? address : '';
 }
 async function checkWallet(expected: string) {
   const [account, network] = await Promise.all([walletAddress().catch(() => ''), walletNetwork()]);
@@ -66,6 +68,8 @@ export async function receipt(record: PendingRecord) {
  * a second changeTrust for the same asset is harmless.
  */
 export async function addTrustline(wallet: string, code: string, issuer: string, progress: (s: string) => void) {
+  // A trustline is a classic operation: a smart account (C...) holds the asset as a contract balance and needs none.
+  if (!validClassicAccount(wallet)) throw new AppError(L('Esta conta é um contrato e não usa trustline. Use uma conta que comece com G para criar a trustline.', 'This account is a contract and does not use a trustline. Use an account that starts with G to create the trustline.'));
   await checkWallet(wallet);
   const tx = new TransactionBuilder(await server.getAccount(wallet), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(Operation.changeTrust({ asset: new Asset(code, issuer) })).setTimeout(180).build();
@@ -82,8 +86,20 @@ export async function addTrustline(wallet: string, code: string, issuer: string,
   const done = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (done.status !== 'SUCCESS') throw new AppError(L('A autorização para receber o ativo não foi confirmada. Confira a carteira antes de tentar de novo.', 'The trustline was not confirmed. Check the wallet before trying again.'));
 }
-export async function invoke(wallet: string, contract: string, method: string, args: xdr.ScVal[], progress: (s: string) => void) {
+/** Public, funded classic account used only as the source (sequence number and fee payer) of a smart-account transaction. Experimental. */
+const nidoSource = import.meta.env?.VITE_NIDO_SIM_SOURCE as string | undefined;
+export type InvokeOptions = { asset?: { contractId: string; symbol: string; decimals: number }; onReview?: (review: Review | null) => void };
+export async function invoke(wallet: string, contract: string, method: string, args: xdr.ScVal[], progress: (s: string) => void, options: InvokeOptions = {}) {
+  const review = reviewCall({ contract, method, args, contracts, asset: options.asset });
+  options.onReview?.(review);
+  try {
+    if (!review.ok) throw new AppError(review.problems.join(' '));
+    return await send(wallet, contract, method, args, progress);
+  } finally { options.onReview?.(null); }
+}
+async function send(wallet: string, contract: string, method: string, args: xdr.ScVal[], progress: (s: string) => void) {
   await checkWallet(wallet);
+  if (isSmartAccount(wallet)) return sendSmart(wallet, contract, method, args, progress);
   progress(L('Preparando a transação e conferindo as regras do plano…', 'Preparing the transaction and checking the plan rules…'));
   const account = await server.getAccount(wallet);
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET }).addOperation(new Contract(contract).call(method, ...args)).setTimeout(180).build();
@@ -111,5 +127,31 @@ export async function invoke(wallet: string, contract: string, method: string, a
     }
   });
 }
+/**
+ * Smart account (C...), for example a Nido passkey account. EXPERIMENTAL and flag-gated: the account is a contract,
+ * so the transaction needs a classic source (VITE_NIDO_SIM_SOURCE), the wallet authorizes the call with the passkey,
+ * and only a wallet that submits the transaction itself (`submitted: true`, Nido's relayer) can finish it. Nothing is
+ * broadcast from here: with no fee payer of ours, a signed envelope that was not submitted could not be sent anyway.
+ */
+async function sendSmart(wallet: string, contract: string, method: string, args: xdr.ScVal[], progress: (s: string) => void) {
+  if (!nidoSource || !validClassicAccount(nidoSource)) throw new AppError(L('Contas de contrato (passkey) ainda são experimentais e não estão configuradas neste ambiente.', 'Contract (passkey) accounts are still experimental and are not configured in this environment.'));
+  progress(L('Preparando a transação para a conta de passkey (experimental)…', 'Preparing the transaction for the passkey account (experimental)…'));
+  const tx = new TransactionBuilder(await server.getAccount(nidoSource), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET }).addOperation(new Contract(contract).call(method, ...args)).setTimeout(180).build();
+  const prepared = await server.prepareTransaction(tx);
+  progress(L('Confirme com a sua passkey na janela da Nido.', 'Confirm with your passkey in the Nido window.'));
+  const out = await signXdrOutcome(prepared.toXDR(), wallet, Networks.TESTNET).catch(() => { throw new AppError(L('Assinatura cancelada.', 'Signature cancelled.')); });
+  if (!out.submitted || !/^[a-f\d]{64}$/i.test(out.value)) throw new AppError(L('A carteira devolveu a transação assinada, mas não a enviou. Nada foi enviado pelo app.', 'The wallet returned the signed transaction but did not submit it. The app sent nothing.'));
+  const hash = out.value.toLowerCase();
+  const latest = await server.getLatestLedger();
+  const record: PendingRecord = { hash, wallet, method, contract, network: Networks.TESTNET, planId: method === 'create_plan' ? undefined : String(scValToNative(args[0])), maxTime: Number(prepared.timeBounds?.maxTime), startLedger: latest.sequence };
+  return submitTracked(record, { storage: localStorage,
+    send: async () => ({ status: 'PENDING' }), // already broadcast by the wallet: never send it again
+    poll: async () => {
+      progress(L('Enviado pela carteira… aguardando confirmação.', 'Submitted by the wallet… waiting for confirmation.'));
+      const done = await server.pollTransaction(hash, { attempts: 30 });
+      return { status: done.status, value: done.status === 'SUCCESS' && done.returnValue ? scValToNative(done.returnValue) : undefined };
+    }
+  });
+}
 
-export { configScVal, depositArgs, hashArg, validateCreate, validAccount, address, u64, type CreateInput } from './config.ts';
+export { configScVal, depositArgs, hashArg, validateCreate, validAccount, isSmartAccount, address, u64, type CreateInput } from './config.ts';

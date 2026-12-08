@@ -7,7 +7,9 @@ export const disconnectWallet = async () => {};
 export const walletAddress = unavailable;
 export const walletNetwork = async () => null;
 export const signXdr = unavailable;
+export const signXdrOutcome = unavailable;
 export const signText = unavailable;
 export const restoreWallet = async () => '';
 
 export const phoneWalletEnabled = false;
+export const nidoEnabled = false;

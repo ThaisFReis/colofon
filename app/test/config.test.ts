@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Keypair, scValToNative, StrKey } from '@stellar/stellar-sdk';
-import { guardiansIssue, periodsIssue, quorumIssue, configScVal, depositArgs, hashArg, validateCreate, type CreateInput } from '../src/config.ts';
+import { validAccount, validClassicAccount, isSmartAccount, guardiansIssue, periodsIssue, quorumIssue, configScVal, depositArgs, hashArg, validateCreate, type CreateInput } from '../src/config.ts';
 const owner = Keypair.random().publicKey();
 const guardian = Keypair.random().publicKey();
 const trust = Keypair.random().publicKey();
@@ -51,4 +51,10 @@ test('assetIssue tells an account address from a contract address', async () => 
   assert.equal(assetIssue(Asset.native().contractId(Networks.TESTNET)), null);
   assert.match(assetIssue(Keypair.random().publicKey())!, /conta|account/);
   assert.match(assetIssue('C123')!, /inválido|Invalid/);
+});
+
+test('a smart account (C...) is a valid person address, but only a G account is a classic account', () => {
+  assert.equal(validAccount(owner), true); assert.equal(validAccount(asset), true); assert.equal(validAccount('GNOPE'), false);
+  assert.equal(validClassicAccount(asset), false); assert.equal(isSmartAccount(asset), true); assert.equal(isSmartAccount(owner), false);
+  const i = input(); i.guardians = [asset]; assert.doesNotThrow(() => validateCreate(i, owner));
 });

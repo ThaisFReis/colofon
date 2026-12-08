@@ -3,7 +3,16 @@ import { amount, type Config } from './domain.ts';
 import { AppError, L } from './i18n.ts';
 export const u64 = (n: bigint | string) => nativeToScVal(BigInt(n), { type: 'u64' });
 export const address = (s: string) => new Address(s).toScVal();
-export function validAccount(s: string) { return StrKey.isValidEd25519PublicKey(s); }
+/** A classic account (G...): the only kind that can hold a trustline or pay a transaction fee. */
+export function validClassicAccount(s: string) { return StrKey.isValidEd25519PublicKey(s); }
+/**
+ * Any address the contracts accept as a person: a classic account (G...) or a smart account (C..., for
+ * example a passkey account such as Nido). The contracts only call require_auth on an Address, which
+ * works for both.
+ */
+export function validAccount(s: string) { return validClassicAccount(s) || StrKey.isValidContract(s); }
+/** True for a smart account (a contract address): it cannot be a classic transaction source. */
+export const isSmartAccount = (s: string) => StrKey.isValidContract(s);
 export type CreateInput = { asset: string; value: string; guardians: string[]; threshold: number; inactivity: number; grace: number; challenge: number; trust: string; mode: 'Designated' | 'Trust' };
 /** The same rules, one per field group, so the form can show them while the person types. */
 export function guardiansIssue(guardians: string[], wallet: string): string | null {
@@ -18,7 +27,7 @@ export function periodsIssue(days: number[]): string | null {
 }
 export function assetIssue(asset: string): string | null {
   if (!asset || StrKey.isValidContract(asset)) return null;
-  if (StrKey.isValidEd25519PublicKey(asset)) return L('Isso é o endereço de uma conta (começa com G). O ativo é um contrato, e o endereço dele começa com C.', 'That is an account address (it starts with G). The asset is a contract, and its address starts with C.');
+  if (validClassicAccount(asset)) return L('Isso é o endereço de uma conta (começa com G). O ativo é um contrato, e o endereço dele começa com C.', 'That is an account address (it starts with G). The asset is a contract, and its address starts with C.');
   return L('Endereço inválido. O contrato do ativo começa com C e tem 56 caracteres.', 'Invalid address. The asset contract starts with C and is 56 characters long.');
 }
 export function validateCreate(input: CreateInput, wallet: string) {

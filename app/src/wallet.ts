@@ -29,12 +29,19 @@ const walletConnect = async () => { if (!wcProject) return []; const { WalletCon
   metadata: { name: 'Colofon', description: 'Estate plans on Stellar (testnet)', url: location.origin, icons: [location.origin + '/assets/colofon.svg'] },
 })]; };
 
+// Nido (passkey smart account: Face ID, Touch ID or a security key, no seed phrase) is offered only when
+// VITE_NIDO_BASE names a Nido deployment (for example https://test.nido.fyi). Without it the option is not shown.
+// Experimental: the Nido popup ceremony needs a real passkey and has not been exercised from this app.
+const nidoBase = import.meta.env?.VITE_NIDO_BASE as string | undefined;
+export const nidoEnabled = !!nidoBase;
+const nido = async () => { if (!nidoBase) return []; const { NidoModule } = await import('@nidohq/stellar-wallets-kit-module'); return [new NidoModule({ base: nidoBase, networkPassphrase: 'Test SDF Network ; September 2015' })]; };
+
 let started = false;
 let loaded: Promise<typeof import('@creit.tech/stellar-wallets-kit/sdk')['StellarWalletsKit']> | undefined;
 async function kit() {
   loaded ??= (async () => {
-    const [{ StellarWalletsKit }, { defaultModules }, { Networks, SwkAppLightTheme }, wc] = await Promise.all([import('@creit.tech/stellar-wallets-kit/sdk'), import('@creit.tech/stellar-wallets-kit/modules/utils'), import('@creit.tech/stellar-wallets-kit/types'), walletConnect()]);
-    StellarWalletsKit.init({ modules: [...defaultModules({ filterBy: m => ['varial', 'xbull', 'albedo', 'lobstr', 'hana', 'rabet'].includes(m.productId) }), ...wc], network: Networks.TESTNET, theme: acervo(SwkAppLightTheme), authModal: { showInstallLabel: true, hideUnsupportedWallets: true } });
+    const [{ StellarWalletsKit }, { defaultModules }, { Networks, SwkAppLightTheme }, wc, nd] = await Promise.all([import('@creit.tech/stellar-wallets-kit/sdk'), import('@creit.tech/stellar-wallets-kit/modules/utils'), import('@creit.tech/stellar-wallets-kit/types'), walletConnect(), nido()]);
+    StellarWalletsKit.init({ modules: [...defaultModules({ filterBy: m => ['varial', 'xbull', 'albedo', 'lobstr', 'hana', 'rabet'].includes(m.productId) }), ...wc, ...nd], network: Networks.TESTNET, theme: acervo(SwkAppLightTheme), authModal: { showInstallLabel: true, hideUnsupportedWallets: true } });
     started = true;
     return StellarWalletsKit;
   })();
@@ -60,6 +67,16 @@ export async function signXdr(xdr: string, address: string, networkPassphrase: s
   const { signedTxXdr } = await (await kit()).signTransaction(xdr, { networkPassphrase, address });
   if (!signedTxXdr) throw new Error('empty signature');
   return signedTxXdr;
+}
+/**
+ * Signs and reports whether the wallet already broadcast the transaction. Nido's relayer submits smart-account
+ * transactions itself and returns the transaction hash in `signedTxXdr` with `submitted: true`; the app must
+ * then never broadcast it again. The kit passes the module's result through, but its type omits the flag.
+ */
+export async function signXdrOutcome(xdr: string, address: string, networkPassphrase: string): Promise<{ value: string; submitted: boolean }> {
+  const r = await (await kit()).signTransaction(xdr, { networkPassphrase, address }) as { signedTxXdr: string; submitted?: boolean };
+  if (!r.signedTxXdr) throw new Error('empty signature');
+  return { value: r.signedTxXdr, submitted: r.submitted === true };
 }
 /** SEP-53 message signature, base64. */
 export async function signText(message: string, address: string, networkPassphrase: string): Promise<string> {

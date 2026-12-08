@@ -12,6 +12,7 @@
   "dependencies": {
     "@caatinga/client": "3.14.1",
     "@creit.tech/stellar-wallets-kit": "^2.8.0",
+    "@nidohq/stellar-wallets-kit-module": "0.1.0",
     "@stellar/freighter-api": "^6.0.0",
     "@stellar/stellar-sdk": "17.5.0",
     "buffer": "^6.0.3",

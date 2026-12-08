@@ -103,6 +103,8 @@ main.app-content{width:100%;max-width:none;min-width:0;margin:0;padding:40px 0 7
 }
 .asset-choice legend{font:600 16px/1.4 inherit;font-family:inherit;float:none;margin:0 0 6px}
 
+.review-panel ul{margin:4px 0 12px;padding-left:20px;font-size:14px}.review-panel code{font-family:ui-monospace,monospace}
+
 /* Account overview */
 .app-content .account-heading {
   position: relative;
