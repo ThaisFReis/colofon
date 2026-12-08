@@ -204,6 +204,8 @@ paid in the next ledger.
 - [`docs/composability-risks.md`](docs/composability-risks.md): dependency upgrades, reentrancy, cross-contract authorization, links.
 - [`docs/costs.md`](docs/costs.md): `ctg estimate` and fees actually charged on testnet.
 - [`docs/zk-threat-model.md`](docs/zk-threat-model.md): threat model of the ZK flow.
+- [`docs/audit-scope.md`](docs/audit-scope.md): what is in scope, who is trusted with what, the properties that must hold and their tests.
+- [`docs/nido-integration.md`](docs/nido-integration.md): smart-account owners (passkey), session keys, and what was proven on testnet.
 - [`docs/compliance.md`](docs/compliance.md): legal and risk assumptions (Brazil and US).
 - [`docs/keys.md`](docs/keys.md): key management (owner, guardians, keeper, admin).
 - [`docs/evidence/`](docs/evidence/): logs of the testnet demos.

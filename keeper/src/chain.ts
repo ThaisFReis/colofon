@@ -106,6 +106,19 @@ export class Chain {
     }, this.log);
   }
 
+  /** Simulates a call as the keeper without sending it. Returns the minimum resource fee; a contract rejection is a ContractError. */
+  async simulate(contractId: string, method: string, args: xdr.ScVal[] = []): Promise<{ minResourceFee: bigint }> {
+    return withRetry(`simulate ${method}`, async () => {
+      const sim = await this.server.simulateTransaction(await this.build(contractId, method, args));
+      if (rpc.Api.isSimulationError(sim)) {
+        const code = contractErrorCode(sim.error);
+        if (code !== undefined) throw new ContractError(code, `${method}: #${code}`);
+        throw new Error(`${method}: ${sim.error}`);
+      }
+      return { minResourceFee: BigInt(sim.minResourceFee ?? "0") };
+    }, this.log);
+  }
+
   /**
    * Sends a call signed by the keeper and waits for the result.
    *

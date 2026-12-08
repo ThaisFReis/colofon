@@ -12,7 +12,7 @@ test('links several wallets, rejects duplicates and invalid addresses', () => {
   assert.deepEqual(p.wallets, [A, B]);
   assert.deepEqual(linkWallet(p, A), { ok: false, reason: 'duplicate' });
   assert.deepEqual(linkWallet(p, 'GNOPE'), { ok: false, reason: 'invalid' });
-  assert.deepEqual(linkWallet(p, 'C' + 'A'.repeat(55)), { ok: false, reason: 'invalid' });
+  assert.deepEqual(linkWallet(p, 'C' + 'A'.repeat(54)), { ok: false, reason: 'invalid' }); // a smart account (C...) is valid since passkey accounts exist; a malformed one is not
 });
 test('wallet limit', () => {
   let p = emptyProfile();
@@ -35,4 +35,11 @@ test('account wallets = linked + connected, without duplicates', () => {
   assert.deepEqual(accountWallets({ v: 1, wallets: [A] }, B), [A, B]);
   assert.deepEqual(accountWallets({ v: 1, wallets: [A] }, A), [A]);
   assert.deepEqual(accountWallets({ v: 1, wallets: [A] }, ''), [A]);
+});
+
+test('a smart account (C...) can be linked, a malformed address still cannot', () => {
+  const c = 'C' + 'A'.repeat(55);
+  const r = linkWallet(emptyProfile(), c); assert.equal(r.ok, true);
+  assert.equal(linkWallet(emptyProfile(), 'C' + 'A'.repeat(54)).ok, false);
+  assert.equal(linkWallet(emptyProfile(), 'X' + 'A'.repeat(55)).ok, false);
 });

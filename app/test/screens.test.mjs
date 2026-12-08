@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { VaultManage, EditPlan, ClosePlan, OwnerLinks, PlanSummary, Owner, Guardian, Estate, Receive, Heir, Create, setLang } from '../.qa/main.js';
+import { ReviewPanel, VaultManage, EditPlan, ClosePlan, OwnerLinks, PlanSummary, Owner, Guardian, Estate, Receive, Heir, Create, setLang } from '../.qa/main.js';
 const base = () => ({ id: '12', plan: { owner: 'GOWNER', config: { asset: 'CASSET', destination: ['Designated'], guardians: ['GA', 'GB', 'GC'], threshold: 2, inactivity_secs: 7776000n, grace_secs: 2592000n, challenge_secs: 1209600n, claim_window_secs: 31536000n } }, status: { state: 0, last_check_in: 1796342400n, grace_started: 1796342400n, confirmations: [] }, vault: { balance: 10000000000n, frozen: 0n, paid: 0n, released: false, released_at: 0n, swept: false }, proposal: null, estate: null, asset: { symbol: 'TUSDC', decimals: 7 }, at: 1796342400000 });
 const action = async () => { throw new Error('SSR must not send a transaction'); };
 const render = (Screen, data, wallet = '', extras = {}) => renderToStaticMarkup(createElement(Screen, { data, wallet, disabled: false, action, ...extras }));
@@ -162,4 +162,12 @@ test('T22 create starts with 3 guardians and quorum 2, a visible pre-create noti
   assert.match(html, /name="threshold"|id="threshold"[^>]*value="2"/);
   assert.match(html, /Antes de criar, saiba/); assert.match(html, /não substitui testamento/);
   assert.match(html, /XLM de teste \(padrão/); assert.doesNotMatch(html, /id="asset"/, 'the contract field is hidden until "another asset" is chosen');
+});
+test('T23 shows every call a transaction will authorize before the wallet prompt, and blocks on a problem', () => {
+  const call = (contractName, fn, lines) => ({ contract: 'C', contractName, fn, lines });
+  const ok = renderToStaticMarkup(createElement(ReviewPanel, { review: { ok: true, problems: [], calls: [call('vault', 'deposit', ['plan_id: 7', 'amount: 1,5 TUSDC']), call('TUSDC (ativo do plano)', 'transfer', ['to: cofre do Colofon'])] } }));
+  assert.match(ok, /O que você vai autorizar/); assert.match(ok, /<code>deposit<\/code>/); assert.match(ok, /<code>transfer<\/code>/); assert.doesNotMatch(ok, /role="alert"/);
+  const bad = renderToStaticMarkup(createElement(ReviewPanel, { review: { ok: false, problems: ['O contrato CXXXXX… não é do Colofon. Nada será assinado.'], calls: [call('CXXXXX…', 'check_in', [])] } }));
+  assert.match(bad, /notice review-panel error/); assert.match(bad, /role="alert"/);
+  assert.equal(renderToStaticMarkup(createElement(ReviewPanel, { review: null })), '');
 });

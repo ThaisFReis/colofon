@@ -47,10 +47,12 @@ const keeper = new Keeper(artifacts, chain, db, log, {
   startLedger: env.START_LEDGER ? Number(env.START_LEDGER) : undefined,
   seedPlans: (env.PLAN_IDS ?? "").split(",").filter(Boolean).map(Number),
   mail,
+  // Sponsored heir claims: 0 switches the route off. The default covers a handful of claims per day (a claim costs about 0.08 XLM).
+  sponsorDailyStroops: Number(env.KEEPER_SPONSOR_DAILY_STROOPS ?? 0),
 });
 
 const port = Number(env.PORT ?? 8787);
-const api = startApi(keeper, port, env.CORS_ORIGIN ?? "*");
+const api = startApi(keeper, port, env.CORS_ORIGIN ?? "*", env.KEEPER_TRUST_PROXY === "1");
 const intervalMs = Number(env.INTERVAL_MS ?? 10_000);
 log.info("keeper_started", { network, rpc: rpcUrl, keeper: keypair.publicKey(), port, interval_ms: intervalMs });
 

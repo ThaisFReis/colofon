@@ -38,6 +38,9 @@ export class Db {
       CREATE TABLE IF NOT EXISTS actions (
         key TEXT PRIMARY KEY, plan_id INTEGER, action TEXT, status TEXT, tx_hash TEXT, fee TEXT,
         attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, updated_at TEXT);
+      CREATE TABLE IF NOT EXISTS sponsor_requests (
+        at INTEGER NOT NULL, ip_hash TEXT NOT NULL, plan_id INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS sponsor_requests_at ON sponsor_requests(at);
       CREATE TABLE IF NOT EXISTS contacts (
         plan_id INTEGER NOT NULL, address TEXT NOT NULL, role TEXT NOT NULL, email TEXT NOT NULL,
         verified INTEGER NOT NULL DEFAULT 0, code_hash TEXT, code_expires INTEGER NOT NULL DEFAULT 0,
@@ -153,6 +156,22 @@ export class Db {
   }
   logAction(key: string, planId: number, action: string): void {
     this.db.prepare("INSERT OR IGNORE INTO actions(key, plan_id, action, status, attempts, updated_at) VALUES(?,?,?,'done',1,?)").run(key, planId, action, new Date().toISOString());
+  }
+
+  // Sponsored claims (see sponsor.ts): request log for rate limits, and a daily fee budget kept in kv.
+  logSponsorRequest(at: number, ipHash: string, planId: number): void {
+    this.db.prepare("DELETE FROM sponsor_requests WHERE at < ?").run(at - 86_400);
+    this.db.prepare("INSERT INTO sponsor_requests(at, ip_hash, plan_id) VALUES(?,?,?)").run(at, ipHash, planId);
+  }
+  countSponsorRequests(by: "ip_hash" | "plan_id", value: string | number, since: number): number {
+    const col = by === "ip_hash" ? "ip_hash" : "plan_id";
+    return (this.db.prepare(`SELECT COUNT(*) AS n FROM sponsor_requests WHERE ${col} = ? AND at >= ?`).get(value, since) as any).n;
+  }
+  sponsorSpent(day: string): bigint {
+    return BigInt(this.get(`sponsor:spent:${day}`) ?? "0");
+  }
+  setSponsorSpent(day: string, stroops: bigint): void {
+    this.set(`sponsor:spent:${day}`, (stroops < 0n ? 0n : stroops).toString());
   }
 
   recentActions(limit = 50): ActionRow[] {

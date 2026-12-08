@@ -45,6 +45,8 @@ docker run --env-file keeper/.env -v keeper-data:/app/keeper/data -p 8787:8787 c
 | `BUMP_INTERVAL_SECS` | `86400` | `bump` frequency per plan |
 | `PORT` | `8787` | API |
 | `CORS_ORIGIN` | `*` | Origin allowed to read the API from a browser |
+| `KEEPER_SPONSOR_DAILY_STROOPS` | `0` (off) | Daily fee budget for sponsored heir claims (a claim costs about 820,000 stroops; `5000000` is about six a day). Opt in by setting it: the route spends the keeper's XLM |
+| `KEEPER_TRUST_PROXY` | unset | `1` reads the client address from `X-Forwarded-For` for rate limits. Set it only behind a proxy that overwrites that header |
 | `SMTP_URL` / `SMTP_FROM` / `NOTIFY_CONTACTS` | — | E-mail notices (`SMTP_URL` and `SMTP_FROM` are enough; the contacts file is optional). `smtps://user:pass@host:465`; the contacts file is `{"<plan id>": {"owner": "...", "guardians": ["..."]}}` |
 | `DB_PATH` | `data/keeper.db` | Local state (SQLite) |
 | `START_LEDGER` / `PLAN_IDS` | — | Where to start indexing / plans to follow even without an event |
@@ -117,3 +119,37 @@ The owner and each guardian choose their own notice e-mail, with no operator-edi
 - `GET /plans/:id/contacts`: who has a confirmed contact. E-mail addresses are never returned or logged.
 
 It needs `SMTP_URL` and `SMTP_FROM`; `NOTIFY_CONTACTS` is now optional. Confirmed contacts also get the existing check-in and grace notices. Addresses live in the local SQLite database in plain text, so protect `DB_PATH`.
+
+## Sponsored heir claims ("gasless heir")
+
+An heir with no XLM cannot pay the fee of `vault.claim_zk`. The keeper can pay it. `claim_zk` needs no signature and
+the proof binds the recipient (the vault compares sha256 of the recipient with a public signal), so whoever submits a
+proof can only pay the account that proof was made for. The keeper never receives a secret, only the Groth16 proof and
+its public values.
+
+`POST /plans/:id/claim-zk` with the output of `scripts/claim-args.mjs` plus the recipient:
+
+```json
+{ "recipient": "G... or C...", "bps": 2500, "nullifier": "123...", "proof": { "a": "<192 hex>", "b": "<384 hex>", "c": "<192 hex>" } }
+```
+
+`200 { ok, tx_hash, fee }` on success. Errors: `400` malformed field (strict: address strkey, `bps` 1 to 10000, canonical
+nullifier below the BLS12-381 scalar field, exact hex lengths, no extra proof keys), `404` unknown plan, `409` already
+claimed, not released or claim window closed, `422` the vault rejected the proof, `429` rate limit or budget,
+`502` the network failed (nothing charged), `503` route off. `GET /sponsor` shows the budget and what is left today.
+
+Abuse model. The only thing an attacker can spend is the keeper's fee, so:
+
+1. The keeper simulates first. Anything the vault would reject (invalid proof, used nullifier) is refused with a 4xx and
+   never sent, so it costs RPC time, not a fee.
+2. Attempts are rate limited per client (10 an hour, by a hash of the address) and per plan (30 an hour), valid or not.
+   Behind a proxy set `KEEPER_TRUST_PROXY=1`; otherwise `X-Forwarded-For` is ignored so it cannot be used to dodge the limit.
+3. A daily budget (UTC day) caps the total. The estimate is reserved before sending, so concurrent requests cannot
+   overspend, and replaced by the fee actually charged. A failed send keeps its reservation. When the budget is used up
+   the answer is `429 FEE_LIMIT_EXCEEDED` and the heir claims with their own wallet or tries after 00:00 UTC; the share is
+   not lost.
+4. Each nullifier is sent once. Every sponsored claim is journalled in the actions table (`claim_zk_sponsored`, with
+   `tx_hash` and `fee`) and shows in `GET /actions`.
+
+What it does not do: it does not hide the heir. The recipient and the amount are public on chain, as with a claim signed
+by the heir. A keeper that is down or out of budget only removes the convenience.

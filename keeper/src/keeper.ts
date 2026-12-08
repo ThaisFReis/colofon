@@ -91,6 +91,8 @@ export type KeeperOptions = {
   seedPlans: number[];
   /** E-mail for the notices; without it they are only logged. */
   mail?: { send: Send; contacts: Contacts };
+  /** Daily fee budget (stroops) for sponsored heir claims; omitted or 0 disables them. */
+  sponsorDailyStroops?: number;
 };
 
 export class Keeper {
@@ -106,6 +108,9 @@ export class Keeper {
 
   /** Sends e-mail, when SMTP is configured. */
   get mailer(): Send | undefined { return this.opts.mail?.send; }
+
+  /** Daily fee budget, in stroops, for sponsored heir claims. 0 (the default) switches the route off. */
+  get sponsorDailyStroops(): bigint { return BigInt(this.opts.sponsorDailyStroops ?? 0); }
 
   constructor(artifacts: Artifacts, chain: Chain, db: Db, log: Log, opts: KeeperOptions) {
     this.artifacts = artifacts;

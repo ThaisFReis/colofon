@@ -13,6 +13,7 @@ export function toPlan({ owner, config }: BindingPlan): Plan {
 export const stateName = (state: number) => [L('Ativo', 'Active'), L('Prazo de espera', 'Grace period'), L('Liberado', 'Executed'), L('Encerrado', 'Closed')][state];
 /** A classic asset's contract reports `name()` as `CODE:ISSUER`; other tokens do not. */
 export function classicAsset(name: string): { code: string; issuer: string } | null {
+  // The issuer of a classic asset is always a classic account, so this stays G-only on purpose.
   const m = /^([A-Za-z0-9]{1,12}):(G[A-Z2-7]{55})$/.exec(name);
   return m ? { code: m[1], issuer: m[2] } : null;
 }

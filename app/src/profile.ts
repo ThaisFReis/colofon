@@ -5,7 +5,8 @@ export const MAX_WALLETS = 8;
 export const PROFILE_KEY = 'colofon:profile';
 export type Profile = { v: 1; wallets: string[]; credentialId?: string };
 export const emptyProfile = (): Profile => ({ v: 1, wallets: [] });
-export const isAccountAddress = (a: string) => /^G[A-Z2-7]{55}$/.test(a);
+// G... (classic) or C... (smart account, e.g. a passkey account); the format check is enough for a local list.
+export const isAccountAddress = (a: string) => /^[GC][A-Z2-7]{55}$/.test(a);
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export function loadProfile(store: Pick<Storage, 'getItem'>): Profile {

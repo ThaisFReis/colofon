@@ -1,0 +1,13 @@
+{
+  "name": "colofon-nido-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Headless helpers to drive Colofon from a Nido passkey smart account on testnet (test and demo only).",
+  "scripts": { "test": "node --check lib.mjs && node --check e2e.mjs", "e2e": "node e2e.mjs" },
+  "dependencies": {
+    "@noble/curves": "2.2.0",
+    "@stellar-registry/perch": "0.5.0",
+    "@stellar/stellar-sdk": "17.5.0"
+  }
+}
