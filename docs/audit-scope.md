@@ -73,7 +73,7 @@ Each row is checkable. A claim without a test is marked.
 | An inactive owner who is alive is treated as dead after the grace period unless they check in | By design; the grace period and the guardians are the mitigation | [`architecture.md`](architecture.md) |
 | A smart-account owner needs one rule per authorization context | A deposit from a Nido account is two contexts (`vault.deposit` and `token.transfer`); without a rule for the token the call is refused | [`nido-integration.md`](nido-integration.md) |
 | Rule ids on a Nido account are not contiguous after a re-apply | Code that hard-codes ids breaks; read them from the account | [`nido-integration.md`](nido-integration.md) |
-| A sponsored claim spends the keeper's XLM | Bounded by a daily budget, per-IP and per-plan limits, and a simulation before every send | `keeper/README.md` |
+| A sponsored claim spends the keeper's XLM | Bounded by a daily budget, per-IP and per-plan limits, and a simulation before every send. Run on testnet in plan 21 | `keeper/README.md`, [`nido-integration.md`](nido-integration.md) |
 | The proof reveals nothing about other heirs, but the claim transaction is public | Who claimed, and when, is visible | [`zk-threat-model.md`](zk-threat-model.md) |
 | Legal validity of an on-chain plan | Not claimed; only a lawyer can settle | [`compliance.md`](compliance.md) |
 
