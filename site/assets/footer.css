@@ -1,0 +1,29 @@
+footer.colofon-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 26px 48px;
+  align-items: start;
+  width: 89%;
+  max-width: 1280px;
+  margin: auto;
+  padding-block: clamp(32px, 5vw, 64px) 24px;
+  border-top: 1px solid var(--line);
+}
+.colofon-footer .brand { color: var(--ink, #45403a); margin: 0; text-decoration: none }
+.colofon-footer small { display: block; margin: 10px 0 0; color: #605950 }
+.footer-help { border-left: 2px solid var(--teal); padding-left: 20px }
+.footer-help h2 { font: 400 30px/1.15 Instrument, Georgia, serif; margin: 0 }
+.footer-help p { margin: 8px 0; max-width: 48ch; font-size: 14px; color: #575149 }
+.colofon-footer .footer-help a, .footer-links a {
+  display: inline-block;
+  margin: 0;
+  padding-block: 6px;
+  color: var(--teal);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.footer-links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 24px; padding-top: 14px; border-top: 1px solid var(--line) }
+@media (max-width: 650px) {
+  footer.colofon-footer { grid-template-columns: minmax(0, 1fr); gap: 24px }
+}
