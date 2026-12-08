@@ -165,8 +165,8 @@ export function Account({ locked, unlock, wallet, wallets, profile, setProfile, 
   return <>
     <section className="section dashboard">
       <div className="dash-head">
-        <div><p className="eyebrow">{L('Painel', 'Dashboard')} · <span className="identifier">{wallets.length > 1 ? L(`${wallets.length} carteiras`, `${wallets.length} wallets`) : short(wallets[0])}</span></p><h2>{L('Seus planos', 'Your plans')}</h2></div>
-        <button disabled={disabled} onClick={create}>{L('Criar plano', 'Create plan')}</button>
+        <div><p className="eyebrow"><span className="identifier">{wallets.length > 1 ? L(`${wallets.length} carteiras`, `${wallets.length} wallets`) : short(wallets[0])}</span></p><h2>{L('Seus planos', 'Your plans')}</h2></div>
+        {(entries === null || groups.length > 0 || unreliableEmpty) && <button disabled={disabled} onClick={create}>{L('Criar plano', 'Create plan')}</button>}
       </div>
       {unreliableEmpty && <div className="notice error" role="alert"><p><strong>{L('Não deu para carregar seus planos.', 'We could not load your plans.')}</strong></p><p>{L('Isso não quer dizer que você não tenha planos. Tente de novo em instantes ou abra um plano pelo número em “Consultar um plano”.', 'That does not mean you have no plans. Try again in a moment or open a plan by number in “Look up a plan”.')}</p><button className="secondary" disabled={disabled} onClick={() => setRound(r => r + 1)}>{L('Tentar de novo', 'Try again')}</button></div>}
       {keeperDown && !failed && !unreliableEmpty && <div className="notice"><p>{L(`Não conseguimos carregar a lista completa agora. Mostrando os ${CHAIN_PLANS} planos mais recentes. Para um plano mais antigo, use “Consultar um plano”.`, `We could not load the full list right now. Showing the ${CHAIN_PLANS} most recent plans. For an older plan, use “Look up a plan”.`)}</p><p>{L('Os avisos por e-mail podem demorar até o serviço voltar.', 'E-mail notices may be delayed until the service is back.')}</p><button className="secondary" disabled={disabled} onClick={() => setRound(r => r + 1)}>{L('Tentar de novo', 'Try again')}</button></div>}
@@ -176,11 +176,11 @@ export function Account({ locked, unlock, wallet, wallets, profile, setProfile, 
         {urgent.length > 0 && <div className="notice urgent"><strong>{L(`Precisa da sua ação (${urgent.length})`, `Needs your action (${urgent.length})`)}</strong><ul className="account-list">{urgent.map((g) => <PlanCard key={g.id} g={g} a={a} disabled={disabled} signer={wallet}/>)}</ul></div>}
         {urgent.length > 0 && rest.length > 0 && <h3>{L('Outros planos', 'Other plans')}</h3>}
         {rest.length ? <ul className="account-list">{rest.map((g) => <PlanCard key={g.id} g={g} a={a} disabled={disabled} signer={wallet}/>)}</ul>
-          : !urgent.length && <div className="empty"><p>{L('Nenhum plano em que esta carteira seja titular ou guardiã. Se você criou ou recebeu um plano com outra carteira, troque de carteira.', 'No plan where this wallet is the owner or a guardian. If you created or were given a plan with another wallet, switch wallets.')}</p><button disabled={disabled} onClick={create}>{L('Criar o primeiro plano', 'Create your first plan')}</button></div>}
-        <p className="privacy">{L(`Atualizado às ${new Date(stamp).toLocaleTimeString(locale())}. `, `Updated at ${new Date(stamp).toLocaleTimeString(locale())}.`)} <button className="text-button" onClick={() => setRound((n) => n + 1)}>{L('Atualizar', 'Refresh')}</button></p>
+          : !urgent.length && <div className="empty"><h3>{L('Nenhum plano por aqui ainda', 'No plans here yet')}</h3><p>{L('Nenhum plano em que esta carteira seja titular ou guardiã. Se você criou ou recebeu um plano com outra carteira, troque de carteira.', 'No plan where this wallet is the owner or a guardian. If you created or were given a plan with another wallet, switch wallets.')}</p><button disabled={disabled} onClick={create}>{L('Criar o primeiro plano', 'Create your first plan')}</button></div>}
+        <p className="privacy dashboard-updated">{L(`Atualizado às ${new Date(stamp).toLocaleTimeString(locale())}. `, `Updated at ${new Date(stamp).toLocaleTimeString(locale())}.`)} <button className="text-button" onClick={() => setRound((n) => n + 1)}>{L('Atualizar', 'Refresh')}</button></p>
       </>}
       <section className="tools" aria-labelledby="account-tools-title">
-        <p className="eyebrow">{L('Outros caminhos', 'Other paths')}</p><h3 id="account-tools-title">{L('Consultar ou comunicar', 'Look up or report')}</h3>
+        <h3 id="account-tools-title">{L('Consultar ou comunicar', 'Look up or report')}</h3>
         <div className="tiles">
           <div className="tile"><h3>{L('Consultar um plano', 'Look up a plan')}</h3><p>{L('Veja o estado e o histórico de qualquer plano pelo número.', 'See the state and history of any plan by its number.')}</p>
             <label htmlFor="dash-lookup">{L('Número do plano', 'Plan number')}</label>
