@@ -67,8 +67,18 @@ We first imagined a "keeper that checks in for you" and dropped it for this reas
   works because it wraps calls in `execute` and names one rule per context itself.
 - The app's smart-account signing (`sendSmart`) completes only if the wallet submits the transaction
   and returns `submitted: true`; if it returns just a signed XDR, the app stops with an error and never broadcasts.
-- `@nidohq/stellar-wallets-kit-module` 0.1.0 depends on the published `@nidohq/passkey-sdk` 0.1.0, which
-  we did not compare with the repository version we ported from.
+- **Published SDK versus the repository version (compared 2026-12-08, repository at `030df2e`).**
+  `@nidohq/stellar-wallets-kit-module` 0.1.0 imports exactly one thing from `@nidohq/passkey-sdk`,
+  `isContractId`, and that function is byte for byte the same in the published 0.1.0 and in the
+  repository (a 56-character string starting with `C`). The module never signs: the passkey ceremony runs
+  on Nido's own page. So the module is compatible with what we ported from. The two SDKs are otherwise
+  very different, although both say `0.1.0`: the published one has 69 exports and predates Perch (no
+  `perch` namespace, no policy documents), and its `computeAuthDigest(payload, ruleIds)` takes no account
+  address and would compute a **wrong digest** for current accounts, which sign
+  `computeAuthDigest(account, payload, ruleIds, scheme)`. Never sign with the published SDK;
+  `tools/nido` ports the repository version. The published SDK also pins `@stellar/stellar-sdk` 15,
+  while we use 17.5, so npm installs a second copy under the module; it does not reach the bundle
+  (the Nido chunk is 23.5 KB, loaded only when `VITE_NIDO_BASE` is set, and absent otherwise).
 - Nido's testnet contract addresses (`tools/nido/lib.mjs`) come from their `DEPLOYED.md` and can change.
 - The relayer, the recovery (guardians and ZK recovery kit) and the subdomain isolation of Nido were not
   used. Nido's own audit status: its ZK delta is stated as not yet audited.
