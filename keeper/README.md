@@ -45,7 +45,7 @@ docker run --env-file keeper/.env -v keeper-data:/app/keeper/data -p 8787:8787 c
 | `BUMP_INTERVAL_SECS` | `86400` | `bump` frequency per plan |
 | `PORT` | `8787` | API |
 | `CORS_ORIGIN` | `*` | Origin allowed to read the API from a browser |
-| `KEEPER_SPONSOR_DAILY_STROOPS` | `0` (off) | Daily fee budget for sponsored heir claims (a claim costs about 820,000 stroops; `5000000` is about six a day). Opt in by setting it: the route spends the keeper's XLM |
+| `KEEPER_SPONSOR_DAILY_STROOPS` | `0` (off) | Daily fee budget for sponsored heir claims (a sponsored claim cost 877,598 stroops on testnet; `5000000` is five a day). Opt in by setting it: the route spends the keeper's XLM |
 | `KEEPER_TRUST_PROXY` | unset | `1` reads the client address from `X-Forwarded-For` for rate limits. Set it only behind a proxy that overwrites that header |
 | `SMTP_URL` / `SMTP_FROM` / `NOTIFY_CONTACTS` | — | E-mail notices (`SMTP_URL` and `SMTP_FROM` are enough; the contacts file is optional). `smtps://user:pass@host:465`; the contacts file is `{"<plan id>": {"owner": "...", "guardians": ["..."]}}` |
 | `DB_PATH` | `data/keeper.db` | Local state (SQLite) |
