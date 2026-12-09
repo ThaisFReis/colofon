@@ -1,0 +1,144 @@
+
+== [00:09:17] Environment
+   Caatinga 3.14.0, Stellar CLI stellar 28.1.0 (c0f4d0da891bbf214c08b8c5035ae6db80e9a3bd), identity heranca-titular, network testnet
+   Scratch project: /tmp/caatinga-stress.D1cp30
+   Scratch project ready; the real artifacts file is untouched.
+
+== [00:09:18] A1. The RPC goes down in the middle of ctg deploy
+   2 contract(s) recorded; taking the RPC down
+   -> A1-exit: OBSERVED (ctg exited with code 1 after 8s of outage)
+   last lines of the deploy output:
+     |   Code: CAATINGA_DEPLOY_FAILED
+     | 
+     |   Hint: ℹ️  Uploading contract WASM…
+     | ❌ error: Request rejected `503`
+     | ──────────────────────────────────────────────────
+     | 
+     before: verifier=CC7ZEWQKW5CIHH5TLU5G3A2SFVOYAMTXOJJ5NKCDQNRZOKNI6XDF3EFX
+     before: registry=CBCPKNJWLWGJIVZ3UO5LBXYPUOF3E6EOTETGJAMILHH626V2ANAM2P7Y
+     before: vault=-
+     before: trigger=-
+   artifacts valid JSON: yes
+   re-running the same command with the RPC back
+     | ℹ   registry.trigger
+     | ℹ   vault.links
+     | ℹ   trigger.vault
+     | ℹ Bindings generation skipped (--no-generate).
+     | ℹ Next:
+     | ℹ   npx ctg generate vault --network testnet
+     | ℹ   npx ctg generate trigger --network testnet
+     | ℹ   npm run dev
+     after:  verifier=CC7ZEWQKW5CIHH5TLU5G3A2SFVOYAMTXOJJ5NKCDQNRZOKNI6XDF3EFX
+     after:  registry=CBCPKNJWLWGJIVZ3UO5LBXYPUOF3E6EOTETGJAMILHH626V2ANAM2P7Y
+     after:  vault=CA7ABMHZCYWMS2VLPY4KLECM5WEZTO4GBCV466MQPE7DVNUJHWRIJYRG
+     after:  trigger=CBEQ5K5FGC4ELVDPUL3NKTDWZJHQXP3IVAXUOPHIJ365GJAW66LVYECM
+   -> A1-ids: PASS (IDs recorded before the outage were kept)
+   -> A1-done: PASS (all four contracts recorded after the re-run)
+     | ✔ registry.trigger
+     | ✔ trigger.vault
+     | ✔ trigger.registry
+     | ✔ Smoke passed (3 reads)
+
+== [00:10:05] A2. The ctg process is killed (SIGKILL) in the middle of ctg deploy
+   killed with 2 contract(s) recorded
+     before: verifier=CDN4LH547YYDM6QACGOZQLCFPCFRBDCV6VP6QZYDSO36LDTL3LUM6Y36
+     before: registry=CAR2XKY7AKL5F3RBTCLGYMF46BA6ZI3X22VLA3TXTNLRN344EOCQMDOR
+     before: vault=-
+     before: trigger=-
+   artifacts valid JSON: yes
+   -> A2-lock: OBSERVED (no lock file left behind)
+   re-running the same command
+     | ℹ   registry.trigger
+     | ℹ   vault.links
+     | ℹ   trigger.vault
+     | ℹ Bindings generation skipped (--no-generate).
+     | ℹ Next:
+     | ℹ   npx ctg generate vault --network testnet
+     | ℹ   npx ctg generate trigger --network testnet
+     | ℹ   npm run dev
+     after:  verifier=CDN4LH547YYDM6QACGOZQLCFPCFRBDCV6VP6QZYDSO36LDTL3LUM6Y36
+     after:  registry=CAR2XKY7AKL5F3RBTCLGYMF46BA6ZI3X22VLA3TXTNLRN344EOCQMDOR
+     after:  vault=CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W
+     after:  trigger=CCPFA3EDGK2YUX6VKZ2RPFGOQ5IUH5NRQ7BNNG32ZYKAZTFHEMFFQ32L
+   -> A2-ids: PASS (IDs recorded before the kill were kept)
+   -> A2-done: PASS (all four contracts recorded after the re-run)
+   A kill between the on-chain deploy and the artifacts write would leave an unrecorded contract; that window is not measurable from outside.
+
+== [00:10:47] A3. Clean up: complete deploy on the real RPC
+     | ✔ registry.trigger
+     | ✔ trigger.vault
+     | ✔ trigger.registry
+     | ✔ Smoke passed (3 reads)
+
+== [00:10:54] B1. Code roll-back with ctg upgrade --expected-hash
+   vault CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W, recorded hash de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5
+     |   Code: CAATINGA_INVALID_CONFIG
+     |   Hint: Rebuild the contract or pass the correct --expected-hash value.
+     | ──────────────────────────────────────────────────
+   -> B1-guard: PASS (--expected-hash refused a build that differs from the expected hash)
+     | ℹ Contract ID: CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W
+     | ℹ WASM hash: 9d725ae4cfd180cbcd301ac36235cd7a253bcecf3ccdca73b267dafea28c4107
+     | ℹ Artifacts updated: /tmp/caatinga-stress.D1cp30/caatinga.artifacts.json
+   -> B1-up: PASS (upgraded in place: de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5 -> 9d725ae4cfd180cbcd301ac36235cd7a253bcecf3ccdca73b267dafea28c4107, same ID CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W)
+     | ✔ trigger.vault
+     | ✔ trigger.registry
+     | ✔ Smoke passed (3 reads)
+   rolling back: restore the v1 build and upgrade with the expected hash
+     | ℹ Contract ID: CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W
+     | ℹ WASM hash: de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5
+     | ℹ Artifacts updated: /tmp/caatinga-stress.D1cp30/caatinga.artifacts.json
+   -> B1-back: PASS (back on de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5, same ID)
+     | ℹ Contract ID: CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W
+     | ℹ Artifact WASM hash: de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5
+     | ℹ Deployed at: 2026-12-09T03:11:28.030Z
+     | ℹ History entries: 2
+     | ℹ On-chain: reachable — Contract interface reachable on network.
+     | ℹ Local WASM: matches artifact
+     | ℹ   Local hash: de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5
+     | ℹ Dependencies: registry, verifier
+     | ℹ Method: links
+     | ℹ {"registry":"CAR2XKY7AKL5F3RBTCLGYMF46BA6ZI3X22VLA3TXTNLRN344EOCQMDOR","trigger":"CCPFA3EDGK2YUX6VKZ2RPFGOQ5IUH5NRQ7BNNG32ZYKAZTFHEMFFQ32L","verifier":"CDN4LH547YYDM6QACGOZQLCFPCFRBDCV6VP6QZYDSO36LDTL3LUM6Y36"}
+
+== [00:11:31] B2. TTL extension and stellar contract restore on a live entry
+   extend: 🔗 https://stellar.expert/explorer/testnet/tx/6fc36d77e6f1f77aed337d9ecd3e31f4f8f4eeedcf08e0b08b7df9e3cfd7f797
+New ttl ledger: 6752449
+   -> B2-extend: PASS (extend returned a new live-until ledger)
+   restore on a live (not archived) entry: 🔗 https://stellar.expert/explorer/testnet/tx/5d785123c74d93cedd7c1db788e19e12ced938b27d88392967010d7ace2af33f
+ℹ️  No changes detected, transaction was a no-op.
+New ttl ledger: 6752449
+   -> B2-restore: OBSERVED (restore on a live entry: New ttl ledger: 6752449. A real archived entry is not reproducible here: it needs the TTL to run out.)
+
+== [00:11:40] B3. Artifacts roll-back with ctg rollback --to
+     | ℹ   npx ctg generate registry --network testnet
+     | ℹ   npx ctg generate verifier --network testnet
+     | ℹ   npx ctg generate vault --network testnet
+     | ℹ   npm run dev
+   -> B3-new: PASS (redeploy gave a new vault ID, history keeps CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W)
+   history entries for vault: 3
+     | ℹ Active contract ID: CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W
+     | ℹ Updated: /tmp/caatinga-stress.D1cp30/caatinga.artifacts.json
+     | ⚠ On-chain state unchanged — previous deployments may remain as orphaned contracts.
+   -> B3-back: PASS (artifacts point to CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W again)
+     | ℹ Method: links
+     | ℹ {"registry":"CAR2XKY7AKL5F3RBTCLGYMF46BA6ZI3X22VLA3TXTNLRN344EOCQMDOR","trigger":"CCPFA3EDGK2YUX6VKZ2RPFGOQ5IUH5NRQ7BNNG32ZYKAZTFHEMFFQ32L","verifier":"CDN4LH547YYDM6QACGOZQLCFPCFRBDCV6VP6QZYDSO36LDTL3LUM6Y36"}
+   ctg rollback changes the artifacts file only; the redeployed vault CAIMZN4CJPSOJL4CRRNM34ACOFICDX6FC7GSXZU4GBG6CLFIDHKEFAFK stays on-chain, unreferenced.
+
+== [00:11:57] Summary
+Check  | Result    | Detail
+A1-exit | OBSERVED  | ctg exited with code 1 after 8s of outage
+A1-ids | PASS      | IDs recorded before the outage were kept
+A1-done | PASS      | all four contracts recorded after the re-run
+A2-lock | OBSERVED  | no lock file left behind
+A2-ids | PASS      | IDs recorded before the kill were kept
+A2-done | PASS      | all four contracts recorded after the re-run
+B1-guard | PASS      | --expected-hash refused a build that differs from the expected hash
+B1-up  | PASS      | upgraded in place: de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5 -> 9d725ae4cfd180cbcd301ac36235cd7a253bcecf3ccdca73b267dafea28c4107, same ID CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W
+B1-back | PASS      | back on de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5, same ID
+B2-extend | PASS      | extend returned a new live-until ledger
+B2-restore | OBSERVED  | restore on a live entry: New ttl ledger: 6752449. A real archived entry is not reproducible here: it needs the TTL to run out.
+B3-new | PASS      | redeploy gave a new vault ID, history keeps CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W
+B3-back | PASS      | artifacts point to CC6DI37UIYSBAPJJZ7HQJXVOQCWGGPKWJTGGFJPDX5J4BRF4S3OKVL6W again
+
+Evidence: /home/dalekthai/Documentos/Workspace/Bounties/Caatinga/heranca-hardening/docs/evidence/stress-caatinga-20261209-000917.txt
+
+Scratch project kept at /tmp/caatinga-stress.D1cp30 (contracts in it are throwaway testnet deployments).
