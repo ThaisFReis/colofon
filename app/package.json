@@ -17,7 +17,8 @@
     "@stellar/stellar-sdk": "17.5.0",
     "buffer": "^6.0.3",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "snarkjs": "0.7.5"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

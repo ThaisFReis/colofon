@@ -39,9 +39,11 @@ from the asset contract; amounts are integers.
 
 ## Heir claim
 
-The heir proves their share outside the app and loads `proof.json` and `public.json` (the output of
-`snarkjs groth16 fullprove`). Never the kit or `input.json`: they hold the secret, and the app refuses
-them. Before asking for a signature the app checks the plan number, the root, the recipient bound to the
+The heir chooses their kit (a file, or pasted text) and the app builds the Groth16 proof in the browser with
+`snarkjs`, loaded only on this screen, from the circuit files served under `circuit/`. The kit is read in
+memory, never stored or sent, and the proof is verified against the verification key before anything is
+signed. Proof files made elsewhere (`tools/prove`, the offline option, or a sealed kit) can still be loaded under
+"advanced"; the app refuses a file that holds the secret there. Before asking for a signature the app checks the plan number, the root, the recipient bound to the
 proof, the nullifier, the remaining balance and the recipient's trustline. The proof itself is verified
 by the contract. Any wallet can sign; the Vault only pays the account in the proof. Creating a private
 plan from the app is not supported yet.

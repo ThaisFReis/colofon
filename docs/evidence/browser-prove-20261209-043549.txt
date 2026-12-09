@@ -1,0 +1,10 @@
+Browser proof check, 2026-12-09T04:35:50.136Z, Chrome/156.0.8078.79
+plan 7, heir 1 (4000 bps), root 46023258361636001327955661504984058235456205046240643890034640035861494155444
+result: {"ok":true,"ms":1346,"stages":["download","prove","verify"],"planId":"7","bps":4000}
+
+PASS  proof built and verified in the browser
+PASS  plan id is 7
+PASS  share is 4000 bps
+PASS  root matches the heir list
+PASS  the secret is in none of the output
+proof time in the browser: 1.3 s (stages: download > prove > verify)

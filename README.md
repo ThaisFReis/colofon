@@ -211,3 +211,9 @@ paid in the next ledger.
 - [`docs/evidence/`](docs/evidence/): logs of the testnet demos.
 - [`docs/friction-log.md`](docs/friction-log.md): what got stuck in Caatinga.
 - [`docs/videos/`](docs/videos/): scripts for the four videos.
+
+## License
+
+GPL-3.0, see [`LICENSE`](LICENSE). The app bundles `snarkjs` (GPL-3.0) to build the heir's proof in the browser, which is why the
+repository is GPL-3.0 as a whole. The Poseidon circuits keep their own MIT notice
+(`circuits/heir_membership/LICENSE-poseidon255`).
