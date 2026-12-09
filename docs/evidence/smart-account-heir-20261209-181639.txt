@@ -1,0 +1,25 @@
+
+== [18:16:39] Heir 1 builds the proof (the recipient is bound to it)
+
+== [18:16:40] Local keeper with a sponsorship budget (0.5 XLM a day)
+{"enabled":true,"daily_budget_stroops":"5000000","spent_today_stroops":"0","remaining_stroops":"5000000"}
+⚠️  A local config was found at "/home/dalekthai/.stellar" but is no longer read.
+     Run `stellar config migrate` to move the local config into the global config ("/home/dalekthai/.config/stellar").
+
+== [18:16:47] Tampered proof: the keeper must refuse it before sending (no fee)
+{"error":"the proof was rejected by the vault"}  HTTP 422
+
+== [18:16:48] Valid proof: the keeper pays the fee
+{"ok":true,"tx_hash":"34203c0769951f5f766f5469a6b0383b62d5ccaf51dc2ebf3bf310d1babc5889","fee":"1184411"}  HTTP 200
+
+== [18:18:11] Replay of the same proof
+{"error":"this share was already claimed (nullifier used)"}  HTTP 409
+
+== [18:18:12] Result
+heir 1 is a contract account with no XLM and no trustline: it paid nothing and created nothing
+⚠️  A local config was found at "/home/dalekthai/.stellar" but is no longer read.
+     Run `stellar config migrate` to move the local config into the global config ("/home/dalekthai/.config/stellar").
+keeper XLM:   196775246672 -> 196774041218 stroops
+heir 1 TUSDC: 0 -> 6000000000 (expected +6000000000)
+{"enabled":true,"daily_budget_stroops":"5000000","spent_today_stroops":"1184411","remaining_stroops":"3815589"}
+{"key":"25:claim_zk_sponsored:43387063653149708716459892909895157537075639032473068587371950469755057991554","plan_id":25,"action":"claim_zk_sponsored","status":"done","tx_hash":"34203c0769951f5f766f5469a6b0383b62d5ccaf51dc2ebf3bf310d1babc5889","fee":"1184411","attempts":1,"last_error":null,"updated_at":"2026-12-09T21:18:11.666Z"}
