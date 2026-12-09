@@ -41,7 +41,8 @@ old WASM:
    hash (`docs/evidence/demo-keeper-v2.txt` shows one).
 
 Limits: an upgrade that changed stored data in a way the old code cannot read cannot be undone
-by this procedure. For that reason shared types change only with an upgrade of all four contracts
+by this procedure. Measured: after a type change, rolling back made a plan stored before the upgrade readable again,
+but a plan written by the new version was unreadable by the old code (`docs/evidence/stress-cascade-20261209-005622.txt`). For that reason shared types change only with an upgrade of all four contracts
 in the same window (`docs/composability-risks.md`, row "Incompatible data format").
 
 ## R2. Restore an archived contract
@@ -81,5 +82,7 @@ account's XLM balance.
 - Loss of the contract admin key. There is no recovery in the contracts: the admin is the only
   account that can upgrade. For mainnet, `docs/keys.md` lists the planned controls (multisig,
   timelock, or freezing upgrades after an audit).
-- Network-wide events (protocol upgrades, testnet resets). After a testnet reset, redeploy with
-  `ctg deploy --upgrade` and update the IDs from the new artifacts.
+- Network-wide events (protocol upgrades, testnet resets). After a reset the artifacts still list contracts
+  that no longer exist, and a plain `ctg deploy` skips them (friction log item 21). `ctg deploy --upgrade`
+  redeployed the whole graph on a reset local network and `ctg smoke` passed afterwards
+  (`docs/evidence/stress-multinet-20261209-004402.txt`; not run on a real testnet reset).

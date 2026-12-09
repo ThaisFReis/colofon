@@ -1,0 +1,128 @@
+
+== [00:31:15] Environment
+   Caatinga 3.14.0, Stellar CLI stellar 28.1.0, identity heranca-titular, network testnet
+
+== [00:31:16] Graph of 4 contracts (verifier, registry, 1 vaults, trigger) in /tmp/caatinga-scale.5GRqu8
+     | ℹ   npx ctg generate registry --network testnet
+     | ℹ   npx ctg generate vault_1 --network testnet
+     | ℹ   npx ctg generate trigger --network testnet
+     | ℹ   npm run dev
+   -> 4-deploy: PASS (4/4 contracts in 19.5s)
+   -> 4-order: PASS (every contract was deployed after its dependencies)
+     | ℹ   registry.set_trigger
+     | ℹ   vault_1.set_trigger
+     | ℹ   registry.trigger
+     | ℹ   vault_1.links
+   -> 4-wire: PASS (2 hooks and 2 read checks in 11.1s)
+     | ✔ registry.trigger
+     | ✔ trigger.vault
+     | ✔ Smoke passed (2 reads)
+     | ⚠ 
+     | ⚠     frontend: {
+     | ⚠       bindingsOutput: "./src/contracts/generated"
+     | ⚠     }
+     | ⚠ 
+     | ⚠   Bindings are written to that directory, one subdirectory per contract.
+     | ℹ   vault_1.set_trigger
+     | ℹ   registry.trigger
+     | ℹ   vault_1.links
+   -> 4-ifchanged: PASS (nothing redeployed (12.6s))
+     | ℹ   npx ctg generate registry --network testnet
+     | ℹ   npx ctg generate vault_1 --network testnet
+     | ℹ   npx ctg generate trigger --network testnet
+     | ℹ   npm run dev
+   -> 4-redeploy: PASS (all 4 IDs changed in 30.1s; 4 history entries)
+     | ✔ trigger.vault
+     | ✔ Smoke passed (2 reads)
+
+== [00:32:34] Graph of 9 contracts (verifier, registry, 6 vaults, trigger) in /tmp/caatinga-scale.L5nMBn
+     | ℹ   npx ctg generate vault_5 --network testnet
+     | ℹ   npx ctg generate vault_6 --network testnet
+     | ℹ   npx ctg generate trigger --network testnet
+     | ℹ   npm run dev
+   -> 9-deploy: PASS (9/9 contracts in 53.1s)
+   -> 9-order: PASS (every contract was deployed after its dependencies)
+     | ℹ   vault_3.links
+     | ℹ   vault_4.links
+     | ℹ   vault_5.links
+     | ℹ   vault_6.links
+   -> 9-wire: PASS (7 hooks and 7 read checks in 47.6s)
+     | ✔ registry.trigger
+     | ✔ trigger.vault
+     | ✔ Smoke passed (2 reads)
+     | ⚠ 
+     | ⚠     frontend: {
+     | ⚠       bindingsOutput: "./src/contracts/generated"
+     | ⚠     }
+     | ⚠ 
+     | ⚠   Bindings are written to that directory, one subdirectory per contract.
+     | ℹ   vault_4.links
+     | ℹ   vault_5.links
+     | ℹ   vault_6.links
+   -> 9-ifchanged: PASS (nothing redeployed (53.6s))
+     | ℹ   npx ctg generate vault_5 --network testnet
+     | ℹ   npx ctg generate vault_6 --network testnet
+     | ℹ   npx ctg generate trigger --network testnet
+     | ℹ   npm run dev
+   -> 9-redeploy: PASS (all 9 IDs changed in 91.9s; 9 history entries)
+     | ✔ trigger.vault
+     | ✔ Smoke passed (2 reads)
+
+== [00:36:44] Graph of 15 contracts (verifier, registry, 12 vaults, trigger) in /tmp/caatinga-scale.czt1v2
+     | ℹ   npx ctg generate vault_11 --network testnet
+     | ℹ   npx ctg generate vault_12 --network testnet
+     | ℹ   npx ctg generate trigger --network testnet
+     | ℹ   npm run dev
+   -> 15-deploy: PASS (15/15 contracts in 87.3s)
+   -> 15-order: PASS (every contract was deployed after its dependencies)
+     | ℹ   vault_9.links
+     | ℹ   vault_10.links
+     | ℹ   vault_11.links
+     | ℹ   vault_12.links
+   -> 15-wire: PASS (13 hooks and 13 read checks in 87.3s)
+     | ✔ registry.trigger
+     | ✔ trigger.vault
+     | ✔ Smoke passed (2 reads)
+     | ⚠ 
+     | ⚠     frontend: {
+     | ⚠       bindingsOutput: "./src/contracts/generated"
+     | ⚠     }
+     | ⚠ 
+     | ⚠   Bindings are written to that directory, one subdirectory per contract.
+     | ℹ   vault_10.links
+     | ℹ   vault_11.links
+     | ℹ   vault_12.links
+   -> 15-ifchanged: PASS (nothing redeployed (74.5s))
+     | ℹ   npx ctg generate vault_11 --network testnet
+     | ℹ   npx ctg generate vault_12 --network testnet
+     | ℹ   npx ctg generate trigger --network testnet
+     | ℹ   npm run dev
+   -> 15-redeploy: PASS (all 15 IDs changed in 180.2s; 15 history entries)
+     | ✔ trigger.vault
+     | ✔ Smoke passed (2 reads)
+
+== [00:43:56] Timings (seconds)
+Contracts  | deploy       | wire       | --if-changed | --upgrade (all)
+4          | 19.5         | 11.1       | 12.6         | 30.1          
+9          | 53.1         | 47.6       | 53.6         | 91.9          
+15         | 87.3         | 87.3       | 74.5         | 180.2         
+
+== [00:43:56] Summary
+Check        | Result    | Detail
+4-deploy     | PASS      | 4/4 contracts in 19.5s
+4-order      | PASS      | every contract was deployed after its dependencies
+4-wire       | PASS      | 2 hooks and 2 read checks in 11.1s
+4-ifchanged  | PASS      | nothing redeployed (12.6s)
+4-redeploy   | PASS      | all 4 IDs changed in 30.1s; 4 history entries
+9-deploy     | PASS      | 9/9 contracts in 53.1s
+9-order      | PASS      | every contract was deployed after its dependencies
+9-wire       | PASS      | 7 hooks and 7 read checks in 47.6s
+9-ifchanged  | PASS      | nothing redeployed (53.6s)
+9-redeploy   | PASS      | all 9 IDs changed in 91.9s; 9 history entries
+15-deploy    | PASS      | 15/15 contracts in 87.3s
+15-order     | PASS      | every contract was deployed after its dependencies
+15-wire      | PASS      | 13 hooks and 13 read checks in 87.3s
+15-ifchanged | PASS      | nothing redeployed (74.5s)
+15-redeploy  | PASS      | all 15 IDs changed in 180.2s; 15 history entries
+
+Evidence: /home/dalekthai/Documentos/Workspace/Bounties/Caatinga/heranca-hardening/docs/evidence/stress-scale-20261209-003115.txt

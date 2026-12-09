@@ -1,0 +1,140 @@
+
+== [00:56:22] Environment
+   Caatinga 3.14.0, Stellar CLI stellar 28.1.0, identity heranca-titular
+   Scratch project: /tmp/caatinga-cascade.6888uh
+
+== [00:56:22] Build variant A (patched copy of the sources)
+     build A registry | ✅ Build Complete
+     build A registry | 
+     build A trigger | ✅ Build Complete
+     build A trigger | 
+     build A vault | ✅ Build Complete
+     build A vault | 
+   variant A built in 21.4s: 8a6457bbc15f 432818f0aa0d c5d31403df03 
+
+== [00:56:44] Build variant B (patched copy of the sources)
+     build B registry | ✅ Build Complete
+     build B registry | 
+     build B trigger | ✅ Build Complete
+     build B trigger | 
+     build B vault | ✅ Build Complete
+     build B vault | 
+   variant B built in 1.8s: 96507688c9a9 bb49c5aa4399 443e6ee1daea 
+
+== [00:56:45] Deploy the v1 graph and create a plan
+     | ℹ   npx ctg generate trigger --network testnet
+     | ℹ   npm run dev
+     | ✔ Invoke complete
+     | ℹ Contract: registry
+     | ℹ Method: create_plan
+     | ℹ 1
+   -> C-plan1: PASS (plan 1 created under v1)
+   baseline probes (registry trigger vault): OK CE OK
+   -> C-baseline: PASS (all three probes healthy on v1 (OK CE OK))
+
+== [00:57:31] Variant A, upgrade order: registry trigger vault
+     upgrade registry -> A | ℹ WASM hash: 8a6457bbc15fe04b516b269a3079c82b5f5e1129d0f595b27aa08e02e60ef0a3
+     registry upgraded to A at t+9.8s (took 5.8s)
+     upgrade trigger -> A | ℹ WASM hash: 432818f0aa0def64941330bb3f02d77f3649f583435d533ae4c6e9818ec6a774
+     trigger upgraded to A at t+13.9s (took 4.1s)
+     upgrade vault -> A | ℹ WASM hash: c5d31403df03c4a38518001f5941e40b4921e8bb138dcc6680559ee9aab4415b
+     vault upgraded to A at t+19.6s (took 5.7s)
+     t+  0.0s  registry=OK   trigger=CE   vault=OK  
+     t+  8.3s  registry=OK   trigger=FAIL vault=FAIL
+     t+ 13.2s  registry=OK   trigger=CE   vault=FAIL
+     t+ 18.4s  registry=OK   trigger=CE   vault=OK  
+     samples: 46, failing: 19, first failure t+8.3s, last failure t+17.9s (span 9.7s)
+     mean sample period 0.5s
+     failure message (bump.1): ❌ error: transaction simulation failed: HostError: Error(Object, UnexpectedSize)
+     failure message (start_grace.1): ❌ error: transaction simulation failed: HostError: Error(Object, UnexpectedSize)
+   -> A-registry-first: OBSERVED (consumers could not decode for about 9.7s (+ one sample period))
+   -> A-registry-done: PASS (all probes healthy once all three are on v2 (OK CE OK))
+   rolling back to v1 with --expected-hash
+     upgrade registry -> v1 | ℹ WASM hash: 731f2062bcd92135250a2b39197fe25676d668e5d6f257d62f69f970c567cd72
+     registry upgraded to v1 at t+5.7s (took 5.7s)
+     upgrade trigger -> v1 | ℹ WASM hash: c9d9b9ac3805c23e8b34a35655c97c6827fae24c5f16ed9b4fff5e170339dfaa
+     trigger upgraded to v1 at t+14.9s (took 9.2s)
+     upgrade vault -> v1 | ℹ WASM hash: de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5
+     vault upgraded to v1 at t+24.3s (took 9.4s)
+   -> A-registry-back: PASS (healthy after rolling back to v1 (OK CE OK))
+
+== [00:58:21] Variant A, upgrade order: vault trigger registry
+     upgrade vault -> A | ℹ WASM hash: c5d31403df03c4a38518001f5941e40b4921e8bb138dcc6680559ee9aab4415b
+     vault upgraded to A at t+9.8s (took 5.8s)
+     upgrade trigger -> A | ℹ WASM hash: 432818f0aa0def64941330bb3f02d77f3649f583435d533ae4c6e9818ec6a774
+     trigger upgraded to A at t+13.7s (took 4.0s)
+     upgrade registry -> A | ℹ WASM hash: 8a6457bbc15fe04b516b269a3079c82b5f5e1129d0f595b27aa08e02e60ef0a3
+     registry upgraded to A at t+19.4s (took 5.7s)
+     t+  0.0s  registry=OK   trigger=CE   vault=OK  
+     t+  8.4s  registry=OK   trigger=CE   vault=FAIL
+     t+ 13.2s  registry=OK   trigger=FAIL vault=FAIL
+     t+ 18.4s  registry=OK   trigger=CE   vault=OK  
+     samples: 45, failing: 19, first failure t+8.4s, last failure t+17.9s (span 9.5s)
+     mean sample period 0.5s
+     failure message (bump.1): ❌ error: transaction simulation failed: HostError: Error(Object, UnexpectedSize)
+     failure message (start_grace.1): ❌ error: transaction simulation failed: HostError: Error(Object, UnexpectedSize)
+   -> A-vault-first: OBSERVED (consumers could not decode for about 9.5s (+ one sample period))
+   -> A-vault-done: PASS (all probes healthy once all three are on v2 (OK CE OK))
+   rolling back to v1 with --expected-hash
+     upgrade vault -> v1 | ℹ WASM hash: de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5
+     vault upgraded to v1 at t+5.7s (took 5.7s)
+     upgrade trigger -> v1 | ℹ WASM hash: c9d9b9ac3805c23e8b34a35655c97c6827fae24c5f16ed9b4fff5e170339dfaa
+     trigger upgraded to v1 at t+9.7s (took 3.9s)
+     upgrade registry -> v1 | ℹ WASM hash: 731f2062bcd92135250a2b39197fe25676d668e5d6f257d62f69f970c567cd72
+     registry upgraded to v1 at t+15.4s (took 5.7s)
+   -> A-vault-back: PASS (healthy after rolling back to v1 (OK CE OK))
+
+== [00:59:01] Variant B, stored data: a new field in PlanConfig (order registry, trigger, vault)
+   plan 1 is stored without the new field
+     upgrade registry -> B | ℹ WASM hash: 96507688c9a929c91663819c70e1d79102009f9919f342e90b33b0c706e53141
+     registry upgraded to B at t+9.8s (took 5.8s)
+     upgrade trigger -> B | ℹ WASM hash: bb49c5aa43998ad4f57df390acf18eec40f7ee713e4f6d4faa2e99a44f4597ac
+     trigger upgraded to B at t+13.8s (took 4.0s)
+     upgrade vault -> B | ℹ WASM hash: 443e6ee1daea302b01c4c61f35c2c5e54e78ae08016c831ee86cb7c3bfcda921
+     vault upgraded to B at t+19.5s (took 5.7s)
+     t+  0.0s  registry=OK   trigger=CE   vault=OK  
+     t+  8.2s  registry=FAIL trigger=FAIL vault=FAIL
+     samples: 44, failing: 29, first failure t+8.2s, last failure t+23.0s (span 14.8s)
+     mean sample period 0.5s
+     failure message (bump.1): ❌ error: transaction simulation failed: HostError: Error(Object, UnexpectedSize)
+     failure message (get_plan.1): ❌ error: transaction simulation failed: HostError: Error(Object, UnexpectedSize)
+     failure message (start_grace.1): ❌ error: transaction simulation failed: HostError: Error(Object, UnexpectedSize)
+   probes for the OLD plan after the full cascade: FAIL FAIL FAIL
+   -> B-oldplan: OBSERVED (the plan stored under v1 is unreadable after upgrading all contracts (FAIL FAIL FAIL))
+   creating a plan under v2 (with the new field)
+     | ✔ Invoke complete
+     | ℹ Contract: registry
+     | ℹ Method: create_plan
+     | ℹ 2
+   probes for the NEW plan 2: OK CE OK
+   -> B-newplan: PASS (a plan created under v2 is readable (OK CE OK))
+   rolling back to v1
+     upgrade vault -> v1 | ℹ WASM hash: de62f96272492005b47b6c3148c86bc1104cffa745566855016f489d785abcd5
+     vault upgraded to v1 at t+4.0s (took 4.0s)
+     upgrade trigger -> v1 | ℹ WASM hash: c9d9b9ac3805c23e8b34a35655c97c6827fae24c5f16ed9b4fff5e170339dfaa
+     trigger upgraded to v1 at t+9.8s (took 5.8s)
+     upgrade registry -> v1 | ℹ WASM hash: 731f2062bcd92135250a2b39197fe25676d668e5d6f257d62f69f970c567cd72
+     registry upgraded to v1 at t+14.1s (took 4.4s)
+   OLD plan after the roll-back: OK CE OK
+   -> B-back-old: PASS (the v1 plan is readable again after the roll-back (OK CE OK))
+   NEW plan (written by v2) after the roll-back: FAIL FAIL FAIL
+   -> B-back-new: OBSERVED (a plan written by v2 is NOT readable after rolling back to v1 (FAIL FAIL FAIL))
+
+== [00:59:46] Summary
+Check        | Result    | Detail
+C-plan1      | PASS      | plan 1 created under v1
+C-baseline   | PASS      | all three probes healthy on v1 (OK CE OK)
+A-registry-first | OBSERVED  | consumers could not decode for about 9.7s (+ one sample period)
+A-registry-done | PASS      | all probes healthy once all three are on v2 (OK CE OK)
+A-registry-back | PASS      | healthy after rolling back to v1 (OK CE OK)
+A-vault-first | OBSERVED  | consumers could not decode for about 9.5s (+ one sample period)
+A-vault-done | PASS      | all probes healthy once all three are on v2 (OK CE OK)
+A-vault-back | PASS      | healthy after rolling back to v1 (OK CE OK)
+B-oldplan    | OBSERVED  | the plan stored under v1 is unreadable after upgrading all contracts (FAIL FAIL FAIL)
+B-newplan    | PASS      | a plan created under v2 is readable (OK CE OK)
+B-back-old   | PASS      | the v1 plan is readable again after the roll-back (OK CE OK)
+B-back-new   | OBSERVED  | a plan written by v2 is NOT readable after rolling back to v1 (FAIL FAIL FAIL)
+
+Evidence: /home/dalekthai/Documentos/Workspace/Bounties/Caatinga/heranca-hardening/docs/evidence/stress-cascade-20261209-005622.txt
+
+Scratch project kept at /tmp/caatinga-cascade.6888uh.
