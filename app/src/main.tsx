@@ -44,7 +44,7 @@ function AppFooter() {
     </section>
     <nav className="footer-links" aria-label={L('Rodapé', 'Footer')}>
       <a href="#tela=ajuda">{L('Dúvidas e termos', 'Help and terms')}</a>
-      <a href="https://github.com/ThaisFReis/heranca-stellar" target="_blank" rel="noreferrer">{L('Código aberto', 'Open source')} ↗</a>
+      <a href="https://github.com/ThaisFReis/colofon" target="_blank" rel="noreferrer">{L('Código aberto', 'Open source')} ↗</a>
     </nav>
   </footer>;
 }

@@ -20,7 +20,9 @@ before any use with real money.
    (`start_grace`, `execute`, `bump`) can be called by anyone. **Exception (testnet today):** a single
    admin key (`heranca-titular`) can `upgrade` the code of every contract, including code that releases
    funds. While that holds, the product must not be called "non-custodial" without this sentence. See
-   `docs/keys.md`, "Contract admin", for the controls required before mainnet.
+   `docs/keys.md`, "Contract admin", for the controls required before mainnet. **Second exception
+   (shielded pool only):** the `compliance` role can freeze plans and notes and, after a delay, claw a
+   frozen note back to the account named in a court order (see "Court orders in the shielded pool").
 5. **No conversion to reais inside the app.** The heir cashes out in local currency at an
    authorized provider of their choice. The app shows options; it does not act as an intermediary.
 6. **Testnet.** Test assets only. No real funds.
@@ -43,6 +45,30 @@ Consequences:
 - **Unclaimed shares** (direct distribution) go to the estate account after the claim window, so they
   enter the probate inventory instead of staying locked. An heir who missed the window must then claim
   from the estate. The window should be long enough for that not to be a trap.
+
+## Court orders in the shielded pool
+
+The shielded pool (`contracts/pool`, private amounts) has a `compliance` role so that a court order can be
+obeyed: a freeze during a contested inventory (partilha contestada), an attachment (penhora), or an order to pay
+into a court account (conta judicial). The v1 Vault has no such role; adding one would change a deployed interface,
+so it stays on the roadmap, and plans that may need it should use the pool.
+
+| Element | How it works |
+| --- | --- |
+| Who signs | A `compliance` account set in the pool's constructor, separate from `admin` (who can upgrade). On testnet it is a Stellar account with three signers and threshold 2. For mainnet, identified signers (for example the operator's legal officer and outside counsel) |
+| What is recorded | Every call carries `order_hash`, the SHA-256 of the order document, and emits a public `court_order` event. The document never goes on-chain. Nothing checks that the hash matches a real order: it is a public commitment that anyone holding a copy can compare |
+| Freeze | Immediate and reversible (`unfreeze_*`, with a new `order_hash`). The whole pool (`pause`), a plan, or one note. Freezing a plan does not stop the others: their heirs rebuild proofs against the new root |
+| Clawback | Only for a plan or note already frozen, and only after `clawback_delay` has passed since the freeze. The delay (120 s on testnet) is meant to be days on mainnet, so that the order can be challenged in court before the money moves. Pays the account named in the order and spends the note for good |
+| What the court must provide | To freeze a plan: only the plan id. To freeze or claw back a note: the note's secret, which reaches the court through the sealed list the owner left with the executor. The pool cannot find anyone's notes by itself |
+
+Recorded on testnet on 2026-12-09 (`docs/evidence/pool-testnet-20261209-200241.txt`): the 2-of-3 account froze a
+plan, a proof the heir had built before the freeze was refused, and after the delay the note was clawed back to a
+court account. The refusal of a clawback *before* the delay is covered by the contract test only.
+
+**Risks this role adds** (also in `docs/zk-threat-model.md`, P8): the signers can freeze any plan without a real
+order, and together with the executor (who holds the note secrets) they can move notes through a clawback. The
+public event, the delay and the separation from `admin` make abuse visible and contestable; they do not prevent
+it. While this role exists, the pool is not "non-custodial" in the strict sense.
 
 ## Brazil
 
@@ -157,6 +183,8 @@ mainnet: one Vault per plan or per owner. Details in `docs/zk-threat-model.md` (
 - How to tie direct distribution to a public will.
 - Jurisdiction and tax base of the ITCMD for crypto and assets abroad.
 - Whether any element of the product is a security (CVM).
+- Whether holding the `compliance` role (freeze and clawback on court order) makes the operator a custodian or a
+  virtual asset service provider, and which orders it must or may obey without a direct court summons.
 
 **US**
 - Whether USDC is debt (§2104(c)) or currency/stored value for situs purposes.

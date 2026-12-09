@@ -27,6 +27,7 @@ jobs:
             ~/.cargo/registry
             contracts/*/target
             tools/heir-tree/target
+            tools/pool/target
           key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.toml') }}
       - name: Install circom 2.2.2
         run: |
@@ -40,10 +41,14 @@ jobs:
         working-directory: tools/prove
       # Only the witness generator is needed by the tests. No ceremony runs here,
       # so the committed verification key and proof fixtures stay as they are.
-      - name: Compile the circuit
+      - name: Compile the circuits
         run: |
           mkdir -p .artifacts/zk/heir_membership
           circom circuits/heir_membership/main.circom --wasm --prime bls12381 -o .artifacts/zk/heir_membership
+          for c in note_withdraw note_exit; do
+            mkdir -p .artifacts/zk/$c
+            circom circuits/$c/main.circom --wasm --prime bls12381 -o .artifacts/zk/$c
+          done
       - run: npm test
       - name: Web app (install, tests, screen rendering, build)
         working-directory: app

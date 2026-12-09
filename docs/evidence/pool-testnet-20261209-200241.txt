@@ -1,0 +1,178 @@
+Colofon - shielded pool round on testnet (scripts/demo-pool.sh, PLAN_A=26)
+Run on 2026-12-09 from 23:02:41 to 23:09:26 UTC (20:02-20:09 local, UTC-3). Exit code 0.
+Transactions read back from https://horizon-testnet.stellar.org (include_failed=true) and
+diagnostics from https://soroban-testnet.stellar.org getTransaction, on 2026-12-09.
+
+Contracts deployed by this run (Caatinga: ctg build + ctg deploy)
+  note_verifier  CADCS53YMVYJ2QH75R7LIZLMVF7GMMMPJRZEQ4RGLTG6WL5T3FG6JONT
+  exit_verifier  CAYDM7SBTM5RRQV5W3C4ZLMU7JNENS4JUA5QFDPQ54X6EXNCPRIZ3KYY
+  pool           CCZ5PDFR6ITZYQBG4EUI2NLTYLRSQMADWH5CQGZAQD4QWJQH72VSS74N
+  asset          TUSDC SAC CCXRUYQF4IL4UUKYSGI5AGSEEALQACUMGLXYI2BVV3HTPWX7EJQUSJ73 (issuer flags all false, step 1)
+
+Accounts
+  owner / admin  GBIDQ7FUGZ7ZQQRIH2TQMUXUFPXKJUTRXKVRB4V74AYQNLHNDI3OYCIA
+  keeper         GAFNMQCTFSRIBH7GCVZ7JJ6JNXYC73SH4VSBQR3YV242VZGWHGELHFVA
+  compliance     GAT6TK4KIF36IAMQBJ67A6TDCV4TCMLVFW7YJG6RXV4TV6UX6MPFMODV  (2-of-3 multisig, set in this run)
+  fresh heir account R1  GD5HNPKHGNL2ZG7LS65N4RHOPHHW4ZXD3VE74DGSYSWO27UTHEJTYAUD
+  court account  GDBRVENMN5LA7JG2P4U5CIWL7F6TZ3OUP5FZROMD3EOP7WKJH6UMNSFI
+
+== All transactions of the run, in ledger order (fee in stroops; "by" = source account)
+2026-12-09T23:02:50Z  ledger 6166744  success  owner  hostFunctionTypeUploadContractWasm  fee 14808591  a4d81b8a7dd59f482450dd9f3676feea76a48116703c338039a3d2e1458df09f
+2026-12-09T23:02:55Z  ledger 6166745  success  owner  hostFunctionTypeCreateContractV2  fee  47565  739bcd7a741e12baaaf14e436805bf351c9f6d0ecdb684f2af1f29b6af62ada0
+2026-12-09T23:03:00Z  ledger 6166746  success  owner  hostFunctionTypeUploadContractWasm  fee 14760389  8d782a155d507380f3c3d7a2546f0c7d7c2b54601b7f705270f2b00bf709959a
+2026-12-09T23:03:05Z  ledger 6166747  success  owner  hostFunctionTypeCreateContractV2  fee  47565  13a37048770fb79880d19a03d1b6efe86aa94447b928829c079e6096fcbed508
+2026-12-09T23:03:10Z  ledger 6166748  success  owner  hostFunctionTypeUploadContractWasm  fee 69256256  b64e564d13ee632a07e33301ed7ab21b7c60bf9b0fde620464a1910d081f0958
+2026-12-09T23:03:15Z  ledger 6166749  success  owner  hostFunctionTypeCreateContractV2  fee  372345  2636da0797ae83362f8db6b7ed0c0eb545334db5dd92d94b3772d5a79297d18c
+2026-12-09T23:03:25Z  ledger 6166751  success  compliance createAccount  fee  100  15f5f71ff5fde977772cf3a566ed7b03534d1b2b8552fd50f69b190d5db259bd
+2026-12-09T23:03:30Z  ledger 6166752  success  compliance setOptions  fee  100  bd4dd39332e075ae4660a904d78550fa56673f2c4538bdc1e5e28313912b597a
+2026-12-09T23:03:35Z  ledger 6166753  success  compliance setOptions  fee  100  4f0a35127937b73ae6e136011354665f01e624a16bf2d5efce2526431faf206f
+2026-12-09T23:03:40Z  ledger 6166754  success  owner  payment  fee  100  673c85287abed296368452a5872e85b2218497f955aa2662e415db336ade585c
+2026-12-09T23:03:40Z  ledger 6166754  success  issuer  payment  fee  100  673c85287abed296368452a5872e85b2218497f955aa2662e415db336ade585c
+2026-12-09T23:03:45Z  ledger 6166755  success  owner  registry.create_plan  fee  5342867  e1423b6e9251b989e8746ebc558ac87a29c1b2047c6db8312ad82c9e9b721ffc
+2026-12-09T23:03:50Z  ledger 6166756  success  owner  pool.deposit  fee  6460538  1056676ec39dc4781f789786217d206f34a775d5a3418bad5393ef000bfcc065
+2026-12-09T23:03:55Z  ledger 6166757  success  owner  pool.deposit  fee  7364380  d8f71e8c5fe50fa18b8d9d6d2694f336a821f41ecd0aeb62a758aae1eab433bd
+2026-12-09T23:04:05Z  ledger 6166759  success  owner  registry.create_plan  fee  5342867  47f0d0a2082a3923fc2628fffa65584d8da6bf8142003be8512dc7ddcc8059d9
+2026-12-09T23:04:10Z  ledger 6166760  success  owner  pool.deposit  fee  1142870  e08e7c50444df375709efa540da90e81e875887d0a48cb2e9be4dc5556d4eaf8
+2026-12-09T23:04:20Z  ledger 6166762  success  owner  registry.create_plan  fee  5342867  b500dcae4dc9ba5636d89e341b3779828899c156cddd98c6513459cdb0b0b2db
+2026-12-09T23:04:25Z  ledger 6166763  success  owner  pool.deposit  fee  1142885  335377094a90dafe0852f9e4d11970ffaef7912ffde63638c4a45b75cd403bd0
+2026-12-09T23:05:00Z  ledger 6166770  success  keeper  trigger.start_grace  fee  4099  d10205aeacec25963553a8315b83037b9a2649c30bf5c585864ceac83ad2c30f
+2026-12-09T23:05:05Z  ledger 6166771  success  keeper  trigger.start_grace  fee  4099  610ff451b9aa81be13bd1cd0529f1f01c13c9e959d5696c25294a181182d5f8c
+2026-12-09T23:05:10Z  ledger 6166772  success  guardian1  trigger.confirm_death  fee  272413  acb9fda03f1576c03265ca474c68f8e8422e6b67d69861cb9e007e089670d32b
+2026-12-09T23:05:15Z  ledger 6166773  success  guardian3  trigger.confirm_death  fee  272433  98e41c33a5f4c276a18319ad8715b6569a3ac67dfc4f40b619d9108240a168e4
+2026-12-09T23:05:20Z  ledger 6166774  success  guardian1  trigger.confirm_death  fee  272413  27e10a4dbf14e21b30b70f93160f8311f793d38ea4cd7ca05102ca81f461b6b5
+2026-12-09T23:05:25Z  ledger 6166775  success  guardian3  trigger.confirm_death  fee  272433  8986c9c0dffb9fe674017382817071d20c6d6bcd065aa2afbef5ea079b3ee8f2
+2026-12-09T23:05:55Z  ledger 6166781  success  keeper  trigger.execute  fee  1760191  702c51290d9094290a5595d1173c933dcfb5302f636dd5f0e5ddda3986cffb74
+2026-12-09T23:06:00Z  ledger 6166782  success  keeper  trigger.execute  fee  1760191  11eed1d7315e53a6324b54e164e101d340498bea56d08e348f4c57065e36b182
+2026-12-09T23:06:05Z  ledger 6166783  success  keeper  pool.mark_released  fee  8689873  fa442fda0d6ab898ac97ba924fa574e82908487f6d392d38d35169ad031fe4dc
+2026-12-09T23:06:10Z  ledger 6166784  success  keeper  pool.mark_released  fee  1864542  781d865866a7a3484e96cb16343f927aa92b7ae5d006761e57804efc5f14a35c
+2026-12-09T23:06:30Z  ledger 6166788  success  keeper  pool.withdraw  fee  810006  29e1bdf945fe663ead999eb761760a04fad9d19a7b913ba8891c7d26c53573aa
+2026-12-09T23:06:35Z  ledger 6166789  FAILED  keeper  pool.withdraw  fee  29348  785e9be906346fa9b248f88eefdb4485ec104f3042fd954e1a5b55b7999cbae7
+2026-12-09T23:06:40Z  ledger 6166790  success  keeper  pool.withdraw  fee  809986  03e178784c2a6c3adfbe74c23571afd3a4c97dd4b5954d04583e03b8efb8fca4
+2026-12-09T23:06:50Z  ledger 6166792  success  owner  pool.exit  fee  811350  8d2ad28595d859269677053427136e5875d4608c917170125115e52b827e662d
+2026-12-09T23:07:00Z  ledger 6166794  success  compliance pool.freeze_plan  fee  1244618  02ee4e6f49bdf8eafa46367fa21557d639cc72c4194ea93f7a0a084369bd4df1
+2026-12-09T23:09:25Z  ledger 6166823  success  compliance pool.clawback  fee  810849  248e500b52f0b0223f4971d665315373fe51def657c05b700ab870cbf25241c2
+
+== CPU instructions per contract call (core_metrics.cpu_insn from the RPC diagnostics)
+  pool.deposit           34899509  1056676ec39dc4781f789786217d206f34a775d5a3418bad5393ef000bfcc065
+  pool.deposit           68488248  d8f71e8c5fe50fa18b8d9d6d2694f336a821f41ecd0aeb62a758aae1eab433bd
+  pool.deposit           34862239  e08e7c50444df375709efa540da90e81e875887d0a48cb2e9be4dc5556d4eaf8
+  pool.deposit           34863446  335377094a90dafe0852f9e4d11970ffaef7912ffde63638c4a45b75cd403bd0
+  trigger.execute         2329183  702c51290d9094290a5595d1173c933dcfb5302f636dd5f0e5ddda3986cffb74
+  trigger.execute         2329183  11eed1d7315e53a6324b54e164e101d340498bea56d08e348f4c57065e36b182
+  pool.mark_released     21892600  fa442fda0d6ab898ac97ba924fa574e82908487f6d392d38d35169ad031fe4dc
+  pool.mark_released     21916423  781d865866a7a3484e96cb16343f927aa92b7ae5d006761e57804efc5f14a35c
+  pool.withdraw          59898316  29e1bdf945fe663ead999eb761760a04fad9d19a7b913ba8891c7d26c53573aa
+  pool.withdraw          59438426  785e9be906346fa9b248f88eefdb4485ec104f3042fd954e1a5b55b7999cbae7
+  pool.withdraw          59901597  03e178784c2a6c3adfbe74c23571afd3a4c97dd4b5954d04583e03b8efb8fca4
+  pool.exit              56986307  8d2ad28595d859269677053427136e5875d4608c917170125115e52b827e662d
+  pool.freeze_plan       19194798  02ee4e6f49bdf8eafa46367fa21557d639cc72c4194ea93f7a0a084369bd4df1
+  pool.clawback          55932350  248e500b52f0b0223f4971d665315373fe51def657c05b700ab870cbf25241c2
+  (deposit 1056676e.. inserts 1 note, d8f71e8c.. inserts 2 notes; testnet limit is 400,000,000 per tx)
+
+== The tampered proof that reached the ledger (785e9be9...)
+  Horizon: successful false, ledger 6166789, fee charged 29348 stroops.
+  RPC diagnostics: verify_proof_embedded returned {"bool":false}, then the pool failed with
+  Error(Contract, #414) = PoolError::InvalidProof. The nullifier was not recorded, and the valid
+  proof for the same note (03e17878...) succeeded two ledgers later.
+
+== Totals
+  Deploy (3 uploads + 3 creates): 9.9293 XLM in fees. All transactions above: 15.1121 XLM.
+  Fresh heir account R1: 0 XLM spent (keeper sponsored the withdraw), TUSDC 1,100,000,000 = 110 TUSDC.
+  Court account: 100,000,000 = 10 TUSDC. Pool left with 1,000,000,000 = 100 TUSDC (heir 2's note).
+
+== Known gaps in this run (fixed in the script afterwards, not re-run)
+  - Lines below that read "tx <number>" after deposit show the value returned by ctg invoke
+    (the new tree root), not a transaction hash: ctg invoke does not print the hash. The hashes are
+    in the table above.
+  - "Clawback before the delay (#420)" printed nothing: the court helper discarded the simulation
+    error. The #420 rejection is NOT evidenced on testnet by this run; it is covered by the
+    contract test clawback_moves_a_frozen_note_after_the_delay (asserts ClawbackTooEarly before the delay). The later clawback succeeded (248e500b...).
+  - Step 6: the successful withdraw of note 1 is 03e17878... (table above); the "#412" line under
+    that header is the replay that followed it.
+
+== Run log (stdout of scripts/demo-pool.sh; lines with local key-file paths removed)
+
+== [20:02:41] 1. Asset check: the pool refuses issuers that can claw back
+issuer GCAJBEN3CR55G6RCJCNENX5NT6PJOFE7JBT5O5VGKQ75VVZJ27CJWZZM flags: {"auth_required":false,"auth_revocable":false,"auth_immutable":false,"auth_clawback_enabled":false} (2026-12-09T23:02:42Z, https://horizon-testnet.stellar.org)
+ok: no clawback
+
+== [20:02:42] 1. Build and deploy note_verifier, exit_verifier and pool (Caatinga)
+⚠ The frontend needs contractId in caatinga.artifacts.json; build alone is not enough.
+⚠ The frontend needs contractId in caatinga.artifacts.json; build alone is not enough.
+⚠ The frontend needs contractId in caatinga.artifacts.json; build alone is not enough.
+✔ Deploy complete
+✔ Bindings generated
+pool CCZ5PDFR6ITZYQBG4EUI2NLTYLRSQMADWH5CQGZAQD4QWJQH72VSS74N (from caatinga.artifacts.json)
+
+== [20:03:20] 2. Compliance account: 2-of-3 multisig (separate from the admin)
+{"thresholds":{"low_threshold":1,"med_threshold":2,"high_threshold":2},"signers":[{"weight":1},{"weight":1},{"weight":1}]}
+
+== [20:03:37] 3. Heirs generate their spend keys on their own devices (only pk goes to the owner)
+
+== [20:03:41] 3. Plan 26: heir 1 110 TUSDC, heir 2 100; plan 27: heir 3 10; plan 28: heir 4 10
+  deposit plan 26, denom 100000000: tx 1207421149914212245038380896127518558080371140336356142387011723
+  deposit plan 26, denom 1000000000: tx 4071449899727934271119040126034124292304984516289315675288587749
+  deposit plan 27, denom 100000000: tx 2282221028954092795099985326186134219598549745485574982708232926
+  deposit plan 28, denom 100000000: tx 5229569763787476235910455645315630854071285628036586426125869883
+what a guardian sees of plan 26 in the Registry: (no amount field)
+pool trees (notes, spent, root) per denomination:
+  100000000: ℹ [3,0,"5229569763787476235910455645315630854071285628036586426125869883814368684282"]
+  1000000000: ℹ [2,0,"40714498997279342711190401260341242923049845162893156752885877491907101435081"]
+
+== [20:04:31] 4. Owner disappears; grace; guardians 2 of 3; execute plans 26 and 27
+ℹ null
+ℹ null
+ℹ null
+ℹ null
+ℹ null
+ℹ null
+
+== [20:06:02] 4. Anyone marks them released in the pool (here the keeper)
+❌ error: transaction simulation failed: HostError: Error(Contract, #407)
+→ rejected as expected (#407)
+
+== [20:06:12] 5. Heir 1 opens a fresh account and builds a proof for note 0 (100 TUSDC) to it
+✅ Account heranca-pool-r1-20261209200241 funded on "Test SDF Network ; September 2015"
+released slots (plan ids, 0 = frozen): ["26","27"]
+
+== [20:06:25] 5. Local keeper with a sponsorship budget (0.5 XLM a day)
+
+== [20:06:28] 5. Tampered proof through the keeper: refused in simulation, no fee
+{"error":"the proof was rejected by the pool"}  HTTP 422
+
+== [20:06:28] 5. Valid proof through the keeper (no plan id in the request)
+{"ok":true,"tx_hash":"29e1bdf945fe663ead999eb761760a04fad9d19a7b913ba8891c7d26c53573aa","fee":"810006"}  HTTP 200
+
+== [20:06:31] 5. Replay of the same proof
+{"error":"this note was already withdrawn (nullifier used)"}  HTTP 409
+fresh account TUSDC: 1000000000 (expected 1000000000); XLM 9999.9999900 -> 9999.9999900 (unchanged)
+
+== [20:06:33] 6. Tampered proof sent to the ledger anyway: rejected on-chain by the pool
+{"hash":"785e9be906346fa9b248f88eefdb4485ec104f3042fd954e1a5b55b7999cbae7","status":"FAILED","ledger":6166789}
+
+== [20:06:36] 6. The valid proof for note 1 (10 TUSDC), sent by a third party (heir 2's owner account is not needed)
+❌ error: transaction simulation failed: HostError: Error(Contract, #412)
+→ rejected as expected (#412)
+
+== [20:06:42] 7. Owner of plan 28 (still active) takes a note back
+owner TUSDC: 3700000000 -> 3800000000 (expected +100000000)
+
+== [20:06:53] 8. Court order on plan 27: heir 3 builds a proof first, then compliance freezes the plan (2 of 3 sign)
+  freeze_plan: }
+plan 27 frozen: ℹ {"order_hash":"9f746183e1abbc1eb752cebf6e2580a1f719f828836826c88265814172ee871a","since":1796857620}
+
+== [20:07:02] 8. Heir 3's proof was built on a root that still had plan 27: refused (#410)
+{"error":"unknown root: rebuild the proof against a recent root"}  HTTP 409
+
+== [20:07:03] 8. Clawback before the delay (#420), then after it, to the court account
+✅ Account heranca-juizo-20261209200241 funded on "Test SDF Network ; September 2015"
+  clawback: }
+court account TUSDC: 100000000 (expected 100000000)
+
+== [20:09:26] Final state
+  denom 100000000 (notes, spent, root): ℹ [3,3,"5229569763787476235910455645315630854071285628036586426125869883814368684282"]
+  denom 1000000000 (notes, spent, root): ℹ [2,1,"40714498997279342711190401260341242923049845162893156752885877491907101435081"]
+  pool TUSDC: 1000000000
+{"enabled":true,"daily_budget_stroops":"5000000","spent_today_stroops":"810006","remaining_stroops":"4189994"}
+{"status":"done","tx_hash":"29e1bdf945fe663ead999eb761760a04fad9d19a7b913ba8891c7d26c53573aa","fee":"810006"}
+exit 0

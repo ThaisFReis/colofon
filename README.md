@@ -1,221 +1,215 @@
-# heranca — crypto inheritance protocol on Stellar
+# Colofon — private crypto inheritance on Stellar
 
-Project for the Caatinga Bounties (Dec 2026). An owner leaves assets in a Vault on Stellar. If
-the owner stops giving signs of life, a grace period opens in which the owner can still cancel.
-Once the grace period ends and a majority of guardians confirm the death, the Vault releases the funds to:
+**Caatinga Bounties (Dec 2026) · Zero-Knowledge & Privacy.** Video: `<VIDEO_URL>` · Rules mapped to evidence:
+[`docs/bounties/zk-privacy.md`](docs/bounties/zk-privacy.md)
 
-- **the estate account** (held by the estate administrator and the heirs), the
-  default mode recommended by the legal research (`docs/compliance.md`); or
-- **the heirs, with a zero-knowledge proof**: only the root of a Merkle tree goes on-chain. Each
-  heir proves they are in the tree and receives their share, without the list being published,
-  and only at the address the owner registered for them.
+When someone who self-custodies crypto dies, the key dies with them. On-chain wills solve access, but they publish
+the family's private life: who inherits, how much each one gets and how much there was, readable by anyone for
+decades. Colofon is an inheritance protocol on Stellar where the chain enforces the rules and zero-knowledge proofs
+keep that information private:
 
-The whole cycle of build, deploy, contract linking, upgrade and ZK uses
-[Caatinga](https://github.com/Dione-b/caatinga) (`ctg`).
+- **Guardians** confirm the death, but do not learn who the heirs are or, in private-amounts mode, how much is in the
+  plan.
+- **Heirs** receive their own part without learning who the others are or how much they got.
+- **A leaked secret pays no one.** A kit written into a will that becomes a public probate record cannot be used by
+  whoever reads it.
+- **Money never gets stuck,** and a court can still freeze a contested inheritance.
 
-## Contract IDs (testnet)
+Everything runs on testnet, built, deployed and proven with [Caatinga](https://github.com/Dione-b/caatinga) (`ctg`).
+It is a prototype: no audit, and a development trusted setup.
 
-Deployed and wired through Caatinga (`caatinga.config.ts`, `caatinga.artifacts.json`); the IDs below are read from that file.
+## What stays private
 
-| Contract | ID (explorer) | WASM hash |
-| --- | --- | --- |
-| `verifier` | [`CDPWXTHIWDVX54EKMDI6HA3Y3GDAQ3YCPR4RR4SZUSBG5HQ4FU7P743O`](https://stellar.expert/explorer/testnet/contract/CDPWXTHIWDVX54EKMDI6HA3Y3GDAQ3YCPR4RR4SZUSBG5HQ4FU7P743O) | `25adf4c5` |
-| `registry` | [`CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5`](https://stellar.expert/explorer/testnet/contract/CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5) | `731f2062` |
-| `vault` | [`CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H`](https://stellar.expert/explorer/testnet/contract/CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H) | `de62f962` |
-| `trigger` | [`CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A`](https://stellar.expert/explorer/testnet/contract/CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A) | `c9d9b9ac` |
+| What | Hidden from | How | Mode |
+| --- | --- | --- | --- |
+| Who the heirs are, how many, each share | Guardians, other heirs, the public, until each heir claims | Only a Merkle root goes on-chain; each heir proves membership with `heir_membership` | 1 |
+| The plan's amount | Guardians and the public | Notes of fixed denominations in a pool shared by all plans; the plan records no amount | 2 |
+| How much each heir received | The other heirs | Each withdrawal proves "some note, of some released plan" with `note_withdraw`, to a payee chosen at that moment | 2 |
+| The heir's ability to spend | Anyone holding the kit, including owner and executor | Mode 1: the payee is inside the leaf. Mode 2: a spend key that only the heir generates and holds | 1, 2 |
 
-`npx ctg status --network testnet --strict` on 2026-12-07: exit 0, all four deployed, bindings fresh
-(see [`docs/bounties/multi-contract.md`](docs/bounties/multi-contract.md)).
+What is **not** hidden is listed with the same care: see [Limits](#limits) and the
+[threat model](docs/zk-threat-model.md).
 
-## Contracts
+## How it works
 
-```
-            create_plan ──► register                 execute ──► release
-  owner ────► Registry ─────────────► Trigger ───────────────────► Vault ───► SAC (USDC)
-                 ▲  ◄──── state ───────  │                          │  │
-                 └──────── get_plan ─────┴──────────────────────────┘  └──► Verifier
-                                                                           (Groth16, BLS12-381)
-```
+Both modes share the same lifecycle. The owner creates a plan in the **Registry**. If the owner stops checking in,
+the **Trigger** opens a grace period in which the owner can still cancel. After it, a majority of guardians confirm
+the death and anyone (usually the keeper) executes the plan.
 
-| Contract | Stores | Functions |
-| --- | --- | --- |
-| `registry` | Plan configuration: owner, asset, destination (`Trust`, `Designated` or `Heirs`), guardians, majority, deadlines | `create_plan`, `update_plan` (only while the plan is active, asks the Trigger), `get_plan`, `set_trigger`, `bump` |
-| `trigger` | State: `Active` → `Grace` → `Executed` (or `Revoked`), last check-in, confirmations | `check_in`, `start_grace`, `confirm_death`, `execute` (calls `vault.release`), `revoke`, `state`, `bump` |
-| `vault` | Balance per plan, frozen total, amount paid, nullifiers | `deposit`, `withdraw` (owner, before release), `release` (Trigger only), `claim_zk`, `claim_estate`, `sweep`, `bump` |
-| `verifier` | Embedded verification key (`ctg zk build --embed-vk`) | `verify_proof_embedded` |
+### Mode 1: hidden heir list (`heir_membership`)
 
-`contracts/types` (crate `heranca-types`) defines the structs and clients that cross the boundary
-between contracts; a field change breaks compilation, not execution.
+The owner builds a Merkle tree of heirs off-chain (`tools/heir-tree`) and publishes only its root. Each leaf is
+`Poseidon(1, secret, bps, recipient_hash)`. After release, the heir proves in zero knowledge, in the browser, that they
+hold a leaf, and the **Vault** pays that share to the address inside the leaf. The contract computes `plan_id` and
+`recipient_hash` itself, so the caller cannot choose them, and a nullifier stops a second claim.
 
-**Who calls what.** `start_grace`, `execute` and `bump` require no signature: anyone
-(usually the keeper) can call them, and the contract only accepts when the plan rules allow it. The
-Trigger authorizes the Vault by being the direct caller (`trigger.require_auth()` in `release`).
+- Circuit: `circuits/heir_membership/main.circom`, 2,460 non-linear constraints (`--O2`), 5 public signals, depth 8.
+- Shares stay hidden until each heir claims; at claim time that heir's share, amount and payee become public.
+- Unclaimed shares go to the estate account after the claim window, never stuck.
 
-**Linking through Caatinga.** Acyclic edges go through constructors (`deployArgs` with
-`${contracts.<name>.contractId}`); the two that close a cycle (Registry → Trigger and Vault → Trigger)
-go through `ctg wire` (`postDeploy`), checked by three `postDeployRead`. See `caatinga.config.ts`.
+### Mode 2: private amounts (shielded pool)
 
-## Circuit and tools
+1. Each heir runs `pool-tool keygen` on their own device and gives the owner only a public key (`pk`). The spend key
+   `sk` never leaves the heir.
+2. The owner splits each share into notes of 1, 10, 100, 1,000 or 10,000 tokens (`pool-tool notes`) and deposits
+   them into the **pool**, which stores only commitments. The Registry entry has no amount.
+3. When the Trigger executes the plan, anyone calls `pool.mark_released`. The heir proves with `note_withdraw` that a
+   note is theirs and that its plan was released, without saying which note or which plan, and chooses a fresh
+   payee. The keeper pays the fee (`POST /pool/withdraw`).
+4. The owner takes notes back with `exit` while the plan is active; after the claim window, unclaimed notes go only to
+   the estate account (`note_exit`). A leaked kit pays no one, because it has no `sk`.
 
-- `circuits/heir_membership/main.circom`: original circuit (2,460 non-linear constraints when compiled with `circom --O2`; 2,496 with `--O0`/`--O1`; 5 public signals).
-  Leaf `Poseidon(1, secret, bps, recipient_hash)`, tree of depth 8, nullifier
-  `Poseidon(2, secret, plan_id)`. The recipient inside the leaf means a leaked secret is not
-  enough to receive.
-- `circuits/heir_membership/poseidon255*.circom`: Poseidon for BLS12-381
-- `contracts/verifier`: starts from the Groth16 verifier scaffold that `ctg zk init --minimal` generates, then
-  adapted (admin, upgrade, embedded verifying key). It is not an original design; the original parts are the circuit and the vault.
-  ([jmagan/poseidon-bls12381-circom](https://github.com/jmagan/poseidon-bls12381-circom), MIT, `d4f60a7`),
-  with the same parameters as Stellar's `soroban-poseidon` crate.
-- `tools/heir-tree`: Rust CLI that generates secrets, leaves, root and proof inputs with
-  `soroban-poseidon` (the same code as the Soroban host functions). Writes secret files
-  with 0600 permissions.
-- `tools/seal`: encrypts the heir list (address and share, never the secrets) for the estate
-  administrator or executor, and each heir's kit. See [Handing the list to the executor](#handing-the-list-to-the-executor).
-- `scripts/e2e-zk.sh`: end-to-end demo on testnet. `scripts/prove-heir.sh` and
-  `scripts/claim-args.mjs` generate the proof and the `claim_zk` arguments.
-- `keeper/tools/anchor-withdraw.mjs`: estate off-ramp on testnet through an anchor (SEP-10 and
-  SEP-24); the withdrawal form is filled in the browser.
-- `app/`: web app (React) for the estate lifecycle on testnet, signed with any Stellar wallet (Varial, formerly Freighter, xBull, Albedo, LOBSTR, Hana...) through Stellar Wallets Kit. See
-  [`app/README.md`](app/README.md).
-- `bindings/`: TypeScript clients generated by `ctg generate`.
-- `keeper/`: keeper + indexer + status API. Reads the IDs from `caatinga.artifacts.json`, calls
-  `start_grace`, `execute` and `bump` on schedule, with retries and idempotency, and keeps running
-  during a `ctg upgrade`. See [`keeper/README.md`](keeper/README.md).
+The pool builds its Merkle trees on-chain with the Poseidon host function (`soroban-poseidon` 27.0.0), so a proof
+always refers to the contract's own roots.
 
-### Generating an heir's proof
+| Circuit | Non-linear constraints | Public signals |
+| --- | ---: | --- |
+| `note_withdraw` | 6,868 | `note_root`, `released_root`, `denom`, `nullifier`, `recipient_hash` |
+| `note_exit` | 4,443 | `note_root`, `denom`, `plan_id`, `nullifier` |
 
-An heir turns their kit into the two files the app takes, on their own computer:
-`node tools/prove/prove.mjs <kit> --out my-proof`. See [`tools/prove/README.md`](tools/prove/README.md).
+### Court orders
 
-### Handing the list to the executor
+A `compliance` account (2 of 3 on testnet, separate from the upgrade `admin`) can pause the pool and freeze a plan or a
+note when a court orders it, for example in a contested inventory. After a delay, a frozen note can be clawed back to
+the account the order names. Every action records the order's hash in a public event. The pool cannot find anyone's
+notes by itself: freezing a note needs its secret, which the court gets from the executor's sealed list. See
+[`docs/compliance.md`](docs/compliance.md#court-orders-in-the-shielded-pool).
 
-```bash
-node tools/seal/seal.mjs keygen --out executor.pem          # the executor; sends back the public key
-node tools/seal/seal.mjs seal --plan plan.json --to <public key> --out estate.json   # the owner
-node tools/seal/seal.mjs open --in estate.json --key executor.pem                    # the executor
-```
+## Proven on testnet
 
-X25519 + HKDF-SHA256 + AES-256-GCM with `node:crypto`, no dependencies; the browser's WebCrypto
-opens the same format. The package holds the
-plan id, Registry ID, tree root and each heir's address and share. It is confidential and
-tamper-evident but does not prove who made it, and the executor cannot recompute the root without
-the heirs' secrets: the owner records the printed sha256 (for example in the will), and the
-executor compares it.
-
-Each heir gets their own kit (secret, share and Merkle path, nobody else's), sealed to their key or
-as a printable envelope:
-
-```bash
-node tools/seal/seal.mjs kit --plan plan.json --heir 0 --to <public key> --out heir0.json
-node tools/seal/seal.mjs kit --plan plan.json --heir 1 --print yes --out heir1.txt
-```
-
-When creating the tree, `heir-tree plan --forced-heirs <ADDRESS,...>` warns if the forced heirs get
-less than half of this plan (Brazilian Civil Code arts. 1.845–1.846). It is a warning, not legal
-advice, and the list never goes on-chain.
-
-## Clean deploy (testnet)
-
-Requirements: Node 22+, Rust 1.91.1+ with `wasm32v1-none`, Stellar CLI 23+ (28 recommended).
-
-```bash
-npm install
-cargo build --release --manifest-path tools/heir-tree/Cargo.toml
-stellar keys generate heranca-titular --fund --network testnet
-
-npx ctg zk build heir_membership --embed-vk --allow-dev-ceremony   # dev ceremony: testnet only
-npm run build                                   # verifier, registry, vault, trigger
-npx ctg deploy --network testnet --source heranca-titular          # whole graph + ctg wire
-npx ctg generate --network testnet
-npx ctg status --network testnet --strict       # everything deployed, bindings fresh
-```
-
-**Run the tests first, and install every package.** `npm test` needs `npm ci` in the root, `tools/prove`,
-`keeper` and `app`. The committed verification key (`contracts/verifier/src/vk.rs`) matches the proof
-fixtures in `contracts/vault/test_fixtures/`; `ctg zk build --embed-vk` generates a *new* development
-ceremony and overwrites that key, so after it the vault's ZK tests fail (8 of 22) until you
-`git checkout contracts/` or regenerate the fixtures with `scripts/prove-heir.sh`. Verified on a clean
-clone on 2026-12-07: with the committed key, all tests pass (contracts 7 (registry, new) + 6 + 22 + 23 + 4, `tools/prove` 3,
-circuit 8 cases, keeper 30, app 50).
-
-To redeploy with new IDs while keeping the history: `ctg deploy --upgrade`. To swap the code
-while keeping the ID: `ctg upgrade <contract>`.
-
-Full demo (creates the accounts, the TUSDC test asset and a plan; takes ~1 minute):
-
-```bash
-PLAN_ID=<next Registry id> scripts/e2e-zk.sh
-```
-
-## Tests
-
-```bash
-npm test
-```
-
-| Suite | Cases | Covers |
-| --- | --- | --- |
-| `contracts/trigger` | 23 | Full cycle up to paying the estate; grace period before the deadline; check-in during the grace period cancels and clears confirmations; `execute` without deadline or without majority; guardian rules; **cross-contract authorization** (only the Registry registers, only the Trigger releases the Vault, guardian must sign, `execute` needs no signature); revocation and withdrawal; `update_plan` only while the plan is active; plan validation; estate designation (threshold, contest window, swapped proposal, final designation), `Trust` destination |
-| `contracts/vault` | 22 | With real proofs: 60/40 payout, partial state, replay, swapped recipient, inflated share, forged or non-canonical nullifier, proof from another plan, payment failure reverting everything, TTL, estate mode, sweep of unclaimed shares; property test over 200 random share sets (never pays more than the deposit) |
-| `contracts/verifier` | 6 | Verifier generated by Caatinga |
-| `tools/heir-tree` | 4 | Merkle path; leaked secret with another recipient is not a leaf; forced-heir share |
-| `tools/seal` | 8 | Round trip (also through WebCrypto); secrets never in the estate list, only the own one in a kit; nothing readable in the sealed file; wrong key, tampering and malformed key rejected |
-| `scripts/test-circuit.sh` | 8 | The witness only exists for valid inputs: leaked secret, tampered root, share, nullifier and recipient fail |
-| `keeper` | 19 | Decision by state, backoff, contract error not retried, action idempotency, WASM/ID swap in the artifacts, no resend after acceptance, when a sweep is due, API (CORS, 404, estate account, heirs root withheld), e-mail notices |
-
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `npm test` on every push, then
-`ctg regression --skip-deploy` and `ctg ci run` against the published testnet contracts. It never
-deploys.
-
-## Testnet (2026-12-01)
-
-Current IDs in `caatinga.artifacts.json` (with the history of previous ones): verifier `CDPWXTHI…743O`,
-registry `CD3AQYHS…TAK5`, vault `CBGZCVYT…JV7H`, trigger `CAH2M3HZ…VZ4A`, TUSDC (SAC)
-`CCXRUYQF…QUSJ73`.
-
-`PLAN_ID=1 scripts/e2e-zk.sh` (log in `docs/evidence/e2e-zk-v2-plan1.txt`):
+**Mode 1**: `PLAN_ID=1 scripts/e2e-zk.sh` (log `docs/evidence/e2e-zk-v2-plan1.txt`) and
+`docs/evidence/zk-onchain-verdicts-20261209.txt`:
 
 | Step | Result |
 | --- | --- |
-| `registry.create_plan` with root, 3 guardians, majority 2, 20 s deadlines | plan 1 |
-| `vault.deposit` 1,000 TUSDC | ok |
-| `trigger.start_grace` before the deadline | `#305 TooEarly` |
-| deadline passes; the keeper opens the grace period | ok |
-| guardian 1 confirms; `execute` during the grace period | `#305 TooEarly` |
-| guardian 3 confirms; grace period ends; the keeper executes | Trigger → `vault.release` |
-| attacker with heir 1's leaked secret tries to generate a proof for themselves | impossible: the witness does not exist |
-| `claim_zk` with tampered proof | `#110 InvalidProof` |
-| heir 1's `claim_zk`, sent by a third party | 600 TUSDC to the registered recipient |
-| same proof again | `#109 NullifierUsed` |
-| heir 2 without trustline | SAC `#13`, nothing written |
-| heir 2 creates the trustline and claims | 400 TUSDC |
+| Attacker with heir 1's leaked secret builds a proof for their own address | impossible: the witness does not exist |
+| Tampered proof sent to the ledger | [`57a9742c…`](https://stellar.expert/explorer/testnet/tx/57a9742c931521e25e320d953f3b435bc0090c2536b56cab0c7cb07fb778d22d) failed: `verify_proof_embedded` → `false` → `#110 InvalidProof` |
+| Valid proof, sent by a third party | [`46bd5f7a…`](https://stellar.expert/explorer/testnet/tx/46bd5f7a9647faeb963cae27aeb0551b10b3c6328b0a98d645c7cfc1931cbc72) paid the next ledger |
+| Same proof again | `#109 NullifierUsed` |
+| Heir with a passkey account, no XLM, no trustline | 600 TUSDC received, fee paid by the keeper (`docs/evidence/smart-account-heir-20261209-181639.txt`) |
 
-The rejections above show up in the RPC simulation (`stellar contract invoke` does not send a
-transaction that fails simulation). To record a rejection **on the ledger**,
-`keeper/tools/onchain-claim.mjs` simulates with the valid proof and sends the tampered one: transaction
-[`57a9742c…`](https://stellar.expert/explorer/testnet/tx/57a9742c931521e25e320d953f3b435bc0090c2536b56cab0c7cb07fb778d22d)
-failed in ledger 6065502 with `verify_proof_embedded` → `false` → `Error(Contract, #110)`, and the valid one
-[`46bd5f7a…`](https://stellar.expert/explorer/testnet/tx/46bd5f7a9647faeb963cae27aeb0551b10b3c6328b0a98d645c7cfc1931cbc72)
-paid in the next ledger.
+**Mode 2**, 2026-12-09: `PLAN_A=26 scripts/demo-pool.sh`, every hash in
+[`docs/evidence/pool-testnet-20261209-200241.txt`](docs/evidence/pool-testnet-20261209-200241.txt):
+
+| Step | Result |
+| --- | --- |
+| Issuer check (Horizon) | no clawback flag, pool accepted |
+| Deposits for plans 26 (110 + 100 TUSDC), 27 (10) and 28 (10) | the Registry shows no amount |
+| `mark_released` for plan 28, not executed | `#407 PlanNotExecuted` |
+| Withdrawal of 100 TUSDC through the keeper | [`29e1bdf9…`](https://stellar.expert/explorer/testnet/tx/29e1bdf945fe663ead999eb761760a04fad9d19a7b913ba8891c7d26c53573aa): paid to a fresh account that spent 0 XLM; no plan id in the request |
+| Tampered proof sent to the ledger | [`785e9be9…`](https://stellar.expert/explorer/testnet/tx/785e9be906346fa9b248f88eefdb4485ec104f3042fd954e1a5b55b7999cbae7) failed: `verify_proof_embedded` → `false` → `#414 InvalidProof` |
+| Replay | `#412 NullifierUsed` |
+| Owner `exit` on active plan 28 | 10 TUSDC back to the owner |
+| Court order: `freeze_plan` 27, 2 of 3 signed | the heir's earlier proof refused (`#410 UnknownRoot`) |
+| `clawback` after the 120 s delay | 10 TUSDC to the court account |
+
+The refusal of a clawback *before* the delay was not captured in that run; it is covered by the contract test.
+
+## Contracts (testnet)
+
+Deployed through Caatinga; IDs read from `caatinga.artifacts.json`.
+
+| Contract | Role | ID | WASM |
+| --- | --- | --- | --- |
+| `registry` | Plan rules: owner, asset, destination, guardians, deadlines, heirs root | [`CD3AQYHS…TAK5`](https://stellar.expert/explorer/testnet/contract/CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5) | `731f2062` |
+| `trigger` | `Active` → `Grace` → `Executed` (or `Revoked`); check-in, guardian confirmations | [`CAH2M3HZ…VZ4A`](https://stellar.expert/explorer/testnet/contract/CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A) | `c9d9b9ac` |
+| `vault` | Mode 1: balance per plan, `claim_zk`, estate payout, sweep | [`CBGZCVYT…JV7H`](https://stellar.expert/explorer/testnet/contract/CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H) | `de62f962` |
+| `verifier` | Groth16 key of `heir_membership` | [`CDPWXTHI…743O`](https://stellar.expert/explorer/testnet/contract/CDPWXTHIWDVX54EKMDI6HA3Y3GDAQ3YCPR4RR4SZUSBG5HQ4FU7P743O) | `25adf4c5` |
+| `pool` | Mode 2: note trees, released tree, nullifiers, `withdraw`, `exit`, court orders | [`CCZ5PDFR…S74N`](https://stellar.expert/explorer/testnet/contract/CCZ5PDFR6ITZYQBG4EUI2NLTYLRSQMADWH5CQGZAQD4QWJQH72VSS74N) | `236e8902` |
+| `note_verifier` | Groth16 key of `note_withdraw` | [`CADCS53Y…JONT`](https://stellar.expert/explorer/testnet/contract/CADCS53YMVYJ2QH75R7LIZLMVF7GMMMPJRZEQ4RGLTG6WL5T3FG6JONT) | `5730ba10` |
+| `exit_verifier` | Groth16 key of `note_exit` | [`CAYDM7SB…3KYY`](https://stellar.expert/explorer/testnet/contract/CAYDM7SBTM5RRQV5W3C4ZLMU7JNENS4JUA5QFDPQ54X6EXNCPRIZ3KYY) | `6a434e96` |
+
+Test asset: TUSDC, SAC `CCXRUYQF…QUSJ73`. Verification costs 58.3 M of 400 M CPU instructions (`ctg estimate verify`),
+a pool withdrawal 59.9 M in total. Fees per operation are in [`docs/costs.md`](docs/costs.md).
+
+## Repository
+
+| Path | What |
+| --- | --- |
+| `circuits/heir_membership`, `circuits/note_withdraw`, `circuits/note_exit` | The three original circuits (Poseidon over BLS12-381, from [jmagan/poseidon-bls12381-circom](https://github.com/jmagan/poseidon-bls12381-circom), MIT, same parameters as Stellar's `soroban-poseidon`) |
+| `contracts/` | `registry`, `trigger`, `vault`, `pool`; the three verifiers start from the scaffold of `ctg zk init` with the key embedded by `ctg zk build --embed-vk` |
+| `tools/heir-tree` | Mode 1: secrets, leaves, root and proof inputs, with `soroban-poseidon` |
+| `tools/pool` | Mode 2: `keygen`, `notes`, `kit`, `deposits`, proof inputs |
+| `tools/prove` | An heir turns their kit into a proof on their own computer |
+| `tools/seal` | Encrypts the heir list for the executor and each heir's kit (X25519 + AES-256-GCM) |
+| `keeper/` | Calls `start_grace`, `execute`, `bump`; sponsors heirs' claims and pool withdrawals |
+| `app/` | Web app for owner, guardians and heirs; the heir's proof is generated in the browser |
+| `scripts/` | `e2e-zk.sh` and `demo-pool.sh` (testnet demos), `test-circuit.sh` and `test-pool-circuits.sh` |
+
+## Run it
+
+Requirements: Node 22+, Rust 1.91.1+ with `wasm32v1-none`, Stellar CLI 23+ (28 recommended), circom 2.2.2.
+
+```bash
+npm ci && (cd keeper && npm ci) && (cd tools/prove && npm ci)
+npm test                      # circuits, contracts, tools, keeper (includes npm run test:pool)
+```
+
+The committed verification keys match the committed proof fixtures. `ctg zk build --embed-vk` runs a new development
+ceremony and overwrites a key, so run the tests before it, or `git checkout contracts/` after it. With more than one
+circuit, `--embed-vk` also writes every key to `contracts/verifier/src/vk.rs` (friction log #22, Caatinga issue #334):
+move the file to `contracts/note_verifier` or `contracts/exit_verifier` afterwards.
+
+Fresh deploy and demos on testnet (they spend testnet XLM only):
+
+```bash
+stellar keys generate heranca-titular --fund --network testnet
+npx ctg zk build heir_membership --embed-vk --allow-dev-ceremony   # dev ceremony: testnet only
+npm run build
+npx ctg deploy --network testnet --source heranca-titular
+npx ctg status --network testnet --strict
+PLAN_ID=<next Registry id> scripts/e2e-zk.sh     # mode 1, about 1 minute
+PLAN_A=<next Registry id> scripts/demo-pool.sh   # mode 2, about 7 minutes (includes the clawback delay)
+```
+
+### Tests
+
+| Suite | Cases | Covers |
+| --- | ---: | --- |
+| `scripts/test-circuit.sh` | 8 | The witness only exists for valid inputs: leaked secret with another recipient, tampered root, share, nullifier and recipient fail |
+| `scripts/test-pool-circuits.sh` | 17 | Leaked kit with a thief's key, another heir's key, unreleased or frozen plan, tampered denomination, nullifier and roots |
+| `contracts/vault` | 22 | With real proofs: 60/40 payout, replay, swapped recipient, inflated share, forged or **non-canonical nullifier**, proof from another plan, failed payment reverting everything; property test (never pays more than the deposit) |
+| `contracts/pool` | 26 | With real proofs: fresh payee, replay, non-canonical nullifier, swapped payee, invalid proof, root history, unreleased plan, exit and estate rules, a note leaves once, freezes, delayed clawback, pause, `admin` is not `compliance`, issuer freeze and clawback, on-chain roots equal the tool's, never more paid than deposited |
+| `contracts/trigger`, `registry`, `verifier` | 23, 7, 6 | Lifecycle, guardians, cross-contract authorization, plan validation |
+| `tools/heir-tree`, `tools/pool`, `tools/seal`, `tools/prove` | 4, 3, 8, 3 | Paths and roots, note split, sealing, proof generation |
+| `keeper` | 50 | Scheduling, idempotency, sponsored claims and pool withdrawals (no plan id; keeps no payee, only an HMAC of the IP for an hour) |
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `npm test` on every push and never deploys.
+
+## Limits
+
+- **Development ceremony** (single party): testnet only. Mainnet needs an MPC ceremony (`ctg zk import-ceremony`).
+- **Mode 1** reveals each heir's share, amount and payee at claim time, and the sum of claims shows what is left.
+- **Mode 2** does not hide the owner's transfer into the pool, nor each withdrawal's denomination, payee and time. The
+  anonymity set is only as large as the notes and released plans, which on testnet is small.
+- **Trust:** a single admin key can upgrade every contract on testnet, and the `compliance` role can freeze and, with
+  the executor's secrets, claw back. Neither is "non-custodial" in the strict sense; controls for mainnet are in
+  [`docs/keys.md`](docs/keys.md) and [`docs/compliance.md`](docs/compliance.md).
+- **Not legal advice.** The protocol does not replace a will or the probate inventory.
+
+## Roadmap
+
+Not done, not claimed:
+
+- App screens for mode 2: "Generate my key" for the heir, pool withdrawal in the browser, creating a private plan.
+- Seal the pool kit with `tools/seal` (today `pool-tool kit` writes plain JSON with 0600 permissions).
+- Mode 1 display hygiene: hide the plan balance from guardians and "received X of Y" from heirs in the app.
+- Freeze and clawback in the v1 Vault (would change a deployed interface).
+- Before mainnet: MPC ceremony, audit of the circuits and the pool, multisig and timelock on `upgrade`, several notes
+  per proof, events plus an indexer instead of stored leaves.
 
 ## Documents
 
-- [`docs/bounties/`](docs/bounties/): one README per bounty (in English), linking each rule to the evidence.
-
-- [`docs/architecture.md`](docs/architecture.md): contracts, calls, lifecycle, authorization and deploy (diagrams).
-- [`docs/composability-risks.md`](docs/composability-risks.md): dependency upgrades, reentrancy, cross-contract authorization, links.
-- [`docs/costs.md`](docs/costs.md): `ctg estimate` and fees actually charged on testnet.
-- [`docs/zk-threat-model.md`](docs/zk-threat-model.md): threat model of the ZK flow.
-- [`docs/audit-scope.md`](docs/audit-scope.md): what is in scope, who is trusted with what, the properties that must hold and their tests.
-- [`docs/nido-integration.md`](docs/nido-integration.md): smart-account owners (passkey), session keys, and what was proven on testnet.
-- [`docs/compliance.md`](docs/compliance.md): legal and risk assumptions (Brazil and US).
-- [`docs/keys.md`](docs/keys.md): key management (owner, guardians, keeper, admin).
-- [`docs/evidence/`](docs/evidence/): logs of the testnet demos.
+- [`docs/bounties/zk-privacy.md`](docs/bounties/zk-privacy.md): each bounty rule and its evidence.
+- [`docs/zk-threat-model.md`](docs/zk-threat-model.md): what the proofs guarantee and don't, who sees what, threats with mitigation and evidence.
+- [`docs/evidence/`](docs/evidence/): logs and transaction lists of the testnet runs.
+- [`docs/costs.md`](docs/costs.md): `ctg estimate` and fees actually charged.
+- [`docs/compliance.md`](docs/compliance.md): legal assumptions (Brazil and US) and court orders.
 - [`docs/friction-log.md`](docs/friction-log.md): what got stuck in Caatinga.
-- [`docs/videos/`](docs/videos/): scripts for the four videos.
+- [`docs/architecture.md`](docs/architecture.md), [`docs/keys.md`](docs/keys.md), [`docs/heir-guide.md`](docs/heir-guide.md): architecture, key management, a guide for heirs.
 
 ## License
 
-GPL-3.0, see [`LICENSE`](LICENSE). The app bundles `snarkjs` (GPL-3.0) to build the heir's proof in the browser, which is why the
-repository is GPL-3.0 as a whole. The Poseidon circuits keep their own MIT notice
+GPL-3.0, see [`LICENSE`](LICENSE). The app bundles `snarkjs` (GPL-3.0) to build the heir's proof in the browser, which
+is why the repository is GPL-3.0 as a whole. The Poseidon circuits keep their own MIT notice
 (`circuits/heir_membership/LICENSE-poseidon255`).

@@ -147,6 +147,41 @@ optimize` finds nothing left to remove. Not deployed: an upgrade costs fees and 
 > **Note for the keeper:** a call that only extends the TTL writes no data, and
 > `stellar contract invoke` only simulates by default in that case. Use `--send=yes`.
 
+## Shielded pool (testnet, 2026-12-09)
+
+Fees charged in the run recorded in `docs/evidence/pool-testnet-20261209-200241.txt` (read from Horizon), and CPU
+instructions from the RPC diagnostics of each transaction. Same network conditions as the 2026-12-09 rent quote
+above, so these deploy figures are not comparable with the 2026-12-01 table at the top.
+
+| Who pays | Operation | Fee charged | XLM | CPU |
+| --- | --- | ---: | ---: | ---: |
+| Deployer | Upload + create `note_verifier` (8.3 KB) | 14,856,156 | 1.486 | |
+| Deployer | Upload + create `exit_verifier` (8.2 KB) | 14,807,954 | 1.481 | |
+| Deployer | Upload + create `pool` (45.4 KB) | 69,628,601 | 6.963 | |
+| Owner | `pool.deposit`, 1 note | 6,460,538 | 0.646 | 34.9 M |
+| Owner | `pool.deposit`, 2 notes | 7,364,380 | 0.736 | 68.5 M |
+| Owner | `pool.deposit`, 1 note, into a tree that already had notes | 1,142,870 | 0.114 | 34.9 M |
+| Keeper (anyone) | `pool.mark_released`, first plan | 8,689,873 | 0.869 | 21.9 M |
+| Keeper (anyone) | `pool.mark_released`, next plan | 1,864,542 | 0.186 | 21.9 M |
+| Keeper (sponsoring the heir) | `pool.withdraw` | 810,006 | 0.081 | 59.9 M |
+| Keeper | `pool.withdraw` with a tampered proof, failed on the ledger | 29,348 | 0.003 | 59.4 M |
+| Owner | `pool.exit` | 811,350 | 0.081 | 57.0 M |
+| Compliance (2 of 3) | `pool.freeze_plan` | 1,244,618 | 0.124 | 19.2 M |
+| Compliance (2 of 3) | `pool.clawback` | 810,849 | 0.081 | 55.9 M |
+
+The first write to a tree or to the released tree pays for creating its persistent entries; later writes pay much
+less. Each inserted note costs about 35 M instructions (16 Poseidon hashes on-chain), so a deposit is capped at 8
+notes per call, well under the 400 M limit. The heir pays nothing: the keeper's budget covers the withdrawal.
+
+`ctg estimate verify` for the pool circuits (fitted to the public-signal count only):
+
+| Circuit | Public signals | CPU | Memory |
+| --- | ---: | ---: | ---: |
+| `note_withdraw` | 5 | 58.3 M (14.6%) | 294 KB |
+| `note_exit` | 4 | 54.7 M (13.7%) | 294 KB |
+
+The measured `withdraw` (59.9 M) is the verification plus the root lookups, the nullifier write and the transfer.
+
 ## Reproduce
 
 ```bash
@@ -156,3 +191,6 @@ python3 -I scripts/costs-from-horizon.py \
   $(stellar keys address heranca-guardiao1) $(stellar keys address heranca-guardiao3) \
   $(stellar keys address <account of heir 2 created by the demo>)
 ```
+
+Shielded pool: `PLAN_A=<next id> scripts/demo-pool.sh`; the transaction list and CPU figures in the evidence file
+were read back from Horizon and the RPC (`getTransaction`, `core_metrics.cpu_insn`).

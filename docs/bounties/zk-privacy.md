@@ -1,7 +1,7 @@
 # Zero-Knowledge & Privacy — private heir claims for a crypto inheritance protocol
 
 **Bounty:** Caatinga Bounties · Zero-Knowledge & Privacy (350 USDC)
-**Repository:** [github.com/ThaisFReis/heranca-stellar](https://github.com/ThaisFReis/heranca-stellar) · **Video:** `<VIDEO_URL>`
+**Repository:** [github.com/ThaisFReis/colofon](https://github.com/ThaisFReis/colofon) · **Video:** `<VIDEO_URL>`
 
 ## The problem
 
@@ -18,6 +18,14 @@ are or how many there are.
 The heir's payout address is **inside the leaf**: a leaked secret (e.g. written in a will that
 becomes a public probate record) is not enough to get paid — only the address the owner registered
 for that heir can receive.
+
+**Second mode: private amounts (shielded pool).** v1 still shows the deposit, the plan's balance and every payout.
+The pool hides those too: guardians do not see the value, and an heir does not see how much the others got. The owner
+deposits fixed-denomination notes into a pool shared by all plans; each heir withdraws a note with a proof that names
+neither the note nor the plan, to a payee chosen at withdrawal time, using a spend key that only the heir holds. Two
+more original circuits, a pool contract with on-chain Poseidon Merkle trees, and a court-order role (freeze and
+delayed clawback) so that a contested inheritance can still be blocked by a judge. See
+[below](#second-mode-private-amounts-shielded-pool).
 
 ## Circuit (original, not the template)
 
@@ -54,6 +62,41 @@ reads the root from the Registry, takes `plan_id` from the call and computes
 | Automated invalid-proof test | `scripts/test-circuit.sh` (8 cases: leaked secret with attacker address, other heir's address, tampered root/bps/nullifier/recipient — witness does not exist); `contracts/vault` tests with real proofs: swapped recipient, inflated share, forged nullifier, **non-canonical nullifier (`n + r`)**, other plan, other heir's proof, replay |
 | Reproducible deployment | [`README.md`](../../README.md#deploy-limpo-testnet) and `scripts/e2e-zk.sh` |
 | Friction log | [`docs/friction-log.md`](../friction-log.md) |
+| Private amounts (second mode) | Two more original circuits, `contracts/pool` (26 tests with real proofs), on-chain invalid proof `785e9be9…` (#414); [section below](#second-mode-private-amounts-shielded-pool) |
+
+## Second mode: private amounts (shielded pool)
+
+| | `note_withdraw` (heir) | `note_exit` (owner, estate, court) |
+| --- | --- | --- |
+| File | `circuits/note_withdraw/main.circom` | `circuits/note_exit/main.circom` |
+| Non-linear constraints | 6,868 | 4,443 |
+| Public signals | `note_root`, `released_root`, `denom`, `nullifier`, `recipient_hash` | `note_root`, `denom`, `plan_id`, `nullifier` |
+| Private | `secret`, `sk`, `plan_id`, note path (depth 16), released-plan path (depth 8) | `secret`, `pk`, note path |
+| Proves | The note `Poseidon(1, secret, plan_id, denom, Poseidon(3, sk))` is in a recent note tree **and** its plan is in the released tree | The note is in the tree and belongs to `plan_id`; the contract picks the payee from the plan's state |
+
+- **The pool builds the trees on-chain** (`soroban-poseidon` 27.0.0 over the Poseidon host function), so the
+  roots a proof refers to are the contract's own; the off-chain tool's roots match them in a test.
+- **Leaked kit ≠ payout:** the kit has the note secrets but not `sk` (case "leaked kit, thief's spend key" in
+  `scripts/test-pool-circuits.sh`, 17 cases).
+- **Testnet, 2026-12-09** (`docs/evidence/pool-testnet-20261209-200241.txt`):
+  - Valid withdrawal sponsored by the keeper to a fresh account:
+    [`29e1bdf9…`](https://stellar.expert/explorer/testnet/tx/29e1bdf945fe663ead999eb761760a04fad9d19a7b913ba8891c7d26c53573aa).
+  - **Invalid proof rejected on-chain:**
+    [`785e9be9…`](https://stellar.expert/explorer/testnet/tx/785e9be906346fa9b248f88eefdb4485ec104f3042fd954e1a5b55b7999cbae7)
+    failed in ledger 6166789 (`verify_proof_embedded` → `false` → `#414 InvalidProof`). The valid proof for the
+    same note then paid:
+    [`03e17878…`](https://stellar.expert/explorer/testnet/tx/03e178784c2a6c3adfbe74c23571afd3a4c97dd4b5954d04583e03b8efb8fca4).
+  - Replay refused (#412), owner exit
+    ([`8d2ad285…`](https://stellar.expert/explorer/testnet/tx/8d2ad28595d859269677053427136e5875d4608c917170125115e52b827e662d)),
+    court freeze by a 2-of-3 account
+    ([`02ee4e6f…`](https://stellar.expert/explorer/testnet/tx/02ee4e6f49bdf8eafa46367fa21557d639cc72c4194ea93f7a0a084369bd4df1))
+    and clawback after the delay
+    ([`248e500b…`](https://stellar.expert/explorer/testnet/tx/248e500b52f0b0223f4971d665315373fe51def657c05b700ab870cbf25241c2)).
+- **What it does not hide:** the owner's transfer into the pool, and each withdrawal's denomination, payee and time.
+  The anonymity set is only as large as the notes and released plans, which on testnet is small. See the threat
+  model, "Shielded pool: private amounts".
+- **Caatinga friction found on the way:** `ctg zk build --embed-vk` writes every circuit's key to
+  `contracts/verifier/src/vk.rs` and overwrote the deployed v1 verifier's key (friction log #22, upstream issue #334).
 
 ## A bug our threat model found (and fixed)
 
@@ -90,6 +133,10 @@ npx ctg estimate verify heir_membership --network testnet
 npm run build && npx ctg deploy --network testnet --source <identity>
 npm test                                   # circuit, contracts, tool, keeper
 PLAN_ID=<next> scripts/e2e-zk.sh           # full lifecycle + ZK claims on testnet
+npx ctg zk build note_withdraw --embed-vk --allow-dev-ceremony   # then move vk.rs to contracts/note_verifier (friction #22)
+npx ctg zk build note_exit --embed-vk --allow-dev-ceremony       # then move vk.rs to contracts/exit_verifier
+npm run test:pool                          # pool contract, tool, 17 circuit cases
+PLAN_A=<next> scripts/demo-pool.sh         # deploy + full private-amounts round on testnet
 ```
 
 ## Limits (from the threat model)
