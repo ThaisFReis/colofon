@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>browser proof check</title>
+<pre id="out">running</pre>
+<script type="module">
+// Manual gate, driven by ../browser-prove.mjs. Builds a proof from a test kit with the same code the app uses.
+import { readKit } from '../../src/kit.ts';
+import { proveInBrowser } from '../../src/prove.ts';
+const out = document.getElementById('out');
+try {
+  const kit = readKit(decodeURIComponent(location.hash.slice(1)));
+  const stages = [], t0 = performance.now();
+  const p = await proveInBrowser(kit, s => stages.push(s));
+  out.textContent = JSON.stringify({ ok: true, ms: Math.round(performance.now() - t0), stages, planId: String(p.planId), bps: p.bps, root: p.root.toString(), recipientHash: p.recipientHash.toString(), nullifier: p.nullifier.toString() });
+} catch (e) { out.textContent = JSON.stringify({ ok: false, error: String(e && e.message) }); }
+</script>

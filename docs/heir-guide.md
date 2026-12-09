@@ -5,11 +5,11 @@ The plain-language version is on the heir screen of the app.
 
 ## What you need
 
-1. **Your kit**, a file the plan's creator gave you. It holds a secret that is yours alone.
+1. **Your kit**, a file or a printed sheet the plan's creator gave you. It holds a secret that is yours alone.
 2. **The plan number**, written in the letter or will that names the plan.
 3. **A Stellar wallet** on your side, the same account whose address you gave the creator. The funds only
    reach the account written in your kit; switching wallets afterwards makes the kit useless.
-4. **A computer** (to sign, and to generate the proof), and a **technical helper** if you do not use a terminal.
+4. **A computer or phone with a browser.** No terminal, no installation.
 
 You never need to give anyone your recovery phrase. Nobody legitimate will ask for it.
 
@@ -18,21 +18,27 @@ You never need to give anyone your recovery phrase. Nobody legitimate will ask f
 | Step | Who | Where |
 | --- | --- | --- |
 | Wait for the plan to be released | Nobody; guardians confirm and the grace period runs | See the plan number on the public page |
-| Generate `proof.json` and `public.json` from the kit | **You, or your technical helper beside you** | A computer: `cd tools/prove && npm ci && node prove.mjs <kit> --out ~/my-proof` |
-| Load both files and sign | **You**, with your wallet | The heir screen of the app |
+| Choose your kit (the file, or paste its text) | **You** | The heir screen of the app. The app builds the proof in your browser, in a few seconds, and checks it |
+| Review the amount and account, then sign | **You**, with your wallet | The heir screen. The wallet shows the fee first |
 
-If your wallet is on your phone, the app can offer WalletConnect on a computer (scan the QR code with the
-phone wallet), when the deployment is configured with a project ID.
+## Where the secret goes
 
-## The technical helper
+The kit's secret is read by the page to build the proof, in your browser. It is not sent to any server, not
+saved in the browser and not logged. Whoever reads the kit learns your share. They **cannot redirect the
+payment**: your destination account is part of what the proof commits to, so a proof built from your kit pays
+only that account. Hand the kit over privately. If you do not trust the device you are using, do not use it
+for this: see "Offline option" below.
 
-The proof generator is a Node.js program, which is the only technical part of the flow.
+## Offline option (for those who prefer it, or for a sealed kit)
 
-- The helper needs the kit and the plan number. They do not need your wallet, your keys or your recovery phrase.
-- Whoever reads the kit learns your share. They **cannot redirect the payment**: your destination account is
-  part of what the proof commits to, so a proof built from your kit pays only that account.
-- Hand the kit over privately and ask the helper to delete their copy afterwards.
-- The helper does not sign anything. Signing is always done by you, in your wallet, which shows the fee first.
+A kit sealed to your own key cannot be opened by the page, and some people prefer that the secret never touch a
+web page. The command-line generator in `tools/prove` builds the same two files on your own computer (Node.js 22+):
+`cd tools/prove && npm ci && node prove.mjs <kit> [--key <key.pem>] --out ~/my-proof`. Then, on the heir screen, open
+"I already have the proof files (advanced)" and load `proof.json` and `public.json`. A technical helper can do
+this beside you; they need the kit and the plan number, never your wallet or recovery phrase.
+
+Measured: a real proof was built and verified in headless Chromium in 1.3 s on a development machine
+([`docs/evidence/browser-prove-20261209-043549.txt`](evidence/browser-prove-20261209-043549.txt)). Phones and older computers will be slower; the page tells you not to close it.
 
 ## If something goes wrong
 

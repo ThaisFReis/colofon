@@ -1,6 +1,8 @@
 # Heir proof generator
 
-Turns your kit into `proof.json` and `public.json`, the two files the app takes on the heir screen.
+The **offline option**. The app builds the heir's proof in the browser from the kit, with no terminal. Use this tool
+instead if you prefer the secret never to touch a web page, or if your kit is sealed to your own key.
+It turns the kit into `proof.json` and `public.json`, which the heir screen takes under "advanced".
 Everything runs on your computer. **Testnet only:** the circuit keys come from a single-party
 development ceremony, so they must not protect real money.
 

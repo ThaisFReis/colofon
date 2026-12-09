@@ -42,6 +42,19 @@ test('T5 starts with the estate destination and explains two separate signatures
   const html = renderToStaticMarkup(createElement(Create, { wallet: '', disabled: false, run: action, call: action, progress: action, complete: action }));
   assert.match(html, /duas assinaturas/); assert.match(html, /Conta do espólio/); assert.match(html, /Conecte a carteira/); assert.match(html, /checked=""/);
 });
+test('the heir builds the proof from the kit in the page, with no terminal step and no secret in the markup', () => {
+  const s = base(); s.plan.config.destination = ['Heirs', 987654321n];
+  s.status.state = 2; s.vault.released = true; s.vault.frozen = s.vault.balance;
+  for (const lang of ['pt', 'en']) {
+    setLang(lang);
+    const html = render(Heir, s, 'GHEIR', { run: action, progress: action });
+    assert.match(html, /id="heir-kit" type="file"/);
+    assert.match(html, /id="heir-kit-text"/);
+    assert.doesNotMatch(html, /terminal|Node\.js|npm |prove\.mjs|ajudante técnico|technical helper/i);
+    assert.ok(!html.includes('987654321'));
+  }
+  setLang('pt');
+});
 test('T15 opens only for an executed private plan, and T18 sweeps only after the window with a designated estate', () => {
   const s = base();
   assert.match(render(Heir, s, '', { run: action, progress: action }), /não tem partes privadas/);
