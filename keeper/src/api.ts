@@ -4,6 +4,7 @@ import { ContractError, u64 } from "./chain.ts";
 import { decide, type Keeper, type PlanConfig, type PlanStatus } from "./keeper.ts";
 import { json } from "./log.ts";
 import { confirmContact, NoticeError, reportDeath, saveContact } from "./notices.ts";
+import { sponsorPoolWithdraw } from "./pool.ts";
 import { sponsorClaim, sponsorStatus } from "./sponsor.ts";
 
 /** Registry and Trigger `PlanNotFound`. */
@@ -44,6 +45,7 @@ export function createApiHandler(keeper: Keeper, corsOrigin = "*", trustProxy = 
       const parts = url.pathname.split("/").filter(Boolean);
       if (req.method === "OPTIONS") return send(204, {});
       if (req.method === "POST") {
+        if (url.pathname === "/pool/withdraw") { const r = await sponsorPoolWithdraw(keeper, await readBody(req), clientIp(req, trustProxy)); return send(200, { ok: true, ...r }); }
         const id = Number(parts[1]);
         const valid = parts[0] === "plans" && /^[1-9]\d*$/.test(parts[1] ?? "") && Number.isSafeInteger(id);
         if (!valid || parts.length < 3) return send(404, { error: "unknown route" });
@@ -95,7 +97,7 @@ export function createApiHandler(keeper: Keeper, corsOrigin = "*", trustProxy = 
           estate_proposal: proposal ? { ...proposal, doc_hash: hex(proposal.doc_hash) } : null,
         });
       }
-      return send(404, { error: "unknown route", routes: ["/health", "/contracts", "/actions", "/plans", "/plans/:id", "/plans/:id/events", "/plans/:id/contacts", "POST /plans/:id/contact", "POST /plans/:id/contact/confirm", "POST /plans/:id/report-death", "POST /plans/:id/claim-zk", "/sponsor"] });
+      return send(404, { error: "unknown route", routes: ["/health", "/contracts", "/actions", "/plans", "/plans/:id", "/plans/:id/events", "/plans/:id/contacts", "POST /plans/:id/contact", "POST /plans/:id/contact/confirm", "POST /plans/:id/report-death", "POST /plans/:id/claim-zk", "POST /pool/withdraw", "/sponsor"] });
     } catch (err) {
       if (err instanceof NoticeError) return send(err.status, { error: err.message });
       if (err instanceof ContractError && NOT_FOUND_CODES.has(err.code)) return send(404, { error: "plan not found" });

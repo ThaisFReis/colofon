@@ -340,10 +340,82 @@
             "timestamp": "2026-12-04T02:17:03.737Z",
             "checksum": "c9d9b9ac3805c23e8b34a35655c97c6827fae24c5f16ed9b4fff5e170339dfaa"
           }
+        },
+        "note_verifier": {
+          "contractId": "CADCS53YMVYJ2QH75R7LIZLMVF7GMMMPJRZEQ4RGLTG6WL5T3FG6JONT",
+          "wasmHash": "5730ba10d0a2720dc9610927f0b6afd6177451abb24171299b1a66f0278810a8",
+          "deployedAt": "2026-12-09T23:02:56.271Z",
+          "sourcePath": "./contracts/note_verifier",
+          "wasmPath": "./contracts/note_verifier/target/wasm32v1-none/release/note_verifier.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {
+            "admin": "GBIDQ7FUGZ7ZQQRIH2TQMUXUFPXKJUTRXKVRB4V74AYQNLHNDI3OYCIA"
+          },
+          "metadata": {
+            "gitCommit": "f45d4ddf0339f4fc0a49f54ab53d7f9b938d317e",
+            "rustcVersion": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+            "caatingaVersion": "3.14.0",
+            "network": "testnet",
+            "timestamp": "2026-12-09T23:02:56.267Z",
+            "checksum": "5730ba10d0a2720dc9610927f0b6afd6177451abb24171299b1a66f0278810a8"
+          }
+        },
+        "exit_verifier": {
+          "contractId": "CAYDM7SBTM5RRQV5W3C4ZLMU7JNENS4JUA5QFDPQ54X6EXNCPRIZ3KYY",
+          "wasmHash": "6a434e96ac9b58253bad04c9b191b93d0ebdc36955f0a20f72479740dfb2aef0",
+          "deployedAt": "2026-12-09T23:03:08.151Z",
+          "sourcePath": "./contracts/exit_verifier",
+          "wasmPath": "./contracts/exit_verifier/target/wasm32v1-none/release/exit_verifier.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {
+            "admin": "GBIDQ7FUGZ7ZQQRIH2TQMUXUFPXKJUTRXKVRB4V74AYQNLHNDI3OYCIA"
+          },
+          "metadata": {
+            "gitCommit": "f45d4ddf0339f4fc0a49f54ab53d7f9b938d317e",
+            "rustcVersion": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+            "caatingaVersion": "3.14.0",
+            "network": "testnet",
+            "timestamp": "2026-12-09T23:03:08.149Z",
+            "checksum": "6a434e96ac9b58253bad04c9b191b93d0ebdc36955f0a20f72479740dfb2aef0"
+          }
+        },
+        "pool": {
+          "contractId": "CCZ5PDFR6ITZYQBG4EUI2NLTYLRSQMADWH5CQGZAQD4QWJQH72VSS74N",
+          "wasmHash": "236e8902fc4ba534dc54c45cf04dc13f96abdccff8b24fe1063d0412460390ef",
+          "deployedAt": "2026-12-09T23:03:17.213Z",
+          "sourcePath": "./contracts/pool",
+          "wasmPath": "./contracts/pool/target/wasm32v1-none/release/pool.wasm",
+          "dependencies": [
+            "registry",
+            "trigger",
+            "note_verifier",
+            "exit_verifier"
+          ],
+          "resolvedDeployArgs": {
+            "admin": "GBIDQ7FUGZ7ZQQRIH2TQMUXUFPXKJUTRXKVRB4V74AYQNLHNDI3OYCIA",
+            "compliance": "GAT6TK4KIF36IAMQBJ67A6TDCV4TCMLVFW7YJG6RXV4TV6UX6MPFMODV",
+            "token": "CCXRUYQF4IL4UUKYSGI5AGSEEALQACUMGLXYI2BVV3HTPWX7EJQUSJ73",
+            "registry": "CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5",
+            "trigger": "CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A",
+            "note_verifier": "CADCS53YMVYJ2QH75R7LIZLMVF7GMMMPJRZEQ4RGLTG6WL5T3FG6JONT",
+            "exit_verifier": "CAYDM7SBTM5RRQV5W3C4ZLMU7JNENS4JUA5QFDPQ54X6EXNCPRIZ3KYY",
+            "unit": "10000000",
+            "clawback_delay": "120"
+          },
+          "metadata": {
+            "gitCommit": "f45d4ddf0339f4fc0a49f54ab53d7f9b938d317e",
+            "rustcVersion": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+            "caatingaVersion": "3.14.0",
+            "network": "testnet",
+            "timestamp": "2026-12-09T23:03:17.211Z",
+            "checksum": "236e8902fc4ba534dc54c45cf04dc13f96abdccff8b24fe1063d0412460390ef"
+          }
         }
       },
       "dependencyGraph": {
         "verifier": [],
+        "note_verifier": [],
+        "exit_verifier": [],
         "registry": [],
         "vault": [
           "registry",
@@ -352,6 +424,12 @@
         "trigger": [
           "registry",
           "vault"
+        ],
+        "pool": [
+          "registry",
+          "trigger",
+          "note_verifier",
+          "exit_verifier"
         ]
       }
     }

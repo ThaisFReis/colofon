@@ -11,6 +11,18 @@ export default defineConfig({
       // `ctg deploy --source <identity>` fills in that identity's address.
       deployArgs: { admin: "${source.address}" }
     },
+    // Shielded pool verifiers (circuits note_withdraw and note_exit), same
+    // Caatinga-generated code as `verifier`, each with its own embedded key.
+    note_verifier: {
+      path: "./contracts/note_verifier",
+      wasm: "./contracts/note_verifier/target/wasm32v1-none/release/note_verifier.wasm",
+      deployArgs: { admin: "${source.address}" }
+    },
+    exit_verifier: {
+      path: "./contracts/exit_verifier",
+      wasm: "./contracts/exit_verifier/target/wasm32v1-none/release/exit_verifier.wasm",
+      deployArgs: { admin: "${source.address}" }
+    },
     registry: {
       path: "./contracts/registry",
       wasm: "./contracts/registry/target/wasm32v1-none/release/registry.wasm",
@@ -37,6 +49,28 @@ export default defineConfig({
         admin: "${source.address}",
         registry: "${contracts.registry.contractId}",
         vault: "${contracts.vault.contractId}"
+      }
+    },
+    // Shielded pool for TUSDC (testnet asset, issuer without clawback, checked
+    // by scripts/pool-asset-check.sh). Reads plan state from the Trigger and
+    // the Registry; never called by them, so no wiring is needed.
+    // compliance: the account that carries out court orders (separate from
+    // admin). unit: 10^7 base units per TUSDC. clawback_delay: seconds a note
+    // must stay frozen before a clawback (short on testnet; days on mainnet).
+    pool: {
+      path: "./contracts/pool",
+      wasm: "./contracts/pool/target/wasm32v1-none/release/pool.wasm",
+      dependsOn: ["registry", "trigger", "note_verifier", "exit_verifier"],
+      deployArgs: {
+        admin: "${source.address}",
+        compliance: "GAT6TK4KIF36IAMQBJ67A6TDCV4TCMLVFW7YJG6RXV4TV6UX6MPFMODV",
+        token: "CCXRUYQF4IL4UUKYSGI5AGSEEALQACUMGLXYI2BVV3HTPWX7EJQUSJ73",
+        registry: "${contracts.registry.contractId}",
+        trigger: "${contracts.trigger.contractId}",
+        note_verifier: "${contracts.note_verifier.contractId}",
+        exit_verifier: "${contracts.exit_verifier.contractId}",
+        unit: "10000000",
+        clawback_delay: "120"
       }
     }
   },
@@ -82,6 +116,18 @@ export default defineConfig({
         protocol: "groth16",
         curve: "bls12381",
         verifierContract: "verifier"
+      },
+      note_withdraw: {
+        path: "./circuits/note_withdraw",
+        protocol: "groth16",
+        curve: "bls12381",
+        verifierContract: "note_verifier"
+      },
+      note_exit: {
+        path: "./circuits/note_exit",
+        protocol: "groth16",
+        curve: "bls12381",
+        verifierContract: "exit_verifier"
       }
     }
   }

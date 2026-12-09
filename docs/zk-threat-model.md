@@ -173,6 +173,111 @@ The secrets have 248 random bits, so the root and the leaves reveal nothing by b
 | Owner withdraws during the grace period | `vault.withdraw` stays open until `execute`, even when the guardians have already confirmed. This is the intended rule (a living owner cancels with `check_in`), but whoever holds the owner's key can empty the vault in that window | The owner's key is the root of trust of the plan: keep it in a passkey or hardware account (see `nido-integration.md`). A shorter inactivity period and a short grace period narrow the window |
 | The keeper operator sees the claimant | With sponsored claims (`POST /plans/:id/claim-zk`) the keeper receives the recipient, the share and the client IP in one request, so its operator can link an address to an heir. The chain already shows recipient and amount; the new fact is the IP | An heir who wants to avoid it claims with their own wallet; the keeper stores the IP only as an HMAC for 24 hours, and the route is off unless the operator turns it on |
 
+## Shielded pool: private amounts
+
+The construction above hides the heir list and the split until each claim, but not the amounts:
+the deposit, the plan's balance and every payout are public. The pool (`contracts/pool`, circuits
+`note_withdraw` and `note_exit`, tool `tools/pool`) is a second mode, deployed next to the v1 Vault,
+for owners who want the amount kept from the guardians and each heir's share kept from the others.
+
+### Construction
+
+| Element | Definition |
+| --- | --- |
+| Note | Fixed denomination: 1, 10, 100, 1,000 or 10,000 tokens. A share becomes a few notes (600 = 6 × 100) |
+| Note leaf | `Poseidon₅(1, secret, plan_id, denom, pk)`; `secret` is chosen by the owner per note |
+| Spend key | `pk = Poseidon₂(3, sk)`. The heir generates `sk` on their own device (`pool-tool keygen`) and gives the owner only `pk` |
+| Nullifier | `Poseidon₂(2, secret)`, one per note, shared by both circuits |
+| Note trees | One append-only tree per denomination, depth 16, built on-chain by `deposit` (Poseidon host function, `soroban-poseidon` 27.0.0) |
+| Released tree | Depth 8; leaf `Poseidon₂(4, plan_id)`, added by `mark_released` once the Trigger reports `Executed` |
+| `note_withdraw` | Private: `secret`, `sk`, `plan_id`, both paths. Public: `note_root`, `released_root`, `denom`, `nullifier`, `recipient_hash`. 6,868 non-linear constraints |
+| `note_exit` | Private: `secret`, `pk`, path. Public: `note_root`, `denom`, `plan_id`, `nullifier`. 4,443 non-linear constraints |
+| Root history | The last 30 roots of each tree are accepted, so a deposit between building and sending a proof does not break it |
+
+The constraint counts are circom's `--r1cs` output for these files (circom 2.2.2, `-p bls12381`).
+The circuit's Poseidon and the contract's were checked against each other on fixed inputs (2 and
+5 inputs) and the contract's roots match the tool's in `on_chain_roots_match_the_off_chain_tool`.
+
+### What the pool adds
+
+1. **No amount on the plan.** The pool records commitments, never which plan they belong to. The
+   Registry entry of a pool plan has no balance, and a guardian reading it learns nothing about the value.
+2. **Heirs do not see each other.** A withdrawal proves that the note is in some tree and that its plan
+   is in the released tree, without saying which note or which plan. The heir chooses a fresh payee for
+   each note.
+3. **A leaked kit pays no one.** The kit (note secrets and `pk`) does not contain `sk`. Without it no
+   withdrawal proof exists (`scripts/test-pool-circuits.sh`: "leaked kit, thief's spend key"). This also
+   holds for the owner and the executor, who know the secrets but not `sk`.
+4. **No money without a way out.**
+   - While the plan is not executed, the owner takes notes back with `exit` and signs it.
+   - After the claim window, notes nobody withdrew go to the estate account designated through the Trigger.
+   - The contract chooses the payee in both cases, never the caller.
+
+### Court orders
+
+The `compliance` role (a 2-of-3 account on testnet, separate from `admin`) can do the following. Each call
+records the hash of the order document in a public `court_order` event.
+
+| Action | Effect |
+| --- | --- |
+| `pause` / `unpause` | Stops deposits, releases, withdrawals and exits |
+| `freeze_plan` | Before release, `mark_released` refuses the plan. After release, its leaf in the released tree goes back to 0 and the old released roots are forgotten. Proofs for other plans are rebuilt against the new root; the frozen plan's notes cannot be withdrawn or exited |
+| `freeze_note` | The note's nullifier is refused by `withdraw` and `exit`. The nullifier is computed from the note's secret, which the court gets from the executor's sealed list |
+| `clawback` | Only for a frozen plan or note, only after `clawback_delay` (120 s on testnet, days on mainnet), and with a `note_exit` proof. Pays the account named in the order and spends the note for good |
+
+**Limit:** the pool cannot find anyone's notes on its own. A clawback needs the note secrets, and a
+freeze of a note needs its nullifier. A freeze of a plan needs nothing beyond the plan id.
+
+### What the pool does not hide
+
+- **The owner's deposits.** A transfer from the owner's account to the pool is public. Anyone who
+  watches the owner's account sees how much went into the pool, though not for which plan. To keep that
+  from the guardians, the owner deposits from an account they do not know.
+- **Each withdrawal.** The denomination, the payee and the time are public. An heir who pays every
+  note to the same address shows the total of their share.
+- **The anonymity set.** It is only as large as the notes of the same denomination and the released
+  plans. On testnet, with a handful of plans, it is small: do not describe withdrawals as hidden among
+  strangers.
+- **The exit path.** `exit` and `clawback` reveal the plan and the denomination of the notes that
+  leave by them.
+- **Correlation.** The keeper (relayer), the fee and the time can link a withdrawal to a person. The
+  `POST /pool/withdraw` route takes no plan id and stores neither the payee nor the client address.
+
+### New threats
+
+| # | Threat | Mitigation | Evidence |
+| --- | --- | --- | --- |
+| P1 | Leaked kit | `sk` is not in the kit; the leaf binds `pk` | `test-pool-circuits.sh` (thief's key, another heir's key) |
+| P2 | Heir loses `sk` | The notes cannot be withdrawn; after the window they go to the estate account by `exit` | `exit_after_execution_goes_only_to_the_estate_after_the_window` |
+| P3 | Withdrawal for an unreleased or frozen plan | The plan must be in the released tree; a frozen plan's leaf is 0 and old roots are forgotten | `note_of_a_plan_not_released_cannot_be_withdrawn`, `freezing_a_released_plan_blocks_its_notes_and_not_the_others`, circuit cases |
+| P4 | Payee swapped in the mempool | `recipient_hash` is a public signal computed by the contract | `proof_with_swapped_recipient_is_rejected` |
+| P5 | Double spend by aliasing (T5) | Nullifier must be `< r`; commitments too | `non_canonical_nullifier_cannot_double_spend`, `deposit_rejects_bad_input` |
+| P6 | A note leaves twice (withdraw and exit) | Same nullifier in both circuits | `a_note_leaves_once_by_either_path` |
+| P7 | More paid than deposited | Per-denomination counter `spent ≤ notes` and a balance check before each transfer | `spends_never_exceed_notes_per_denomination` |
+| P8 | Abuse of `compliance` (freeze without an order, clawback together with the executor) | Multisig, public event with the order hash, delay before clawback, role separate from `admin`. **Not prevented** if the signers collude | `admin_is_not_compliance`, `clawback_moves_a_frozen_note_after_the_delay` |
+| P9 | Issuer freezes the pool's balance | One freeze stops every plan. The withdrawal reverts atomically and the note stays unspent; it works again when the freeze is lifted | `issuer_freeze_reverts_the_withdrawal_and_the_heir_retries_later` |
+| P10 | Issuer claws back the pool's balance | Notes would be left without backing. `scripts/pool-asset-check.sh` refuses issuers with `auth_clawback_enabled` before deploy; if one slips through, the pool fails with its own error (#415), not a SAC error | `issuer_clawback_leaves_notes_unbacked_with_an_explicit_error` |
+| P11 | `admin` upgrades the pool | Same as the Vault: it can move every note's money | For mainnet: multisig, timelock |
+| P12 | Rent of the stored leaves | Each note keeps a persistent entry (for the tool to rebuild paths) | For mainnet: events and an indexer instead |
+
+### Testnet round
+
+`docs/evidence/pool-testnet-20261209-200241.txt` records one full run of `scripts/demo-pool.sh` on testnet
+(plans 26 to 28). Read back from Horizon and the RPC:
+
+- The keeper sponsored a withdrawal of 100 TUSDC to a fresh account that spent no XLM; the request carried no plan id.
+- A tampered proof was rejected in simulation by the keeper (HTTP 422). The same kind of proof, sent to the ledger
+  anyway, failed there (`verify_proof_embedded` returned `false`, then `Error(Contract, #414)`), and the valid proof
+  for that note succeeded two ledgers later.
+- Replays were refused (#412), and so were `mark_released` for a plan not executed (#407) and a proof built before a
+  plan was frozen (#410, unknown root).
+- The owner took back a note of an active plan with `exit`.
+- `compliance` (2 of 3) froze a plan and, after the delay, clawed its note back to a court account.
+- A withdrawal costs about 60 M CPU instructions; inserting one note about 35 M (two notes: 68 M). The testnet
+  limit is 400 M per transaction.
+
+The clawback *before* the delay (#420) did not reach the log in this run; it is covered only by the contract test.
+
 ## Finding fixed during this analysis
 
 **T5, field aliasing in the nullifier (high severity).** The first version of `claim_zk` converted
