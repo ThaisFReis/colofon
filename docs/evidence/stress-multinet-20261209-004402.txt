@@ -1,0 +1,101 @@
+
+== [00:44:02] Environment
+   Caatinga 3.14.0, Stellar CLI stellar 28.1.0, identity heranca-titular
+   Scratch project: /tmp/caatinga-multinet.Rc79dn
+
+== [00:44:03] Start the local network
+   local network healthy after 30s
+
+== [00:44:39] 1. Deploy to testnet, then to local
+     | ℹ   npx ctg generate vault --network testnet
+     | ℹ   npx ctg generate trigger --network testnet
+     | ℹ   npm run dev
+   -> N1-testnet: PASS (4 contracts on testnet)
+     | ℹ Next:
+     | ℹ   npx ctg generate verifier --network local
+     | ℹ   npx ctg generate registry --network local
+     | ℹ   npx ctg generate vault --network local
+     | ℹ   npx ctg generate trigger --network local
+     | ℹ   npm run dev
+   -> N1-local: PASS (4 contracts on local in 18.9s)
+   -> N1-isolated: PASS (testnet entries unchanged by the local deploy)
+   -> N1-ids: PASS (no contract ID is shared between the networks)
+     networks in artifacts: local, testnet
+
+== [00:45:36] 2. Status and smoke per network
+     [testnet] | ⚠       bindingsOutput: "./src/contracts/generated"
+     [testnet] | ⚠     }
+     [testnet] | ⚠ 
+     [testnet] | ⚠   Bindings are written to that directory, one subdirectory per contract.
+     [testnet] | ℹ ZK circuits:
+     [testnet] | ℹ   heir_membership: not built
+     [testnet] | ℹ     Run `ctg zk build heir_membership` to compile the circuit and run the trusted setup.
+     [testnet] | ✔ trigger.vault
+     [testnet] | ✔ trigger.registry
+     [testnet] | ✔ Smoke passed (3 reads)
+     [local] | ⚠       bindingsOutput: "./src/contracts/generated"
+     [local] | ⚠     }
+     [local] | ⚠ 
+     [local] | ⚠   Bindings are written to that directory, one subdirectory per contract.
+     [local] | ℹ ZK circuits:
+     [local] | ℹ   heir_membership: not built
+     [local] | ℹ     Run `ctg zk build heir_membership` to compile the circuit and run the trusted setup.
+     [local] | ✔ trigger.vault
+     [local] | ✔ trigger.registry
+     [local] | ✔ Smoke passed (3 reads)
+
+== [00:45:44] 3. Upgrade on local leaves testnet alone
+     | ℹ Contract ID: CBW7XVJWSLX3ITBO6DDD36X6WGSHYMNQNZ36JB3PXMFN6CSNKF5LHGGV
+     | ℹ WASM hash: 9d725ae4cfd180cbcd301ac36235cd7a253bcecf3ccdca73b267dafea28c4107
+     | ℹ Artifacts updated: /tmp/caatinga-multinet.Rc79dn/caatinga.artifacts.json
+   -> N3-local: PASS (local vault hash changed)
+   -> N3-isolated: PASS (testnet hashes unchanged by the local upgrade)
+
+== [00:45:50] 4. The local chain is reset (container restarted)
+   local network healthy after 27s
+   artifacts still list the old local IDs; the new chain has none of them
+     status | ⚠     frontend: {
+     status | ⚠       bindingsOutput: "./src/contracts/generated"
+     status | ⚠     }
+     status | ⚠ 
+     status | ⚠   Bindings are written to that directory, one subdirectory per contract.
+     status | ℹ ZK circuits:
+     status | ℹ   heir_membership: not built
+     status | ℹ     Run `ctg zk build heir_membership` to compile the circuit and run the trusted setup.
+     smoke  |   Command failed: stellar contract invoke --id CA5UJDSZ3WWFFPROB6B45NTA2IOLX6ERCRG2K5EA4IDI2IPXAT7T34G2 --source-account heranca-titular --send=no --rpc-url http://localhost:8000/rpc --network-passphrase Standalone Network ; February 2017 -- trigger
+     smoke  |   Code: CAATINGA_INVOKE_FAILED
+     smoke  |   Hint: ❌ error: Contract not found: CA5UJDSZ3WWFFPROB6B45NTA2IOLX6ERCRG2K5EA4IDI2IPXAT7T34G2
+     smoke  | ──────────────────────────────────────────────────
+   -> N4-smoke: PASS (smoke fails on a reset chain)
+     deploy | ⚠ Deploy succeeded, but post-deploy wiring failed.
+     deploy | ⚠   Command failed: stellar contract invoke --id CA5UJDSZ3WWFFPROB6B45NTA2IOLX6ERCRG2K5EA4IDI2IPXAT7T34G2 --source-account heranca-titular --rpc-url http://localhost:8000/rpc --network-passphrase Standalone Network ; February 2017 -- set_trigger --trigger CBOGLU62XZX7YVUGN5E5L7JK7YJZA3ZECG4FELW7MPZASPPST3NLWYRH (CAATINGA_INVOKE_FAILED)
+     deploy | ⚠   Hint: ❌ error: Contract not found: CA5UJDSZ3WWFFPROB6B45NTA2IOLX6ERCRG2K5EA4IDI2IPXAT7T34G2
+     deploy | ℹ Recover with:
+     deploy | ℹ   npx ctg wire --network local --source heranca-titular
+   -> N4-plain: OBSERVED (a plain deploy kept the stale local IDs (it does not notice the reset))
+     --upgrade | ℹ   npx ctg generate registry --network local
+     --upgrade | ℹ   npx ctg generate vault --network local
+     --upgrade | ℹ   npx ctg generate trigger --network local
+     --upgrade | ℹ   npm run dev
+     smoke  | ✔ trigger.vault
+     smoke  | ✔ trigger.registry
+     smoke  | ✔ Smoke passed (3 reads)
+   -> N4-recover: PASS (--upgrade redeployed local with new IDs)
+   -> N4-isolated: PASS (testnet entries untouched through the reset and recovery)
+
+== [00:46:43] Summary
+Check        | Result    | Detail
+N1-testnet   | PASS      | 4 contracts on testnet
+N1-local     | PASS      | 4 contracts on local in 18.9s
+N1-isolated  | PASS      | testnet entries unchanged by the local deploy
+N1-ids       | PASS      | no contract ID is shared between the networks
+N3-local     | PASS      | local vault hash changed
+N3-isolated  | PASS      | testnet hashes unchanged by the local upgrade
+N4-smoke     | PASS      | smoke fails on a reset chain
+N4-plain     | OBSERVED  | a plain deploy kept the stale local IDs (it does not notice the reset)
+N4-recover   | PASS      | --upgrade redeployed local with new IDs
+N4-isolated  | PASS      | testnet entries untouched through the reset and recovery
+
+Evidence: /home/dalekthai/Documentos/Workspace/Bounties/Caatinga/heranca-hardening/docs/evidence/stress-multinet-20261209-004402.txt
+
+Scratch project kept at /tmp/caatinga-multinet.Rc79dn.

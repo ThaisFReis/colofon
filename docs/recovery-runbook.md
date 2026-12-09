@@ -81,5 +81,7 @@ account's XLM balance.
 - Loss of the contract admin key. There is no recovery in the contracts: the admin is the only
   account that can upgrade. For mainnet, `docs/keys.md` lists the planned controls (multisig,
   timelock, or freezing upgrades after an audit).
-- Network-wide events (protocol upgrades, testnet resets). After a testnet reset, redeploy with
-  `ctg deploy --upgrade` and update the IDs from the new artifacts.
+- Network-wide events (protocol upgrades, testnet resets). After a reset the artifacts still list contracts
+  that no longer exist, and a plain `ctg deploy` skips them (friction log item 21). `ctg deploy --upgrade`
+  redeployed the whole graph on a reset local network and `ctg smoke` passed afterwards
+  (`docs/evidence/stress-multinet-20261209-004402.txt`; not run on a real testnet reset).
