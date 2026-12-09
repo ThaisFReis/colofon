@@ -28,8 +28,8 @@ You never need to give anyone your recovery phrase. Nobody legitimate will ask f
 The claim never creates an account and never adds a trustline, so the account you gave the creator must exist and,
 for an asset other than XLM, already accept it. The screen tells you if it does not (an account that is also your
 connected wallet can be set up from there). Setting up that account is the one step the app does not do for you.
-A beginner can use any Stellar wallet app, set up (funded, with a trustline for the asset) before the owner makes the plan,
-and give the creator that address.
+A beginner can use any Stellar wallet app, created before the owner makes the plan;.
+address unless the exchange states it supports Stellar smart-contract transfers and gives no memo requirement.
 
 ## Where the secret goes
 
