@@ -20,7 +20,7 @@ export function guardiansIssue(guardians: string[], wallet: string): string | nu
   return L('Escolha de 1 a 10 guardiões diferentes, com endereços válidos e diferentes do titular.', 'Choose 1 to 10 distinct guardians, with valid addresses other than the owner.');
 }
 export function quorumIssue(threshold: number, total: number): string | null {
-  return Number.isInteger(threshold) && threshold >= 1 && threshold <= total ? null : L('O quórum precisa estar entre 1 e o total de guardiões.', 'The quorum must be between 1 and the number of guardians.');
+  return Number.isInteger(threshold) && threshold >= 1 && threshold <= total ? null : L('Escolha de 1 até o total de guardiões para confirmar.', 'Choose between 1 and the number of guardians to confirm.');
 }
 export function periodsIssue(days: number[]): string | null {
   return days.every(d => Number.isInteger(d) && d >= 1 && d <= 3650) ? null : L('Escolha prazos inteiros entre 1 e 3.650 dias.', 'Choose whole periods between 1 and 3,650 days.');

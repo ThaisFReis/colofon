@@ -142,6 +142,10 @@ and nothing is verified by a server (the list holds public addresses only). Usin
 wallet itself (a Soroban smart account) is future work. Sign-in on another device means linking again.
 Code: `src/profile.ts` (tested in `test/profile.test.ts`), `src/passkey.ts`.
 
+For private assistance, set `VITE_SUPPORT_URL` to the support team's verified
+`mailto:` address or private HTTPS contact form before building the app.
+The help screen also identifies GitHub as a public channel for technical issues.
+
 ## Content-Security-Policy
 
 `npm run build` adds a policy to `dist/app/index.html` (`scripts/csp.mjs`, tested in `test/csp.test.ts`), built from the same
