@@ -57,11 +57,13 @@ go through `ctg wire` (`postDeploy`), checked by three `postDeployRead`. See `ca
 
 ## Circuit and tools
 
-- `circuits/heir_membership/main.circom`: original circuit (2,460 constraints, 5 public signals).
+- `circuits/heir_membership/main.circom`: original circuit (2,460 non-linear constraints when compiled with `circom --O2`; 2,496 with `--O0`/`--O1`; 5 public signals).
   Leaf `Poseidon(1, secret, bps, recipient_hash)`, tree of depth 8, nullifier
   `Poseidon(2, secret, plan_id)`. The recipient inside the leaf means a leaked secret is not
   enough to receive.
 - `circuits/heir_membership/poseidon255*.circom`: Poseidon for BLS12-381
+- `contracts/verifier`: starts from the Groth16 verifier scaffold that `ctg zk init --minimal` generates, then
+  adapted (admin, upgrade, embedded verifying key). It is not an original design; the original parts are the circuit and the vault.
   ([jmagan/poseidon-bls12381-circom](https://github.com/jmagan/poseidon-bls12381-circom), MIT, `d4f60a7`),
   with the same parameters as Stellar's `soroban-poseidon` crate.
 - `tools/heir-tree`: Rust CLI that generates secrets, leaves, root and proof inputs with

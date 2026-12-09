@@ -1,0 +1,17 @@
+Colofon - on-chain Groth16 verdicts (testnet)
+Read from https://horizon-testnet.stellar.org/transactions/<hash> on 2026-12-09.
+Both transactions call vault.claim_zk from the same source account.
+
+tx 57a9742c931521e25e320d953f3b435bc0090c2536b56cab0c7cb07fb778d22d
+  ledger      6065502
+  successful  false      (tampered proof, rejected by the verifier)
+  created_at  2026-12-04T02:25:57Z
+
+tx 46bd5f7a9647faeb963cae27aeb0551b10b3c6328b0a98d645c7cfc1931cbc72
+  ledger      6065504
+  successful  true       (valid proof, accepted by the verifier)
+  created_at  2026-12-04T02:26:07Z
+
+Reproduce: curl -s https://horizon-testnet.stellar.org/transactions/<hash>
+and read "ledger" and "successful".
+Source account in both: GAFNMQCTFSRIBH7GCVZ7JJ6JNXYC73SH4VSBQR3YV242VZGWHGELHFVA
