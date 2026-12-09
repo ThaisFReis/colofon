@@ -27,7 +27,7 @@ revealing who the others are or how many there are.
 | Destination | `recipient_hash = first 31 bytes of sha256(Address XDR)` |
 | Public signals (in this order) | `root`, `bps`, `plan_id`, `nullifier`, `recipient_hash` |
 | Private | `secret`, `path_elements[8]`, `path_indices[8]` |
-| Size | 2,460 constraints, BLS12-381 curve, Groth16 |
+| Size | 2,460 non-linear constraints (`circom --O2`; 2,496 with `--O0`/`--O1`), BLS12-381 curve, Groth16 |
 
 Poseidon uses the BLS12-381 scalar field parameters generated with the reference script
 (`poseidon255.circom`, from jmagan/poseidon-bls12381-circom). They are the same parameters as in the

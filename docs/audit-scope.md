@@ -17,7 +17,7 @@ safe; it is a list of what we claim and how to check each claim.
 | Vault | `contracts/vault` | Holds the money; pays heirs and the estate account |
 | Verifier | `contracts/verifier` | Groth16 verification over BLS12-381 |
 | Shared types | `contracts/types` | One definition of `PlanConfig`, so a change breaks every contract at once |
-| Circuit | `circuits/heir_membership` | What an heir proves; 2,460 constraints |
+| Circuit | `circuits/heir_membership` | What an heir proves; 2,460 constraints (`circom --O2`) |
 | Heir tree tool | `tools/heir-tree` | Computes the Merkle root with the same Poseidon crate the host uses |
 
 ## Out of scope
