@@ -69,6 +69,9 @@ partial states" table in `docs/bounties/payments-rwa.md`.
 > E o pagamento nunca passa do depositado.\
 > *EN: And payouts never exceed the amount deposited.*
 
+**Optional insert (10 s, only if the cut below is taken):** [`heir-app.md`](heir-app.md), shots 0:10-0:20: the heir with no wallet receives the
+share and the page shows the asset and amount. Say that the receiving account must already exist and accept the asset.
+
 ### 1:30–2:00 · Designated estate
 **Screen:** final part of `scripts/demo-keeper.sh` (plan with a designated estate) and the `claim_estate` tx
 [`4c6c0e5f…`](https://stellar.expert/explorer/testnet/tx/4c6c0e5f3dbc9422cae0ee8bf0679ccd671f54d1e46af5546277e2839ce1e8c6).
@@ -115,4 +118,4 @@ partial states" table in `docs/bounties/payments-rwa.md`.
 > Herança em stablecoin, pronta para o inventário, na Stellar.\
 > *EN: Stablecoin inheritance, ready for probate, on Stellar.*
 
-**Cut if over time:** the 1:30–2:00 block (estate mode appears in the Backend video).
+**Cut if over time:** the 1:30–2:00 block (estate mode appears in the Backend video); that frees room for the heir insert above.

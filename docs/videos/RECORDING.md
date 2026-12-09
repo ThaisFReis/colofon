@@ -1,19 +1,25 @@
-# Recording runbook (4 videos, deadline 10/12 at 20:00)
+# Recording runbook (4 videos, deadline 13/12 at 00:00)
 
 Scripts: [`zk.md`](zk.md), [`multi-contract.md`](multi-contract.md), [`payments.md`](payments.md),
-[`backend.md`](backend.md). Common opening and checklist: [`README.md`](README.md). This file is the order of work.
+[`backend.md`](backend.md), plus the shared app segment [`heir-app.md`](heir-app.md). Common opening and checklist:
+[`README.md`](README.md). This file is the order of work.
+
+Narration length, counted from the scripts (pt-BR, 150 words per minute, common opening not included, about 0.4 min):
+ZK 2.45, Multi-Contract 2.29, Payments 2.25, Backend 2.19. ZK is the tightest: time it aloud and use its "cut" note.
 
 ## Order and time boxes
 
 | # | When | Video | Why this order |
 | --- | --- | --- | --- |
-| 1 | 08/12 morning | **ZK** (rendered video exists: re-record the terminal parts, check the palette) | Highest-chance track; the old render uses the "Caatinga at night" palette |
-| 2 | 08/12 afternoon | **Multi-Contract** (`ctg status --strict` must be on screen, green) | Second priority |
-| 3 | 09/12 morning | **Payments** | Reuses `e2e-zk.sh` and `demo-keeper.sh` output |
-| 4 | 09/12 afternoon | **Backend** | Needs three panes and a live upgrade; the longest demo (~2 min of waiting) |
-| – | 09/12 evening | Upload, replace links, anonymous-tab check | Never on the last day |
+| 0 | 09/12 evening | Prepare: pull `main`, keeper with the sponsor on, app dev server, dry run of [`heir-app.md`](heir-app.md) | The app segment is the one thing the jury review said was missing |
+| 1 | 10/12 morning | **ZK** (includes the app segment) | Strongest track; the old render shows no app |
+| 2 | 10/12 afternoon | **Multi-Contract** (`ctg status --strict` on screen, green) | Second priority |
+| 3 | 11/12 morning | **Payments** | Reuses `e2e-zk.sh` and `demo-keeper.sh` output |
+| 4 | 11/12 afternoon | **Backend** | Three panes and a live upgrade; about 2 min of waiting |
+| – | 12/12 | Upload, replace every `<VIDEO_URL>`, anonymous-tab check, submit each track | Never on the last day: the deadline is the night of 12/12 |
 
-Keep a full spare run for each. Submit on the morning of 10/12.
+Keep a full spare run for each. If a video cannot be finished, submit the others with a working link rather than
+all four late: a missing link is the one thing that can remove a submission before it is judged.
 
 ## Before the first take
 
@@ -37,9 +43,8 @@ Hide secrets: `PS1='$ '`, never run `stellar keys show`, no env var with `SECRET
 | Payments | `PLAN_ID=<n> scripts/e2e-zk.sh` (TUSDC, trustline failure and revert); `scripts/demo-keeper.sh` last block (`claim_estate`); `npx ctg estimate deploy vault`; `docs/costs.md`; `docs/compliance.md` ("What this project does not claim") |
 | Backend | Three panes: `node scripts/flaky-rpc.mjs` / keeper with `RPC_URL=http://127.0.0.1:8001` / `scripts/demo-keeper.sh`; then `curl localhost:8787/actions`; `docs/evidence/keeper-crash-restart.txt`; bump `trigger.version()` before recording so the upgrade changes the WASM |
 
-Optional but strong in the human-facing videos: the app on testnet with the testnet banner, and the heir
-screen showing the technical-helper box ([`../heir-guide.md`](../heir-guide.md)). Test the WalletConnect QR
-flow once before putting it on screen; if it is not configured, skip it.
+The app on screen is no longer optional for ZK: use [`heir-app.md`](heir-app.md). If a wallet is shown, test it first with the
+CSP build active (WalletConnect/Nido hosts go in `VITE_CSP_EXTRA_CONNECT`); if it is not configured, skip it.
 
 ## After recording
 

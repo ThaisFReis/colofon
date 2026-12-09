@@ -10,6 +10,7 @@ narration line is followed by its English subtitle line (marked *EN*).
 | Multi-Contract & Composable DeFi | [`multi-contract.md`](multi-contract.md) | `ctg deploy`/`wire`/`status`/`smoke`, Trigger tests, `scripts/e2e-zk.sh` |
 | Payments & Real-World Assets | [`payments.md`](payments.md) | `scripts/e2e-zk.sh`, `scripts/demo-keeper.sh`, `docs/costs.md` |
 | Backend, Automation & Agents | [`backend.md`](backend.md) | `scripts/flaky-rpc.mjs` + keeper + `scripts/demo-keeper.sh` |
+| Shared: the heir in the app | [`heir-app.md`](heir-app.md) | the app + keeper with the sponsor on |
 
 ## Common opening (0:00–0:20)
 
