@@ -13,7 +13,7 @@ due on the value at the date of death, and probate takes months.
 
 ## What we built
 
-A non-custodial inheritance vault for Stellar assets. The owner deposits USDC (here, a test asset);
+An inheritance vault for Stellar assets, with no team key over the funds in daily use (on testnet a single admin can still upgrade the contracts: see `docs/keys.md`). The owner deposits USDC (here, a test asset);
 if they stop checking in, a grace period opens, guardians confirm the death, and the Vault pays:
 
 - **the estate account** (executor + heirs) — the default, so the money stays stable in USDC and

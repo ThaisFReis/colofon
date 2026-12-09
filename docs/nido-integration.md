@@ -26,6 +26,23 @@ Run: `cd tools/nido && npm ci && node e2e.mjs` (about 3 minutes; friendbot funds
 | `start_grace`, `confirm_death`, `execute` | anyone, guardian, anyone | `fa8c68ef…6e96`, `aece9ac6…feac`, `e8dab428…2c9d` |
 | `vault.claim_estate` pays the Trust account 7 XLM (5 + 2) | anyone | `e224b56c433fc77e514e0b8e3221620f961d6212e4c723719a7a082fc195243a` |
 
+## Sponsored heir claim (testnet, plan 21)
+
+`scripts/demo-sponsored-claim.sh` builds a plan with two heirs (60/40), releases it, and has heir 1 claim
+through the keeper's `POST /plans/21/claim-zk`. Run: `PLAN_ID=<next registry id> scripts/demo-sponsored-claim.sh`.
+
+| Step | Answer |
+| --- | --- |
+| Tampered proof | `422`, refused by the simulation; no transaction sent, no fee |
+| Valid proof | `200`, tx `8bafe392030a803810abed2551782c2031eeb2bc8fb2f69295e659c919713dff`, fee 877,598 stroops |
+| Same proof again | `409`, nullifier already used |
+
+The heir's XLM balance did not change (99,999,160,742 before and after); the keeper's fell by exactly the fee;
+the heir's TUSDC rose by 60% of the deposit. `GET /actions` journals it as `claim_zk_sponsored`, and
+`GET /sponsor` shows 877,598 of the 5,000,000 daily budget spent. The heir here already had a funded account
+with a trustline; a claim never creates either, so "gasless" means the heir pays no fee, not that an account
+with no XLM can receive an asset that needs a trustline.
+
 ## How a Nido account calls Colofon
 
 - **The default rule is scoped to the account itself.** The passkey cannot call another contract
@@ -48,7 +65,7 @@ Run: `cd tools/nido && npm ci && node e2e.mjs` (about 3 minutes; friendbot funds
 | # | Idea from Nido | What we did | Status |
 | --- | --- | --- | --- |
 | 1 | **Sessions: scoped keys with a cap** | An agent key may only `vault.deposit` up to a cap per day, for a year. It can never check in. | Proven on testnet (table above) |
-| 2 | **Fees paid by someone else** | The keeper can submit an heir's `claim_zk` and pay the fee, behind a daily budget, rate limits and a simulation before any send | Unit-tested only; no sponsored claim run on testnet. Off by default (`KEEPER_SPONSOR_DAILY_STROOPS`) |
+| 2 | **Fees paid by someone else** | The keeper can submit an heir's `claim_zk` and pay the fee, behind a daily budget, rate limits and a simulation before any send | **Proven on testnet** (plan 21, below). Off by default (`KEEPER_SPONSOR_DAILY_STROOPS`) |
 | 3 | **Review every call before signing** | The app lists each contract call the transaction authorizes, including the token transfer a deposit performs, and refuses a target outside the four Colofon contracts and the plan asset | Unit and UI tested |
 | 4 | **An audit package** | [`audit-scope.md`](audit-scope.md): scope, who is trusted with what, properties with their tests, known limits | Written; properties P10 and P11 point at this page |
 | 5 | **Passkey sign-in** | The app accepts `C...` addresses and offers Nido in the wallet picker when `VITE_NIDO_BASE` is set | **Not verified with a real passkey.** Flag-gated, experimental |

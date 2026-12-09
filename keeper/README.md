@@ -8,13 +8,16 @@ moving without any operator having power over the funds:
 - **Keeper:** on each cycle, for each open plan, reads the on-chain state and calls what anyone can
   call: `trigger.start_grace` when the inactivity period ends, `trigger.execute` when the grace period
   ends with a majority of guardians, and `bump` on the three contracts once a day (this is where the
-  code and instance rent is paid; see `docs/costs.md`).
+  code and instance rent is paid; see `docs/costs.md`). The verifier has no `bump` of its own, so the keeper also checks
+  its TTL once per bump interval and renews it with the native extend operation when fewer than `VERIFIER_MIN_TTL_LEDGERS`
+  are left (a read when it is healthy; about 33 XLM for a renewal on testnet, see `docs/costs.md`). Without this, after
+  roughly 180 days the verifier is archived and every `claim_zk` fails until someone restores it.
 - **Alerts:** logs, once per occasion, when the owner is close to the check-in deadline and when the
   guardians need to confirm, and e-mails them when SMTP is configured.
 - **API** (read only): `GET /health`, `/contracts`, `/actions`, `/plans`, `/plans/:id`,
   `/plans/:id/events`. `/plans/:id` includes `estate` (the account the Vault can pay, or `null`) and
   `estate_proposal`; an unknown plan is `404`, an unreachable RPC `502`; the heirs root is left out.
-  Responses allow any origin (`CORS_ORIGIN` restricts it). `/health` shows the RPC URL, so do not
+  Responses allow any origin unless `CORS_ORIGIN` is set (set it when sponsored claims are on, see below). `/health` shows the RPC URL, so do not
   expose the API publicly if that URL carries a key.
 
 ## Run
@@ -44,8 +47,10 @@ docker run --env-file keeper/.env -v keeper-data:/app/keeper/data -p 8787:8787 c
 | `INTERVAL_MS` | `10000` | Interval between cycles |
 | `BUMP_INTERVAL_SECS` | `86400` | `bump` frequency per plan |
 | `PORT` | `8787` | API |
-| `CORS_ORIGIN` | `*` | Origin allowed to read the API from a browser |
-| `KEEPER_SPONSOR_DAILY_STROOPS` | `0` (off) | Daily fee budget for sponsored heir claims (a claim costs about 820,000 stroops; `5000000` is about six a day). Opt in by setting it: the route spends the keeper's XLM |
+| `CORS_ORIGIN` | `*` | Origin allowed to call the API from a browser. Set it to the app's origin in production, above all with sponsored claims on: the claim route spends the keeper's XLM, and with `*` any website can send it through its visitors. The keeper logs `sponsor_cors_open` at start when the route is on and this is unset. It is not authentication: `curl` ignores CORS, so the budget and the limits remain the real protection |
+| `VERIFIER_MIN_TTL_LEDGERS` | `518400` (≈ 30 days) | Renew the verifier when its code or instance has fewer ledgers than this left |
+| `VERIFIER_EXTEND_TO_LEDGERS` | `3000000` (≈ 173 days) | How far ahead a renewal extends it |
+| `KEEPER_SPONSOR_DAILY_STROOPS` | `0` (off) | Daily fee budget for sponsored heir claims (a sponsored claim cost 877,598 stroops on testnet; `5000000` is five a day). Opt in by setting it: the route spends the keeper's XLM |
 | `KEEPER_TRUST_PROXY` | unset | `1` reads the client address from `X-Forwarded-For` for rate limits. Set it only behind a proxy that overwrites that header |
 | `SMTP_URL` / `SMTP_FROM` / `NOTIFY_CONTACTS` | — | E-mail notices (`SMTP_URL` and `SMTP_FROM` are enough; the contacts file is optional). `smtps://user:pass@host:465`; the contacts file is `{"<plan id>": {"owner": "...", "guardians": ["..."]}}` |
 | `DB_PATH` | `data/keeper.db` | Local state (SQLite) |
@@ -142,7 +147,10 @@ Abuse model. The only thing an attacker can spend is the keeper's fee, so:
 
 1. The keeper simulates first. Anything the vault would reject (invalid proof, used nullifier) is refused with a 4xx and
    never sent, so it costs RPC time, not a fee.
-2. Attempts are rate limited per client (10 an hour, by a hash of the address) and per plan (30 an hour), valid or not.
+2. Attempts are rate limited per client (10 an hour) and per plan (30 an hour), valid or not. The client is stored as an
+   HMAC of the address under a secret generated once and kept in the keeper's database (a plain hash of an IPv4 address
+   can be reversed by trying them all). A plan the keeper does not follow is refused with `404` before it counts against
+   any plan, so rotating plan ids only runs into the per-client limit.
    Behind a proxy set `KEEPER_TRUST_PROXY=1`; otherwise `X-Forwarded-For` is ignored so it cannot be used to dodge the limit.
 3. A daily budget (UTC day) caps the total. The estimate is reserved before sending, so concurrent requests cannot
    overspend, and replaced by the fee actually charged. A failed send keeps its reservation. When the budget is used up
@@ -152,4 +160,5 @@ Abuse model. The only thing an attacker can spend is the keeper's fee, so:
    `tx_hash` and `fee`) and shows in `GET /actions`.
 
 What it does not do: it does not hide the heir. The recipient and the amount are public on chain, as with a claim signed
-by the heir. A keeper that is down or out of budget only removes the convenience.
+by the heir. The keeper operator also sees the recipient, the share and the client address in the same request, so an
+operator can link an address to an heir; an heir who needs to avoid that claims with their own wallet. A keeper that is down or out of budget only removes the convenience.

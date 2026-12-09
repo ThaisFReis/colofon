@@ -71,9 +71,11 @@ Each row is checkable. A claim without a test is marked.
 | Development ceremony, no audit | The verification key is not production grade | [`zk-threat-model.md`](zk-threat-model.md) |
 | Single admin on testnet | A compromised admin key could replace code | [`keys.md`](keys.md) |
 | An inactive owner who is alive is treated as dead after the grace period unless they check in | By design; the grace period and the guardians are the mitigation | [`architecture.md`](architecture.md) |
+| One guardian can stall the estate designation | `trigger.contest_estate` accepts any single guardian and drops the proposal, and a new one can be opened without limit while none is final. In a `Designated` plan, and in the sweep of an heir plan, the money stays in the vault for as long as one guardian keeps contesting. Accepted for now: the guardians are the people the owner chose and the alternative (a majority to contest) gives colluding guardians an easier path to name their own account (T28). Options if it matters: a limit on contests, a deadline after which the last proposal stands. It is the first thing to attack in P5 and P12 | [`composability-risks.md`](composability-risks.md), [`zk-threat-model.md`](zk-threat-model.md) T28 |
+| The verifier is not renewed by any contract call | It has no `bump`; after about 180 days without renewal its code or instance is archived and every `claim_zk` fails until someone restores it. The keeper now checks its TTL once a day and extends it when low (tested with a fake chain; the extend operation was run on testnet) | [`costs.md`](costs.md), `keeper/README.md` |
 | A smart-account owner needs one rule per authorization context | A deposit from a Nido account is two contexts (`vault.deposit` and `token.transfer`); without a rule for the token the call is refused | [`nido-integration.md`](nido-integration.md) |
 | Rule ids on a Nido account are not contiguous after a re-apply | Code that hard-codes ids breaks; read them from the account | [`nido-integration.md`](nido-integration.md) |
-| A sponsored claim spends the keeper's XLM | Bounded by a daily budget, per-IP and per-plan limits, and a simulation before every send | `keeper/README.md` |
+| A sponsored claim spends the keeper's XLM | Bounded by a daily budget, per-IP and per-plan limits, and a simulation before every send. Run on testnet in plan 21 | `keeper/README.md`, [`nido-integration.md`](nido-integration.md) |
 | The proof reveals nothing about other heirs, but the claim transaction is public | Who claimed, and when, is visible | [`zk-threat-model.md`](zk-threat-model.md) |
 | Legal validity of an on-chain plan | Not claimed; only a lawyer can settle | [`compliance.md`](compliance.md) |
 
@@ -93,4 +95,9 @@ Each row is checkable. A claim without a test is marked.
 npm test                         # contracts, circuit, tools, keeper
 (cd tools/nido && npm ci && node e2e.mjs)   # smart-account owner, on testnet (about 3 minutes)
 npx ctg status --network testnet --strict   # the deployed contracts match this tree
+scripts/test-circuit.sh          # the witness only exists for valid inputs (8 cases)
+PLAN_ID=<next id> scripts/e2e-zk.sh   # the whole ZK flow on testnet
 ```
+
+Saved runs: [`evidence/test-circuit.txt`](evidence/test-circuit.txt) and [`evidence/e2e-zk-plan23.txt`](evidence/e2e-zk-plan23.txt)
+(plan 23: the three rejections #305, #110, #109 and #13 in the right place, both heirs paid, `paid` equal to `frozen`).

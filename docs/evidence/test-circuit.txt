@@ -1,0 +1,9 @@
+ok    heir 0 with own recipient (ok)
+ok    heir 1 with own recipient (ok)
+ok    leaked secret, attacker recipient (fail)
+ok    heir 0 secret, heir 1 recipient (fail)
+ok    tampered root (fail)
+ok    tampered share (bps) (fail)
+ok    tampered nullifier (fail)
+ok    tampered recipient_hash (fail)
+exit=0

@@ -1,0 +1,25 @@
+Browser CSP check, 2026-12-09T04:48:17Z, built app (npm run build), Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)
+plan 24, heir 2 (kit from the test plan of scripts/e2e-heir-browser.sh); stops at the review step: nothing was signed or sent
+totalViolations counts the 5 deliberate probes (fetch, image, WebSocket, inline script, plus one more refusal); none came from the app itself
+
+{
+ "checks": {
+  "heirProofUnderPolicy": true,
+  "walletPickerOpensWithoutViolation": true,
+  "exfilFetchBlocked": true,
+  "inlineScriptBlocked": true,
+  "exfilImageBlocked": true,
+  "exfilWebSocketBlocked": true
+ },
+ "proofMs": 2030,
+ "violationsDuringHeirFlow": [],
+ "pickerClicked": true,
+ "pickerText": "our question without sharing personal details, keys or recovery phrases. Ask for help on GitHub ↗ Help and terms Open source ↗ Connect Wallet Albedo xBull Varial Install Rabet Install LOBSTR Install Hana Wallet Install Powered byStellar Wallets Kit",
+ "walletPickerOpened": true,
+ "violationsDuringPicker": [],
+ "exfilFetchBlocked": "blocked: Failed to fetch",
+ "inlineScriptBlocked": "blocked: did not run",
+ "exfilImageBlocked": "blocked",
+ "ok": true,
+ "totalViolations": 5
+}
