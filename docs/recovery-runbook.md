@@ -7,9 +7,9 @@ actually run and what was only reasoned about. Commands use the testnet identiti
 
 | # | Situation | Procedure | Status |
 | --- | --- | --- | --- |
-| R1 | An upgrade is bad (wrong behavior after `ctg upgrade`) | [Roll the code back](#r1-roll-the-code-back-after-a-bad-upgrade) | Upgrade run on testnet; the roll-back path **not run** |
-| R2 | A contract's code or instance was archived | [Restore and renew](#r2-restore-an-archived-contract) | Renewal run on testnet; `restore` **not run** |
-| R3 | The artifacts file points to the wrong IDs | [Roll the artifacts back](#r3-the-artifacts-file-is-wrong) | **Not run** |
+| R1 | An upgrade is bad (wrong behavior after `ctg upgrade`) | [Roll the code back](#r1-roll-the-code-back-after-a-bad-upgrade) | Upgrade and roll-back to the old hash run on testnet in a scratch project ([evidence](evidence/stress-caatinga-20261209-000917.txt)); the roll-back used a same-behavior build, not a broken one |
+| R2 | A contract's code or instance was archived | [Restore and renew](#r2-restore-an-archived-contract) | Renewal run on testnet. `restore` run only on an entry that was not archived (no-op); the real archived case is **not run** |
+| R3 | The artifacts file points to the wrong IDs | [Roll the artifacts back](#r3-the-artifacts-file-is-wrong) | Run on testnet in a scratch project (same evidence file) |
 | R4 | The keeper is down or its key leaked | [Replace the keeper](#r4-the-keeper-is-down-or-its-key-leaked) | Crash/restart run (`docs/evidence/keeper-crash-restart.txt`) |
 
 Nothing here needs the owner's, guardians' or heirs' keys. Funds are never moved by a
