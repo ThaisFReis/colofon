@@ -18,6 +18,13 @@ export function candidates(rows: PlanRow[], wallet: string, max = MAX_DETAILS): 
   return [...mine, ...others].slice(0, max);
 }
 
+/** Keep successful reads and flag gaps, including a bounded search. */
+export async function readDetails(ids: number[], limit: number, read: (id: number) => Promise<PlanDetail>) {
+  const results = await Promise.allSettled(ids.slice(0, limit).map(read));
+  const details = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+  return { details, partial: details.length < ids.length };
+}
+
 export function entriesFor(details: PlanDetail[], wallet: string, now: number): Entry[] {
   const out: Entry[] = [];
   for (const d of details) {
@@ -75,7 +82,7 @@ export function toDetail(id: number, plan: { owner: string; config: { guardians:
   };
 }
 
-export type Group = { id: number; roles: Role[]; wallets: string[]; state: number; deadline: number | null; action: Entry['action']; ownerAction: Entry['action']; confirmed: number; threshold: number };
+export type Group = { id: number; roles: Role[]; wallets: string[]; state: number; deadline: number | null; action: Entry['action']; ownerWallet?: string; guardianPending?: boolean; ownerAction: Entry['action']; confirmed: number; threshold: number };
 /** One card per plan: the wallet may be owner and guardian of the same plan. */
 export function groupEntries(entries: Entry[]): Group[] {
   const by = new Map<number, Group>();
@@ -83,7 +90,8 @@ export function groupEntries(entries: Entry[]): Group[] {
     const g = by.get(e.id) ?? { id: e.id, roles: [], wallets: [], state: e.state, deadline: e.deadline, action: null, ownerAction: null, confirmed: e.confirmed, threshold: e.threshold };
     if (!g.roles.includes(e.role)) g.roles.push(e.role);
     if (e.wallet && !g.wallets.includes(e.wallet)) g.wallets.push(e.wallet);
-    if (e.role === 'owner') g.ownerAction = e.action;
+    if (e.role === 'owner') { g.ownerAction = e.action; g.ownerWallet = e.wallet; }
+    if (e.action === 'confirm') g.guardianPending = true;
     g.action = g.action ?? e.action;
     by.set(e.id, g);
   }

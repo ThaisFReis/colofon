@@ -137,3 +137,7 @@ only after the device verifies the user. It is a local access lock, **not** a St
 and nothing is verified by a server (the list holds public addresses only). Using a passkey as the Stellar
 wallet itself (a Soroban smart account) is future work. Sign-in on another device means linking again.
 Code: `src/profile.ts` (tested in `test/profile.test.ts`), `src/passkey.ts`.
+
+For private assistance, set `VITE_SUPPORT_URL` to the support team's verified
+`mailto:` address or private HTTPS contact form before building the app.
+The help screen also identifies GitHub as a public channel for technical issues.

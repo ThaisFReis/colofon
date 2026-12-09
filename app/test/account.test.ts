@@ -69,3 +69,24 @@ test('a wallet that is owner and guardian of one plan gets a single card with bo
   assert.equal(list[0].ownerAction, 'grace');
   assert.equal(list[0].id, 1);
 });
+
+import { readDetails } from '../src/account.ts';
+test('partial reads retain known plans and never certify a failed or capped search', async () => {
+  const read = async (id: number) => {
+    if (id === 2) throw new Error('offline');
+    return d(id, 'ME');
+  };
+  assert.deepEqual(await readDetails([1, 2], 2, read), { details: [d(1, 'ME')], partial: true });
+  assert.deepEqual(await readDetails([2], 1, read), { details: [], partial: true });
+  assert.deepEqual(await readDetails([1, 3], 1, read), { details: [d(1, 'ME')], partial: true });
+  assert.deepEqual(await readDetails([1], 1, read), { details: [d(1, 'ME')], partial: false });
+});
+test('guardian review and owner check-in use their own roles across linked wallets', () => {
+  const details = [d(3, 'OWNER', { state: 1, grace_started: String(NOW) })];
+  for (const wallets of [['GA', 'OWNER'], ['OWNER', 'GA']]) {
+    const [group] = groupEntries(wallets.flatMap(w => entriesFor(details, w, NOW)));
+    assert.equal(group.ownerWallet, 'OWNER');
+    assert.equal(group.guardianPending, true);
+    assert.equal(group.ownerAction, 'grace');
+  }
+});
