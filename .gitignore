@@ -13,3 +13,6 @@ keeper/data/
 app/dist/
 app/.qa/
 !.env.example
+
+# Local agent overrides (private spec path, etc.)
+CLAUDE.local.md
