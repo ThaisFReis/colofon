@@ -45,7 +45,9 @@ memory, never stored or sent, and the proof is verified against the verification
 signed. Proof files made elsewhere (`tools/prove`, the offline option, or a sealed kit) can still be loaded under
 "advanced"; the app refuses a file that holds the secret there. Before asking for a signature the app checks the plan number, the root, the recipient bound to the
 proof, the nullifier, the remaining balance and the recipient's trustline. The proof itself is verified
-by the contract. Any wallet can sign; the Vault only pays the account in the proof. Creating a private
+by the contract. The claim can be sent fee-free through the keeper (`POST /plans/:id/claim-zk`, offered when its
+`GET /sponsor` says there is budget, see `src/sponsor.ts`) or signed with any wallet; either way the Vault only
+pays the account in the proof. Creating a private
 plan from the app is not supported yet.
 
 ## History
