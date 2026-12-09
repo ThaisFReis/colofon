@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { decide, sweepDue, type PlanConfig, type PlanStatus, type VaultState } from "../src/keeper.ts";
+import { Keeper, decide, sweepDue, type PlanConfig, type PlanStatus, type VaultState } from "../src/keeper.ts";
 import { ContractError, contractErrorCode, withRetry } from "../src/chain.ts";
 import { Db } from "../src/db.ts";
 import { Artifacts } from "../src/artifacts.ts";
@@ -153,4 +153,44 @@ test("event index preserves transaction and timestamp metadata for the public ti
   assert.equal(db.get("public-history"), "cursor-1");
   db.saveEvents([{ id: "event-2", ledger: 124, contractId: "C", name: "checked_in", planId: 12n, data: {} }], "cursor-2", "public-history");
   assert.equal(db.planEvents(12)[1].tx_hash, null);
+});
+
+// The verifier has no bump(): the keeper renews it with the native extend operation when its TTL runs low.
+function verifierKeeper(liveUntil: number, latest = 1_000) {
+  const calls = { extend: [] as [string, number][], live: 0 };
+  const chain: any = {
+    latestLedger: async () => latest,
+    contractLiveUntil: async () => { calls.live++; return liveUntil; },
+    extendContract: async (id: string, to: number) => { calls.extend.push([id, to]); return { hash: "EXT", fee: "123" }; },
+  };
+  const artifacts: any = { current: { verifier: { contractId: "CVERIFIER" } } };
+  const db = new Db(":memory:");
+  return { keeper: new Keeper(artifacts, chain, db, silent, { bumpIntervalSecs: 86_400, seedPlans: [], verifierMinTtlLedgers: 500, verifierExtendToLedgers: 9_000 }), calls, db };
+}
+
+test("verifier: renewed when fewer ledgers than the minimum are left, once per bump interval", async () => {
+  const { keeper, calls, db } = verifierKeeper(1_200); // 200 left < 500
+  await keeper.maintainVerifier(1_800_000_000);
+  assert.deepEqual(calls.extend, [["CVERIFIER", 9_000]]);
+  await keeper.maintainVerifier(1_800_000_100); // same slot: not checked again
+  assert.equal(calls.extend.length, 1);
+  assert.equal(calls.live, 1);
+  assert.ok(db.recentActions().some((a: any) => a.action === "verifier_ttl_check" && a.status === "done" && a.tx_hash === "EXT"));
+  await keeper.maintainVerifier(1_800_000_000 + 86_400); // next slot: checked again
+  assert.equal(calls.live, 2);
+});
+
+test("verifier: left alone while the TTL is comfortable, and a failed renewal is retried on the next tick", async () => {
+  const ok = verifierKeeper(10_000); // 9,000 left
+  await ok.keeper.maintainVerifier(1_800_000_000);
+  assert.equal(ok.calls.extend.length, 0);
+
+  const { keeper, calls } = verifierKeeper(1_200);
+  let fail = true;
+  (keeper as any).chain.extendContract = async (id: string, to: number) => { if (fail) throw new Error("rpc down"); calls.extend.push([id, to]); return { hash: "EXT", fee: "1" }; };
+  await keeper.maintainVerifier(1_800_000_000);
+  assert.equal(calls.extend.length, 0);
+  fail = false;
+  await keeper.maintainVerifier(1_800_000_010); // same slot, but the failed attempt may be repeated
+  assert.equal(calls.extend.length, 1);
 });

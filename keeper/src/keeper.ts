@@ -93,6 +93,10 @@ export type KeeperOptions = {
   mail?: { send: Send; contacts: Contacts };
   /** Daily fee budget (stroops) for sponsored heir claims; omitted or 0 disables them. */
   sponsorDailyStroops?: number;
+  /** Renew the verifier when its code or instance has fewer ledgers than this left (default 518,400 ≈ 30 days). */
+  verifierMinTtlLedgers?: number;
+  /** Renew the verifier up to this many ledgers from now (default 3,000,000 ≈ 173 days, under the network maximum). */
+  verifierExtendToLedgers?: number;
 };
 
 export class Keeper {
@@ -128,6 +132,7 @@ export class Keeper {
     try {
       this.artifacts.reload();
       const ledger = await this.index();
+      await this.maintainVerifier(Math.floor(Date.now() / 1000));
       const plans = this.db.openPlans();
       for (const planId of plans) {
         try {
@@ -284,6 +289,35 @@ export class Keeper {
         this.db.finishAction(key, "failed", { error: String((err as any)?.message ?? err) });
         this.log.error("bump_failed", { plan_id: planId, contract: name, error: String((err as any)?.message ?? err) });
       }
+    }
+  }
+
+  /**
+   * The verifier has no `bump`, so nothing else keeps it alive: after ~180 days without renewal its code or
+   * instance is archived and every `claim_zk` fails until someone restores it. Once per bump interval this checks
+   * the TTL and, when it is low, renews it with the native ExtendFootprintTtl operation. A contract that is
+   * still comfortably live costs nothing but a read.
+   */
+  async maintainVerifier(now: number): Promise<void> {
+    const verifier = this.artifacts.current.verifier;
+    if (!verifier) return;
+    const slot = Math.floor(now / this.opts.bumpIntervalSecs);
+    const key = `verifier:ttl-check:${slot}`;
+    if (!this.db.claimAction(key, 0, "verifier_ttl_check")) return;
+    try {
+      const latest = await this.chain.latestLedger();
+      const liveUntil = await this.chain.contractLiveUntil(verifier.contractId);
+      const min = this.opts.verifierMinTtlLedgers ?? 518_400;
+      if (liveUntil - latest >= min) {
+        this.db.finishAction(key, "done");
+        return;
+      }
+      const res = await this.chain.extendContract(verifier.contractId, this.opts.verifierExtendToLedgers ?? 3_000_000);
+      this.db.finishAction(key, "done", { tx_hash: res.hash, fee: res.fee });
+      this.log.info("verifier_extended", { contract: verifier.contractId, left_ledgers: liveUntil - latest, tx: res.hash, fee: res.fee });
+    } catch (err) {
+      this.db.finishAction(key, "failed", { error: String((err as any)?.message ?? err) });
+      this.log.error("verifier_extend_failed", { contract: verifier.contractId, error: String((err as any)?.message ?? err) });
     }
   }
 }

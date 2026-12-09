@@ -7,6 +7,8 @@ import {
   BASE_FEE,
   Contract,
   Keypair,
+  Operation,
+  SorobanDataBuilder,
   TransactionBuilder,
   nativeToScVal,
   rpc,
@@ -156,6 +158,59 @@ export class Chain {
       const hash = sent.hash;
       if (Date.now() - sent.at > (TX_TIMEOUT_SECS + 10) * 1000) sent = undefined;
       throw new Error(`${method}: transaction ${hash} not found yet`);
+    }, this.log);
+  }
+
+  /** The ledger keys that hold a contract: its instance and its code. Reads the code hash from the instance entry. */
+  private async contractKeys(contractId: string): Promise<{ keys: xdr.LedgerKey[]; liveUntil: number }> {
+    const instanceKey = new Contract(contractId).getFootprint();
+    const res = await this.server.getLedgerEntries(instanceKey);
+    const entry = res.entries[0];
+    if (!entry) throw new Error(`contract ${contractId} has no instance entry (archived or unknown)`);
+    const executable: any = (entry.val as any).contractData.val.instance.executable;
+    if (!executable?.wasmHash) throw new Error(`contract ${contractId} does not run a WASM file`);
+    const codeKey = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: executable.wasmHash }));
+    const code = (await this.server.getLedgerEntries(codeKey)).entries[0];
+    if (!code) throw new Error(`contract ${contractId} has no code entry (archived)`);
+    // Without a reported TTL there is nothing to compare: fail instead of guessing, a renewal costs real XLM.
+    if (!entry.liveUntilLedgerSeq || !code.liveUntilLedgerSeq) throw new Error(`contract ${contractId}: the network did not report a TTL`);
+    return { keys: [instanceKey, codeKey], liveUntil: Math.min(entry.liveUntilLedgerSeq, code.liveUntilLedgerSeq) };
+  }
+
+  /** Ledger until which both the instance and the code of a contract stay live (the lower of the two). */
+  async contractLiveUntil(contractId: string): Promise<number> {
+    return withRetry("contractLiveUntil", async () => (await this.contractKeys(contractId)).liveUntil, this.log);
+  }
+
+  /**
+   * Renews the instance and the code of a contract up to `extendTo` ledgers from now. This is the native
+   * `ExtendFootprintTtl` operation, the same as `stellar contract extend`: it needs no contract function,
+   * so it works for the verifier, which has no `bump`.
+   */
+  async extendContract(contractId: string, extendTo: number): Promise<{ hash: string; fee: string }> {
+    let sent: { hash: string; at: number } | undefined;
+    return withRetry("extendContract", async () => {
+      if (!sent) {
+        const { keys } = await this.contractKeys(contractId);
+        const account = await this.server.getAccount(this.keypair.publicKey());
+        const raw = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: this.passphrase })
+          .addOperation(Operation.extendFootprintTtl({ extendTo }))
+          .setSorobanData(new SorobanDataBuilder().setReadOnly(keys).build())
+          .setTimeout(TX_TIMEOUT_SECS)
+          .build();
+        const tx = await this.server.prepareTransaction(raw);
+        tx.sign(this.keypair);
+        const res = await this.server.sendTransaction(tx);
+        if (res.status === "ERROR") throw new Error("extendContract: submission rejected");
+        sent = { hash: res.hash, at: Date.now() };
+        this.log.info("tx_sent", { method: "extend_footprint_ttl", contract: contractId, tx: res.hash });
+      }
+      const done = await this.server.pollTransaction(sent.hash, { attempts: 20 });
+      if (done.status === rpc.Api.GetTransactionStatus.SUCCESS) return { hash: sent.hash, fee: feeCharged(done) };
+      if (done.status === rpc.Api.GetTransactionStatus.FAILED) throw new FinalError(`extendContract: transaction ${sent.hash} failed in the ledger`);
+      const hash = sent.hash;
+      if (Date.now() - sent.at > (TX_TIMEOUT_SECS + 10) * 1000) sent = undefined;
+      throw new Error(`extendContract: transaction ${hash} not found yet`);
     }, this.log);
   }
 

@@ -89,6 +89,10 @@ export class Db {
     return this.db.prepare("SELECT * FROM plans ORDER BY plan_id").all();
   }
 
+  hasPlan(planId: number): boolean {
+    return this.db.prepare("SELECT 1 FROM plans WHERE plan_id = ?").get(planId) !== undefined;
+  }
+
   addPlan(planId: number): void {
     this.db.prepare("INSERT OR IGNORE INTO plans(plan_id, updated_at) VALUES(?, ?)").run(planId, new Date().toISOString());
   }

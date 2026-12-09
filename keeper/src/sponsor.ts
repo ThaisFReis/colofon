@@ -11,9 +11,10 @@
 //   4. sends each nullifier once.
 // The shape of the request is the output of scripts/claim-args.mjs plus the recipient; the ScVal encoding is
 // the one the web app uses for the same call (app/src/claim.ts `claimArgs`).
-import { createHash } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { Address, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { ContractError, u64 } from "./chain.ts";
+import type { Db } from "./db.ts";
 import type { Keeper } from "./keeper.ts";
 import { NoticeError } from "./notices.ts";
 
@@ -78,7 +79,17 @@ export function claimZkArgs(planId: number, c: SponsoredClaim): xdr.ScVal[] {
 
 const utcDay = (now: number) => new Date(now * 1000).toISOString().slice(0, 10);
 const nextDayAt = (now: number) => new Date((Math.floor(now / 86_400) + 1) * 86_400 * 1000).toISOString().slice(11, 16) + " UTC";
-export const ipHash = (ip: string) => createHash("sha256").update(ip).digest("hex").slice(0, 16);
+/**
+ * Pseudonym of a client address for the rate limit. It is an HMAC under a secret that never leaves this keeper's
+ * database, so a leaked copy of the table cannot be reversed by trying every IPv4 address (a plain hash can).
+ * The secret is generated once and kept in the keeper's key-value table.
+ */
+export function ipHash(db: Db, ip: string): string {
+  let secret = db.get(IP_SECRET_KEY);
+  if (!secret) { secret = randomBytes(32).toString("hex"); db.set(IP_SECRET_KEY, secret); }
+  return createHmac("sha256", secret).update(ip).digest("hex").slice(0, 16);
+}
+const IP_SECRET_KEY = "sponsor:ip-secret";
 
 /** Current budget state, for GET /sponsor. */
 export function sponsorStatus(keeper: Keeper, now = Math.floor(Date.now() / 1000)) {
@@ -98,9 +109,15 @@ export async function sponsorClaim(keeper: Keeper, planId: number, body: any, ip
   if (daily <= 0n) throw new NoticeError(503, "sponsored claims are off on this keeper: claim with your own wallet");
   const claim = parseSponsoredClaim(body);
 
-  const who = ipHash(ip);
+  const who = ipHash(keeper.db, ip);
   const since = now - 3600;
   if (keeper.db.countSponsorRequests("ip_hash", who, since) >= ATTEMPTS_PER_IP_PER_HOUR) throw new NoticeError(429, "RATE_LIMITED: too many attempts from this address, try again in an hour");
+  // A plan this keeper does not follow is refused before it counts against any plan, so changing the plan id on
+  // every request cannot be used to dodge the per-plan limit: it only runs into the per-client one.
+  if (!keeper.db.hasPlan(planId)) {
+    keeper.db.logSponsorRequest(now, who, planId);
+    throw new NoticeError(404, "plan not found");
+  }
   if (keeper.db.countSponsorRequests("plan_id", planId, since) >= ATTEMPTS_PER_PLAN_PER_HOUR) throw new NoticeError(429, "RATE_LIMITED: too many sponsored attempts for this plan, try again in an hour");
   keeper.db.logSponsorRequest(now, who, planId);
 

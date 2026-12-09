@@ -102,7 +102,9 @@ keeper calls; user calls renew only the entries of their own plan. The test
 
 Protocol maintenance cost, at the measured prices: ≈ 122 XLM per 180-day renewal for the
 three contracts (≈ 250 XLM per year), regardless of the number of plans. The verifier has no
-`bump`; anyone can renew it with `stellar contract extend` (a native network operation).
+`bump`, so the keeper renews it with the native `ExtendFootprintTtl` operation (the same as `stellar contract extend`)
+when fewer than ≈ 30 days are left. Measured on testnet: extending the verifier from about 7 days to 3,000,000
+ledgers (≈ 173 days) charged 330,209,845 stroops (33.02 XLM). Add it to the yearly figure above, ≈ 66 XLM a year.
 
 > **Note for the keeper:** a call that only extends the TTL writes no data, and
 > `stellar contract invoke` only simulates by default in that case. Use `--send=yes`.
