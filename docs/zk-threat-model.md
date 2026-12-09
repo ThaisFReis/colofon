@@ -243,6 +243,19 @@ freeze of a note needs its nullifier. A freeze of a plan needs nothing beyond th
 - **Correlation.** The keeper (relayer), the fee and the time can link a withdrawal to a person. The
   `POST /pool/withdraw` route takes no plan id and stores neither the payee nor the client address.
 
+### Who sees what (pool)
+
+| Party | What they learn |
+| --- | --- |
+| **Owner** | Everything about their plans: heirs' `pk`, notes, secrets, amounts. Not `sk` |
+| **Guardians** | The plan rules in the Registry, which carry no amount. Whatever the owner's account shows, if they watch it (see deposits above) |
+| **Heir** | Their own notes and `sk`. Not the other heirs, their notes or the plan total |
+| **Other heirs** | Nothing about this heir beyond what any observer sees |
+| **Executor** | The sealed list (note secrets per heir) if the owner left it, which lets them compute nullifiers and see which notes were spent. Not `sk`, so they cannot withdraw |
+| **Keeper (relayer)** | The withdrawal it sends: denomination, payee, time and the client's IP. It keeps only an HMAC of the IP for an hour (rate limit) and the nullifier with the transaction hash (both public on the ledger), never the payee |
+| **`compliance`** | The plan id and order of each freeze; the notes a court gave it secrets for |
+| **On-chain observer** | Deposits per denomination and from which account; released plan ids (from `mark_released`); each withdrawal's denomination, payee and time; plan and denomination of every `exit` and `clawback` |
+
 ### New threats
 
 | # | Threat | Mitigation | Evidence |

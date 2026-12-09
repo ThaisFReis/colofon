@@ -10,6 +10,10 @@ Once the grace period ends and a majority of guardians confirm the death, the Va
   heir proves they are in the tree and receives their share, without the list being published,
   and only at the address the owner registered for them.
 
+A second mode, **private amounts** ([shielded pool](#private-amounts-shielded-pool)), also keeps the value from the
+guardians and each heir's share from the other heirs: the owner deposits fixed-denomination notes into a pool shared
+by every plan, and each heir withdraws their notes with a proof that names neither the note nor the plan.
+
 The whole cycle of build, deploy, contract linking, upgrade and ZK uses
 [Caatinga](https://github.com/Dione-b/caatinga) (`ctg`).
 
@@ -23,9 +27,13 @@ Deployed and wired through Caatinga (`caatinga.config.ts`, `caatinga.artifacts.j
 | `registry` | [`CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5`](https://stellar.expert/explorer/testnet/contract/CD3AQYHS32SURRBX4GIKWYOVUI4QTU5DIPTJ2JZGXNYZTC73LSVJTAK5) | `731f2062` |
 | `vault` | [`CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H`](https://stellar.expert/explorer/testnet/contract/CBGZCVYTHFZKHUU5LS7EZPZZ6BQV7BWWYBSLQKMFGOYQTR6DILBPJV7H) | `de62f962` |
 | `trigger` | [`CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A`](https://stellar.expert/explorer/testnet/contract/CAH2M3HZZSVSWIF35LXII3IQCOWGY3DRQKHQNJAMNCKCZNRTXTKZVZ4A) | `c9d9b9ac` |
+| `pool` | [`CCZ5PDFR6ITZYQBG4EUI2NLTYLRSQMADWH5CQGZAQD4QWJQH72VSS74N`](https://stellar.expert/explorer/testnet/contract/CCZ5PDFR6ITZYQBG4EUI2NLTYLRSQMADWH5CQGZAQD4QWJQH72VSS74N) | `236e8902` |
+| `note_verifier` | [`CADCS53YMVYJ2QH75R7LIZLMVF7GMMMPJRZEQ4RGLTG6WL5T3FG6JONT`](https://stellar.expert/explorer/testnet/contract/CADCS53YMVYJ2QH75R7LIZLMVF7GMMMPJRZEQ4RGLTG6WL5T3FG6JONT) | `5730ba10` |
+| `exit_verifier` | [`CAYDM7SBTM5RRQV5W3C4ZLMU7JNENS4JUA5QFDPQ54X6EXNCPRIZ3KYY`](https://stellar.expert/explorer/testnet/contract/CAYDM7SBTM5RRQV5W3C4ZLMU7JNENS4JUA5QFDPQ54X6EXNCPRIZ3KYY) | `6a434e96` |
 
 `npx ctg status --network testnet --strict` on 2026-12-07: exit 0, all four deployed, bindings fresh
-(see [`docs/bounties/multi-contract.md`](docs/bounties/multi-contract.md)).
+(see [`docs/bounties/multi-contract.md`](docs/bounties/multi-contract.md)). The last three were deployed on
+2026-12-09 by `scripts/demo-pool.sh`.
 
 ## Contracts
 
@@ -43,6 +51,8 @@ Deployed and wired through Caatinga (`caatinga.config.ts`, `caatinga.artifacts.j
 | `trigger` | State: `Active` → `Grace` → `Executed` (or `Revoked`), last check-in, confirmations | `check_in`, `start_grace`, `confirm_death`, `execute` (calls `vault.release`), `revoke`, `state`, `bump` |
 | `vault` | Balance per plan, frozen total, amount paid, nullifiers | `deposit`, `withdraw` (owner, before release), `release` (Trigger only), `claim_zk`, `claim_estate`, `sweep`, `bump` |
 | `verifier` | Embedded verification key (`ctg zk build --embed-vk`) | `verify_proof_embedded` |
+| `pool` | Note trees per denomination, released-plans tree, root history, nullifiers, freezes | `deposit`, `mark_released` (asks the Trigger), `withdraw`, `exit`, `pause`, `freeze_plan`, `freeze_note`, `clawback` (compliance only), views, `bump`, `upgrade` |
+| `note_verifier`, `exit_verifier` | Keys of `note_withdraw` and `note_exit` | `verify_proof_embedded` |
 
 `contracts/types` (crate `heranca-types`) defines the structs and clients that cross the boundary
 between contracts; a field change breaks compilation, not execution.
@@ -161,7 +171,10 @@ npm test
 | `tools/heir-tree` | 4 | Merkle path; leaked secret with another recipient is not a leaf; forced-heir share |
 | `tools/seal` | 8 | Round trip (also through WebCrypto); secrets never in the estate list, only the own one in a kit; nothing readable in the sealed file; wrong key, tampering and malformed key rejected |
 | `scripts/test-circuit.sh` | 8 | The witness only exists for valid inputs: leaked secret, tampered root, share, nullifier and recipient fail |
-| `keeper` | 19 | Decision by state, backoff, contract error not retried, action idempotency, WASM/ID swap in the artifacts, no resend after acceptance, when a sweep is due, API (CORS, 404, estate account, heirs root withheld), e-mail notices |
+| `contracts/pool` | 26 | With real proofs: withdrawal to a fresh payee, replay, non-canonical nullifier, swapped payee, invalid proof, old root in the history, unreleased plan, owner exit while active, estate only after the window, a note leaves once by either path, freeze of plan and note, clawback after the delay, pause, `admin` is not `compliance`, issuer freeze and clawback, on-chain roots equal the tool's, never more paid than deposited per denomination |
+| `tools/pool` | 3 | A share split into the fewest notes; sparse tree equal to a full one; a leaked kit with another key gives another `pk` |
+| `scripts/test-pool-circuits.sh` | 17 | The witness only exists for valid inputs: leaked kit with a thief's key, another heir's key, unreleased or frozen plan, tampered denomination, nullifier and roots |
+| `keeper` | 50 | Decision by state, backoff, contract error not retried, action idempotency, WASM/ID swap in the artifacts, no resend after acceptance, when a sweep is due, API (CORS, 404, estate account, heirs root withheld), e-mail notices; pool withdrawal route (validation, one send, rejections cost no fee, budget and rate limit, keeps neither payee nor client address) |
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `npm test` on every push, then
 `ctg regression --skip-deploy` and `ctg ci run` against the published testnet contracts. It never
@@ -197,6 +210,55 @@ transaction that fails simulation). To record a rejection **on the ledger**,
 failed in ledger 6065502 with `verify_proof_embedded` → `false` → `Error(Contract, #110)`, and the valid one
 [`46bd5f7a…`](https://stellar.expert/explorer/testnet/tx/46bd5f7a9647faeb963cae27aeb0551b10b3c6328b0a98d645c7cfc1931cbc72)
 paid in the next ledger.
+
+## Private amounts (shielded pool)
+
+The v1 flow hides who the heirs are until they claim, but the deposit, the plan's balance and every payout are
+public. The pool hides the amounts as well. Details, limits and threats P1–P12 are in
+[`docs/zk-threat-model.md`](docs/zk-threat-model.md#shielded-pool-private-amounts).
+
+1. Each heir runs `pool-tool keygen` on their own device and gives the owner only a public key (`pk`). The spend key
+   `sk` never leaves the heir.
+2. The owner splits each share into notes of 1, 10, 100, 1,000 or 10,000 tokens (`pool-tool notes`) and deposits
+   them. The pool stores only commitments: the Registry entry has no amount, so a guardian learns nothing about it.
+3. When the Trigger executes the plan, anyone calls `pool.mark_released`. The heir proves, with `note_withdraw`, that
+   a note is theirs and that its plan was released, without saying which note or plan, and chooses a fresh payee.
+   The keeper pays the fee (`POST /pool/withdraw`).
+4. Money is never stuck: the owner takes notes back with `exit` while the plan is active, and after the claim window
+   unclaimed notes go only to the estate account. A leaked kit pays no one, because it has no `sk`.
+5. A `compliance` account (2 of 3 on testnet, separate from `admin`) can freeze a plan or a note on a court order and,
+   after a delay, claw a frozen note back to the account the order names. See
+   [`docs/compliance.md`](docs/compliance.md#court-orders-in-the-shielded-pool).
+
+**Testnet round, 2026-12-09** (`PLAN_A=26 scripts/demo-pool.sh`, all hashes in
+[`docs/evidence/pool-testnet-20261209-200241.txt`](docs/evidence/pool-testnet-20261209-200241.txt)):
+
+| Step | Result |
+| --- | --- |
+| Issuer check (Horizon) | no clawback flag, pool accepted |
+| Deposits for plans 26 (110 + 100 TUSDC), 27 (10) and 28 (10) | 4 transactions; the Registry shows no amount |
+| `mark_released` for plan 28, not executed | `#407 PlanNotExecuted` |
+| Withdrawal of 100 TUSDC through the keeper | paid to a fresh account that spent 0 XLM; no plan id in the request |
+| Tampered proof through the keeper | refused in simulation (HTTP 422) |
+| Tampered proof sent to the ledger anyway | [`785e9be9…`](https://stellar.expert/explorer/testnet/tx/785e9be906346fa9b248f88eefdb4485ec104f3042fd954e1a5b55b7999cbae7) failed: `verify_proof_embedded` → `false` → `#414 InvalidProof` |
+| Replay | `#412 NullifierUsed` |
+| Owner `exit` on active plan 28 | 10 TUSDC back to the owner |
+| Court order: `freeze_plan` 27 (2 of 3 signed) | the heir's earlier proof refused (`#410 UnknownRoot`) |
+| `clawback` after the 120 s delay | 10 TUSDC to the court account |
+
+Costs are in [`docs/costs.md`](docs/costs.md#shielded-pool-testnet-2026-12-09): a withdrawal is 0.081 XLM (paid by
+the keeper) and 59.9 M CPU instructions. The refusal of a clawback *before* the delay was not captured in this run
+(only by the contract test).
+
+**Roadmap** (not done, not claimed):
+
+- App screens: "Generate my key" for the heir, the pool withdrawal in the browser, creating a private plan.
+- Seal the heir's pool kit with `tools/seal` (today `pool-tool kit` writes plain JSON with 0600 permissions).
+- v1 display hygiene: hide the plan balance from guardians and "received X of Y" from heirs in the app.
+- Freeze and clawback in the v1 Vault (would change a deployed interface).
+- Before mainnet: MPC ceremony for both circuits, audit of the pool and of the on-chain Poseidon use, multisig and
+  timelock on `upgrade`, several notes per proof, events plus an indexer instead of stored leaves, and a larger
+  anonymity set than a testnet demo can show.
 
 ## Documents
 
