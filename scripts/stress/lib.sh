@@ -6,7 +6,7 @@ quiet() { grep -v "Pin Stellar\|newer than\|local config\|config migrate\|^\s*$"
 step() { printf "\n== [%s] %s\n" "$(date +%H:%M:%S)" "$*"; }
 note() { printf "   %s\n" "$*"; }
 now() { date +%s.%N; }
-elapsed() { awk -v a="$1" -v b="$(now)" 'BEGIN{printf "%.1f", b-a}'; }
+elapsed() { LC_ALL=C awk -v a="$1" -v b="$(now)" 'BEGIN{printf "%.1f", b-a}'; }
 RESULTS=()
 record() { RESULTS+=("$1|$2|$3"); printf "   -> %s: %s (%s)\n" "$1" "$2" "$3"; }
 summary() {
