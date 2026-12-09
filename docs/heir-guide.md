@@ -47,6 +47,8 @@ web page. The command-line generator in `tools/prove` builds the same two files 
 "I already have the proof files (advanced)" and load `proof.json` and `public.json`. A technical helper can do
 this beside you; they need the kit and the plan number, never your wallet or recovery phrase.
 
+Measured end to end on testnet through the real heir screen, with no wallet and no fee for the heir: [`docs/evidence/e2e-heir-browser-20261209-014346.txt`](evidence/e2e-heir-browser-20261209-014346.txt).
+
 Measured: a real proof was built and verified in headless Chromium in 1.3 s on a development machine
 ([`docs/evidence/browser-prove-20261209-043549.txt`](evidence/browser-prove-20261209-043549.txt)). Phones and older computers will be slower; the page tells you not to close it.
 
