@@ -59,6 +59,19 @@ Today (testnet) it is a single key. It can replace the code of any contract with
 2. Upgrade with an announced timelock, so the owner can revoke and withdraw first.
 3. Or disable upgrades after the audit.
 
+**Roadmap (not built).** The contracts have no `set_admin` and no timelock: the admin is fixed in the
+constructor, and `upgrade` takes effect at once. A real timelock means new functions (propose, then execute after
+a delay, with an event the owner can watch), tests, and a redeploy of the four contracts. It is out of scope
+before the Caatinga Bounties deadline. A multisig on the admin account needs no contract change.
+
+**Evidence (scratch contract, not the real deployment).** `scripts/prove-multisig-admin.sh` deploys a throwaway
+verifier on testnet whose admin is a new account with three signers (weight 1 each), master key weight 0 and
+medium threshold 2. Result in [`docs/evidence/multisig-admin-20261209-012024.txt`](evidence/multisig-admin-20261209-012024.txt): the old master key and a
+non-signer are refused (`TxBadAuth`), one signer is refused (`OpBadAuth`), and two signers upgrade the code.
+What this does **not** show: the real contracts still have a single admin (`heranca-titular`), the contracts
+cannot change admin (no `set_admin`), so moving the real deployment to a multisig admin means a redeploy of
+the four contracts with the new admin address. The scratch run proves the mechanism, not the migration.
+
 ## What never goes into git
 
 `.gitignore` covers: `.demo/` (heir secrets generated in the demo), `circuits/**/input.json`
