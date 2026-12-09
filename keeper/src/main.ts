@@ -45,11 +45,19 @@ const mail = env.SMTP_URL && env.SMTP_FROM
 const keeper = new Keeper(artifacts, chain, db, log, {
   bumpIntervalSecs: Number(env.BUMP_INTERVAL_SECS ?? 86_400),
   startLedger: env.START_LEDGER ? Number(env.START_LEDGER) : undefined,
+  verifierMinTtlLedgers: env.VERIFIER_MIN_TTL_LEDGERS ? Number(env.VERIFIER_MIN_TTL_LEDGERS) : undefined,
+  verifierExtendToLedgers: env.VERIFIER_EXTEND_TO_LEDGERS ? Number(env.VERIFIER_EXTEND_TO_LEDGERS) : undefined,
   seedPlans: (env.PLAN_IDS ?? "").split(",").filter(Boolean).map(Number),
   mail,
   // Sponsored heir claims: 0 switches the route off. The default covers a handful of claims per day (a claim costs about 0.08 XLM).
   sponsorDailyStroops: Number(env.KEEPER_SPONSOR_DAILY_STROOPS ?? 0),
 });
+
+if (keeper.sponsorDailyStroops > 0n && !env.CORS_ORIGIN) {
+  // Browsers on any site could call the route that spends this keeper's XLM. CORS is not authentication (curl ignores
+  // it), but pinning the origin stops other websites from using the budget through their visitors.
+  log.warn("sponsor_cors_open", { hint: "sponsored claims are on and CORS_ORIGIN is not set: set it to the app's origin" });
+}
 
 const port = Number(env.PORT ?? 8787);
 const api = startApi(keeper, port, env.CORS_ORIGIN ?? "*", env.KEEPER_TRUST_PROXY === "1");

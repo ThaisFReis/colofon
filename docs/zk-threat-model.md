@@ -169,6 +169,8 @@ The secrets have 248 random bits, so the root and the leaves reveal nothing by b
 | Heir loses the registered wallet | Same: the share goes to the estate account after the window | Smart wallet with a passkey and guardian recovery; the owner updates the destination while the plan is active |
 | Owner knows all the secrets | Could claim everything after the release | Acceptable: the money is the owner's until execution, and the release requires the Trigger |
 | `plan.json` with secrets on disk | Leak | Kept in `.demo/` (outside git); in production the secrets go only into the envelopes |
+| Owner withdraws during the grace period | `vault.withdraw` stays open until `execute`, even when the guardians have already confirmed. This is the intended rule (a living owner cancels with `check_in`), but whoever holds the owner's key can empty the vault in that window | The owner's key is the root of trust of the plan: keep it in a passkey or hardware account (see `nido-integration.md`). A shorter inactivity period and a short grace period narrow the window |
+| The keeper operator sees the claimant | With sponsored claims (`POST /plans/:id/claim-zk`) the keeper receives the recipient, the share and the client IP in one request, so its operator can link an address to an heir. The chain already shows recipient and amount; the new fact is the IP | An heir who wants to avoid it claims with their own wallet; the keeper stores the IP only as an HMAC for 24 hours, and the route is off unless the operator turns it on |
 
 ## Finding fixed during this analysis
 

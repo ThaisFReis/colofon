@@ -1,11 +1,12 @@
 // Sponsored heir claims against a fake chain: no network.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { Keypair, StrKey, scValToNative } from "@stellar/stellar-sdk";
 import { createApiHandler } from "../src/api.ts";
 import { ContractError } from "../src/chain.ts";
 import { Db } from "../src/db.ts";
-import { ATTEMPTS_PER_IP_PER_HOUR, claimZkArgs, parseSponsoredClaim, sponsorClaim } from "../src/sponsor.ts";
+import { ATTEMPTS_PER_IP_PER_HOUR, claimZkArgs, ipHash, parseSponsoredClaim, sponsorClaim } from "../src/sponsor.ts";
 
 const NOW = 1_800_000_000;
 const recipient = Keypair.random().publicKey();
@@ -17,8 +18,10 @@ const body = (over: Record<string, unknown> = {}) => ({
 
 function fakeKeeper(opts: { daily?: number; simulate?: () => Promise<any>; invoke?: () => Promise<any> } = {}) {
   const calls = { simulate: 0, invoke: 0 };
+  const db = new Db(":memory:");
+  db.addPlan(3); // the keeper follows plan 3
   const keeper: any = {
-    db: new Db(":memory:"),
+    db,
     sponsorDailyStroops: BigInt(opts.daily ?? 5_000_000),
     artifacts: { current: { vault: { contractId: "CVAULT" } } },
     chain: {
@@ -145,4 +148,21 @@ test("api: POST /plans/:id/claim-zk answers 200 with the transaction, 400/429 as
   // X-Forwarded-For is ignored unless the keeper is told it sits behind a proxy.
   for (let i = 0; i < ATTEMPTS_PER_IP_PER_HOUR; i++) await call("POST", "/plans/3/claim-zk", body({ nullifier: String(1000 + i) }), { "x-forwarded-for": `7.7.7.${i}` });
   assert.equal((await call("POST", "/plans/3/claim-zk", body({ nullifier: "2000" }), { "x-forwarded-for": "8.8.8.8" })).code, 429);
+});
+
+test("sponsor: a plan the keeper does not follow is refused before the per-plan limit, so rotating plan ids only hits the per-client limit", async () => {
+  const { keeper, calls } = fakeKeeper();
+  for (let i = 0; i < ATTEMPTS_PER_IP_PER_HOUR; i++) assert.equal(await status(sponsorClaim(keeper, 100 + i, body({ nullifier: String(i + 1) }), "1.2.3.4", NOW)), 404);
+  assert.equal(await status(sponsorClaim(keeper, 200, body(), "1.2.3.4", NOW)), 429);
+  assert.equal(calls.simulate, 0, "an unknown plan never reaches the network");
+  assert.equal(keeper.db.countSponsorRequests("plan_id", 3, NOW - 3600), 0, "and does not use up the quota of a real plan");
+});
+
+test("sponsor: the client pseudonym is an HMAC under a per-keeper secret, stable for one keeper and unrelated to a plain hash", () => {
+  const a = new Db(":memory:"), b = new Db(":memory:");
+  assert.equal(ipHash(a, "1.2.3.4"), ipHash(a, "1.2.3.4"));
+  assert.notEqual(ipHash(a, "1.2.3.4"), ipHash(a, "1.2.3.5"));
+  assert.notEqual(ipHash(a, "1.2.3.4"), ipHash(b, "1.2.3.4"), "another keeper, another secret");
+  const plain = createHash("sha256").update("1.2.3.4").digest("hex").slice(0, 16);
+  assert.notEqual(ipHash(a, "1.2.3.4"), plain, "not the unsalted sha256 that can be brute-forced");
 });
