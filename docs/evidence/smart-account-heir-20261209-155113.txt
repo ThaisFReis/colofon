@@ -1,0 +1,42 @@
+
+== [15:51:13] Heir 1 creates a smart account (C...), with no trustline
+heir 1 account: CCSZEKFR3X4EOJKISKWJAFGGQZ7ATFVIXMPMRIVPOL243IL6LAJYUM4E
+
+== [15:51:33] Plan 25: 60% heir 1 (smart account), 40% heranca-herdeiro2; deposit 1,000 TUSDC
+root 29522008855194152636409063525635285485207952364708943580961379537926093460280
+ℹ null
+
+== [15:52:48] Owner disappears; grace; guardians 2 of 3; execute
+ℹ null
+ℹ null
+ℹ null
+ℹ null
+
+== [15:55:27] Heir 1 builds the proof (the recipient is bound to it)
+
+== [15:55:29] Local keeper with a sponsorship budget (0.5 XLM a day)
+{"enabled":true,"daily_budget_stroops":"5000000","spent_today_stroops":"0","remaining_stroops":"5000000"}
+⚠️  A local config was found at "/home/dalekthai/.stellar" but is no longer read.
+     Run `stellar config migrate` to move the local config into the global config ("/home/dalekthai/.config/stellar").
+
+== [15:55:35] Tampered proof: the keeper must refuse it before sending (no fee)
+{"error":"plan not found"}  HTTP 404
+
+== [15:55:35] Valid proof: the keeper pays the fee
+{"error":"plan not found"}  HTTP 404
+
+== [15:55:35] Replay of the same proof
+{"error":"plan not found"}  HTTP 404
+
+== [15:55:35] Result
+heir 1 is a contract account with no XLM and no trustline: it paid nothing and created nothing
+⚠️  A local config was found at "/home/dalekthai/.stellar" but is no longer read.
+     Run `stellar config migrate` to move the local config into the global config ("/home/dalekthai/.config/stellar").
+keeper XLM:   196775294153 -> 196775294153 stroops
+heir 1 TUSDC: 0 -> 0 (expected +6000000000)
+{"enabled":true,"daily_budget_stroops":"5000000","spent_today_stroops":"0","remaining_stroops":"5000000"}
+
+-- note added 2026-12-09 (not script output) --
+The claim steps above got 404 "plan not found" because the keeper started with a fresh database had not indexed
+plan 25 yet. The script now starts the keeper with PLAN_IDS=<plan> and refuses a port already in use.
+The claim was then run with RESUME=1: see smart-account-heir-20261209-181639.txt (tx 34203c07..., HTTP 200).

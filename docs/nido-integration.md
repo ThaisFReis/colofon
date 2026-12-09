@@ -43,6 +43,25 @@ the heir's TUSDC rose by 60% of the deposit. `GET /actions` journals it as `clai
 with a trustline; a claim never creates either, so "gasless" means the heir pays no fee, not that an account
 with no XLM can receive an asset that needs a trustline.
 
+## A smart account as the heir's receiving account (testnet, plan 25)
+
+`scripts/demo-smart-heir.sh` makes the heir's receiving account a Nido-shaped smart account (`C…`), created before the
+plan by `tools/nido/make-account.mjs`, and has that heir claim through the keeper's sponsored route. The leaf binds
+`sha256(Address XDR)`, which is defined for `C…` addresses as for `G…` ones, and a contract address holds a classic
+asset as a contract balance, so the heir needs no trustline and no XLM.
+
+| Step | Answer |
+| --- | --- |
+| Heir 1 account | `CCSZEKFR3X4EOJKISKWJAFGGQZ7ATFVIXMPMRIVPOL243IL6LAJYUM4E`, no trustline, no XLM |
+| Tampered proof | `422`, refused by the simulation; nothing sent |
+| Valid proof | `200`, tx `34203c0769951f5f766f5469a6b0383b62d5ccaf51dc2ebf3bf310d1babc5889` (ledger 6165488, source = keeper), fee 1,184,411 stroops |
+| Same proof again | `409`, nullifier already used |
+| Heir 1 TUSDC | 0 → 6,000,000,000 (60% of 1,000 TUSDC) |
+
+Evidence: [`evidence/smart-account-heir-20261209-155113.txt`](evidence/smart-account-heir-20261209-155113.txt)
+(account, plan, release) and [`evidence/smart-account-heir-20261209-181639.txt`](evidence/smart-account-heir-20261209-181639.txt)
+(claim). Not proven: creating the account through Nido's page with a real passkey (see "What is not proven").
+
 ## How a Nido account calls Colofon
 
 - **The default rule is scoped to the account itself.** The passkey cannot call another contract
@@ -77,6 +96,10 @@ trigger, and the dead-man's switch would be a lie. So the rule set grants a sess
 We first imagined a "keeper that checks in for you" and dropped it for this reason.
 
 ## What is not proven
+
+- **Creating an heir's account on Nido's page.** A headless Chromium with a WebAuthn virtual authenticator reached
+  `test.nido.fyi/new-account/?setup=1` and stopped at "No account found in this link" (2026-12-09). The plan 25 heir
+  account was created by `tools/nido/make-account.mjs` instead.
 
 - **No real passkey ceremony from the app.** The Nido popup, `getAddress` and `signTransaction` were
   never run. Nido's own sign page selects a single rule id (the admin rule), so a direct

@@ -7,10 +7,10 @@ The plain-language version is on the heir screen of the app.
 
 1. **Your kit**, a file or a printed sheet the plan's creator gave you. It holds a secret that is yours alone.
 2. **The plan number**, written in the letter or will that names the plan.
-3. **A Stellar account** whose address you gave the creator when the plan was made. The funds only reach the
-   account written in your kit; a different account afterwards makes the kit useless. The account must already
-   exist and accept the plan's asset (see "The receiving account"). You only need a wallet to *sign* if the fee-free
-   option is off.
+3. **A receiving account** whose address you gave the creator when the plan was made. The funds only reach the
+   account written in your kit; a different account afterwards makes the kit useless. For most people the simplest
+   one is a **passkey account** (see "The receiving account"): no recovery phrase and nothing to set up for the asset.
+   You only need a wallet to *sign* if the fee-free option is off.
 4. **A computer or phone with a browser.** No terminal, no installation.
 
 You never need to give anyone your recovery phrase. Nobody legitimate will ask for it.
@@ -25,11 +25,29 @@ You never need to give anyone your recovery phrase. Nobody legitimate will ask f
 
 ## The receiving account
 
-The claim never creates an account and never adds a trustline, so the account you gave the creator must exist and,
-for an asset other than XLM, already accept it. The screen tells you if it does not (an account that is also your
-connected wallet can be set up from there). Setting up that account is the one step the app does not do for you.
-A beginner can use any Stellar wallet app, created before the owner makes the plan;.
-address unless the exchange states it supports Stellar smart-contract transfers and gives no memo requirement.
+The claim never creates an account, so the account must exist **before the owner makes the plan**: its address goes
+inside your share. There are two kinds, and the first is meant for people who know nothing about blockchains.
+
+**A passkey account (recommended).** A smart account (its address starts with `C`) that you open with your face,
+fingerprint or the phone's screen lock, with no recovery phrase. It holds the plan's asset directly, so it needs no
+trustline and no XLM, and with the fee-free option you never touch a fee. On testnet, Nido offers one at
+`https://test.nido.fyi` ("Get started", then "Set up with your face"). Give the creator the `C…` address it shows.
+
+What is proven and what is not:
+- **Proven on testnet:** an heir whose receiving account is a smart account received 60% of a 1,000 TUSDC plan with
+  no trustline, no XLM and no fee: the keeper sent the claim and paid 1,184,411 stroops
+  (plan 25, tx `34203c0769951f5f766f5469a6b0383b62d5ccaf51dc2ebf3bf310d1babc5889`;
+  [`evidence/smart-account-heir-20261209-155113.txt`](evidence/smart-account-heir-20261209-155113.txt) creates the
+  account and the plan, [`evidence/smart-account-heir-20261209-181639.txt`](evidence/smart-account-heir-20261209-181639.txt)
+  is the claim). Reproduce with `PLAN_ID=<next id> scripts/demo-smart-heir.sh`.
+- **Not proven:** that account was a Nido-shaped contract created by `tools/nido/make-account.mjs` with a software
+  P-256 key, not through Nido's page with a real passkey. Creating one in a headless browser with a virtual
+  authenticator stopped at Nido's "No account found in this link" (2026-12-09). Try it once on your own phone before
+  relying on it. If you lose the passkey and Nido's recovery, the share in that account is lost.
+
+**A classic account (starts with `G`).** Any Stellar wallet app. It must be funded with XLM and, for an asset other than
+XLM, have a trustline for it before the claim; the screen tells you if it does not (an account that is also your
+connected wallet can be set up from there).
 
 ## Where the secret goes
 
