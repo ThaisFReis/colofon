@@ -52,7 +52,7 @@ Common opening (`README.md` in this folder), ending with:
 > *EN: It indexes the events, stores the cursor in SQLite and exposes a status API.*
 
 ### 1:05–1:35 · The RPC goes down
-**Screen:** the right pane takes the RPC down; in the center, the `retry` lines with 0.5 → 1.1 → 2.4 → 4.3 s,
+**Screen:** the right pane takes the RPC down; in the center, the `retry` lines with the recorded delays 398 → 1059 → 2483 → 4127 ms (`docs/evidence/keeper-demo-v2.jsonl`),
 `tick_failed`; `curl /health` → 503. The RPC comes back; shortly after, `action_done start_grace`.
 > Derrubamos o RPC por 25 segundos.\
 > *EN: We take the RPC down for 25 seconds.*
