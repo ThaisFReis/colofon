@@ -78,7 +78,8 @@ Most of the cost of `create_plan`, `deposit` and `claim_zk` is **rent** for the 
 
 ## Rent for the contracts' code and instance
 
-Measured on the first testnet deployment (smaller WASM files); the current ones are somewhat larger.
+Measured on the first testnet deployment (smaller WASM files); the current ones are somewhat larger. For today's
+prices, see "Quote of 2026-12-09" below.
 
 Every entry on Soroban has a time to live (TTL); the network maximum is ~180 days. Renewing the code and
 the instance of a contract costs in proportion to the WASM size:
@@ -105,6 +106,43 @@ three contracts (≈ 250 XLM per year), regardless of the number of plans. The v
 `bump`, so the keeper renews it with the native `ExtendFootprintTtl` operation (the same as `stellar contract extend`)
 when fewer than ≈ 30 days are left. Measured on testnet: extending the verifier from about 7 days to 3,000,000
 ledgers (≈ 173 days) charged 330,209,845 stroops (33.02 XLM). Add it to the yearly figure above, ≈ 66 XLM a year.
+
+### Quote of 2026-12-09 (testnet, protocol 30): higher than the figures above
+
+`node keeper/tools/rent-quote.mjs` asks the network, by simulation only, what extending each entry to the maximum TTL
+would cost today, and scales it to a full 180-day period. Nothing is signed or sent.
+
+| Contract | Code (bytes) | Code, XLM per 180 days | Instance, XLM per 180 days |
+| --- | ---: | ---: | ---: |
+| verifier | 8,380 | 44.46 | 0.15 |
+| registry | 11,320 | 56.64 | 0.23 |
+| vault | 17,324 | 81.57 | 0.30 |
+| trigger | 16,336 | 71.98 | 0.25 |
+| **Total** | | **254.65** | **0.93** |
+
+So the fixed cost of keeping the four contracts alive is **≈ 256 XLM per 180 days, ≈ 518 XLM a year, ≈ 43 XLM a month**
+at today's testnet prices, against ≈ 316 XLM a year measured earlier. Code is ≈ 4.5–5.4 XLM per KB per 180 days,
+instances ≈ 0.8: the instance storage is negligible and the code is the whole bill. Testnet prices move with the size
+of the network state; mainnet has its own parameters and was not measured.
+
+**Smaller WASM barely helps.** Removing every `///` doc comment from the contracts shrinks the four files from 52,986
+to 45,162 bytes (−14.8%): the comments end up in the `contractspecv0` section, 36–41% of the registry, trigger and
+vault files. But a simulated upload of each file is only 1.2–2.7% cheaper (for example vault 3.178 → 3.104 XLM, a
+fresh copy of the current file against the version without comments; `node keeper/tools/upload-quote.mjs <files>`).
+The rent of code follows the executable part, not the bytes of the interface description. The release profile
+already uses `opt-level = "z"`, LTO, one codegen unit, `panic = "abort"` and stripped symbols, and `stellar contract
+optimize` finds nothing left to remove. Not deployed: an upgrade costs fees and a new code entry for a 2–3% saving.
+
+**What would actually lower the bill** (none of it done; each needs a decision):
+
+- **Fewer contracts.** The code is the bill, so two contracts instead of four would cost roughly half. It conflicts
+  with the multi-contract design this project is judged on.
+- **Let unused code expire and restore it on demand.** An archived entry is restored for the network's minimum TTL
+  (120,960 ledgers ≈ 7 days on testnet), about 4% of a 180-day extension. With rare activity this cuts the fixed
+  cost; with activity every week it saves nothing, because the code must stay live anyway. Not tested: an entry can
+  only be archived after its TTL runs out, so this needs weeks on testnet.
+- **Charge for it.** The fixed cost per plan falls as plans grow (≈ 0.04 XLM a month per plan at 1,000 plans); a
+  small fee at `create_plan` could fund the keeper's renewals. This is a business and legal decision.
 
 > **Note for the keeper:** a call that only extends the TTL writes no data, and
 > `stellar contract invoke` only simulates by default in that case. Use `--send=yes`.
