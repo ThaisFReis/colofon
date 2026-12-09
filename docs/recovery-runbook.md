@@ -41,7 +41,8 @@ old WASM:
    hash (`docs/evidence/demo-keeper-v2.txt` shows one).
 
 Limits: an upgrade that changed stored data in a way the old code cannot read cannot be undone
-by this procedure. For that reason shared types change only with an upgrade of all four contracts
+by this procedure. Measured: after a type change, rolling back made a plan stored before the upgrade readable again,
+but a plan written by the new version was unreadable by the old code (`docs/evidence/stress-cascade-20261209-005622.txt`). For that reason shared types change only with an upgrade of all four contracts
 in the same window (`docs/composability-risks.md`, row "Incompatible data format").
 
 ## R2. Restore an archived contract

@@ -133,12 +133,12 @@ deploy_graph() {
   for c in registry trigger vault; do H1[$c]=$(wasm_hash $c); done
 }
 
-create_plan() { # $1 = extra JSON fields (e.g. ',"memo":7') -> prints the plan id
+create_plan() { # $1 = extra JSON object merged into the config (e.g. '{"memo":7}') -> prints the plan id
   local asset cfg out
   asset=$(stellar contract id asset --asset "TUSDC:$(addr heranca-emissor)" --network $NETWORK 2>/dev/null)
   cfg=$(jq -nc --arg asset "$asset" --arg g1 "$(addr heranca-guardiao1)" --arg g2 "$(addr heranca-guardiao2)" --arg g3 "$(addr heranca-guardiao3)" \
     '{asset:$asset, destination:"Designated", guardians:[$g1,$g2,$g3], threshold:2, inactivity_secs:100000, grace_secs:100000, challenge_secs:100000, claim_window_secs:86400}')
-  [ -n "$1" ] && cfg=$(jq -c ". + $1" <<<"$cfg")
+  [ -n "$1" ] && cfg=$(jq -c --argjson extra "$1" ". + \$extra" <<<"$cfg")
   out=$(ctg invoke registry.create_plan --source $OWNER --network $NETWORK --no-resolve-aliases -- --owner "$(addr $OWNER)" --config "$cfg")
   echo "$out" | tail -4 | sed 's/^/     | /' >&2
   echo "$out" | tail -1 | grep -oE "[0-9]+$"
@@ -218,11 +218,11 @@ if echo "$VARIANTS" | grep -q B; then
   after=$(probe_all "$PLAN1"); note "probes for the OLD plan after the full cascade: $after"
   [[ "$after" == *FAIL* ]] && record B-oldplan OBSERVED "the plan stored under v1 is unreadable after upgrading all contracts ($after)" || record B-oldplan OBSERVED "the plan stored under v1 stays readable ($after)"
   note "creating a plan under v2 (with the new field)"
-  PLAN2=$(create_plan ',"memo":7')
+  PLAN2=$(create_plan '{"memo":7}')
   if [ -n "$PLAN2" ]; then
     after2=$(probe_all "$PLAN2"); note "probes for the NEW plan $PLAN2: $after2"
     [[ "$after2" != *FAIL* ]] && record B-newplan PASS "a plan created under v2 is readable ($after2)" || record B-newplan FAIL "new plan unreadable ($after2)"
-  else record B-newplan OBSERVED "creating a plan under v2 failed"; fi
+  else record B-newplan OBSERVED "create_plan with the new field was rejected (see output above)"; fi
   note "rolling back to v1"
   T0=$(now); rollback_all vault trigger registry
   r1=$(probe_all "$PLAN1"); note "OLD plan after the roll-back: $r1"

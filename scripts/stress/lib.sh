@@ -2,6 +2,7 @@
 # Every stress script works in a throwaway project directory ($WORK) so the real
 # caatinga.artifacts.json and the contracts we have deployed are never touched.
 
+export LC_NUMERIC=C
 quiet() { grep -v "Pin Stellar\|newer than\|local config\|config migrate\|^\s*$" || true; }
 step() { printf "\n== [%s] %s\n" "$(date +%H:%M:%S)" "$*"; }
 note() { printf "   %s\n" "$*"; }
