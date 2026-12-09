@@ -141,3 +141,11 @@ only after the device verifies the user. It is a local access lock, **not** a St
 and nothing is verified by a server (the list holds public addresses only). Using a passkey as the Stellar
 wallet itself (a Soroban smart account) is future work. Sign-in on another device means linking again.
 Code: `src/profile.ts` (tested in `test/profile.test.ts`), `src/passkey.ts`.
+
+## Content-Security-Policy
+
+`npm run build` adds a policy to `dist/app/index.html` (`scripts/csp.mjs`, tested in `test/csp.test.ts`), built from the same
+`VITE_*` variables the app reads (`VITE_RPC_URL`, `VITE_KEEPER_API`, `VITE_NIDO_BASE`). Hosts the policy does not know, for
+example a WalletConnect relay, go in `VITE_CSP_EXTRA_CONNECT` (space-separated `https://` or `wss://` origins). `COLOFON_NO_CSP=1`
+builds without it. After changing hosts or wallets, run the browser gate (`node scripts/browser-csp.mjs`, see its header)
+and connect a real wallet by hand: headless Chromium cannot exercise an extension, WalletConnect or Nido.
