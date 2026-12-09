@@ -8,7 +8,7 @@
 | Deploy order and linking in `caatinga.config.ts` | 0:50 |
 | Multi-contract deploy and `ctg wire` | 1:10 |
 | Cross-contract authorization tests | 1:30 |
-| Composability risks | 2:20 |
+| Composability risks, including the single admin | 2:20 |
 | Consistent `ctg status` on testnet | 1:10 |
 | Friction log | 2:40 |
 
@@ -82,19 +82,20 @@ stellar.expert showing the internal `vault.release` call.
 > *EN: The heirs get paid.*
 
 ### 2:20–2:40 · Composability risks
-**Screen:** `docs/composability-risks.md`: sections 1 (upgrade), 2 (reentrancy, stack table) and 5
-(error ranges).
-> Documentamos os riscos de composição: upgrade de uma dependência que muda o formato dos dados, upgrade malicioso,\
-> *EN: We documented the composability risks: a dependency upgrade that changes the data format, a malicious upgrade,*
+**Screen:** `docs/composability-risks.md`: section 1 (upgrade), then `docs/keys.md` (admin row), then section 5 (error ranges).
+> Documentamos os riscos de composição: um upgrade que muda o formato dos dados, e um upgrade malicioso.\
+> *EN: We documented the composability risks: an upgrade that changes the data format, and a malicious upgrade.*
 >
-> reentrada, que a Soroban proíbe e que nosso grafo nem tenta.\
-> *EN: reentrancy, which Soroban forbids and our graph does not even attempt.*
+> O risco que ainda é nosso: um único admin pode atualizar os quatro contratos.\
+> *EN: The risk that is still ours: a single admin can upgrade all four contracts.*
 >
-> E um achado real: o erro 11 da SAC chegava como se fosse o nosso erro 11.\
-> *EN: And a real finding: the SAC's error 11 arrived as if it were our error 11.*
+> Provamos na testnet que uma conta 2-de-3 consegue ser admin, sem mudar o contrato; os contratos reais ainda têm admin único.\
+> *EN: We proved on testnet that a 2-of-3 account can be the admin, with no contract change; the real contracts still have a single admin.*
 >
-> Agora cada contrato tem a própria faixa.\
-> *EN: Now each contract has its own range.*
+> E um achado real: o erro 11 da SAC chegava como se fosse o nosso erro 11. Agora cada contrato tem a própria faixa.\
+> *EN: And a real finding: the SAC's error 11 arrived as if it were our error 11. Now each contract has its own range.*
+
+**Screen (add, 3 s):** `docs/evidence/multisig-admin-20261209-012024.txt`, the four results (master, outsider and one signer rejected; two signers accepted).
 
 ### 2:40–3:00 · Friction log and close
 **Screen:** `docs/friction-log.md`, items 8, 12 and 14.

@@ -8,6 +8,7 @@
 | Original circuit | 0:45 |
 | Verifier on testnet through Caatinga | 1:10 |
 | Valid proof accepted and invalid proof rejected on-chain | 1:10 and 1:45 |
+| The heir's flow in the app, no terminal | 1:25 |
 | Automated rejection test | 2:15 |
 | Threat model | 2:30 |
 | Friction log | 2:45 |
@@ -50,29 +51,20 @@ npx ctg estimate verify heir_membership --network testnet     # 58.3M of 400M (1
 > A verificação custa 15% do limite de uma transação.\
 > *EN: Verification costs 15% of a transaction's limit.*
 
-### 1:10–1:45 · Verifier and the real flow
-**Screen:** `npx ctg status --network testnet --strict` (four contracts), then
-`PLAN_ID=<n> scripts/e2e-zk.sh` sped up, pausing on the results.
+### 1:10–1:45 · Verifier, the real flow, and the heir in the app
+**Screen:** `npx ctg status --network testnet --strict` (four contracts), then `PLAN_ID=<n> scripts/e2e-zk.sh`
+sped up until the Trigger releases the Vault. Then the shared segment [`heir-app.md`](heir-app.md) (about 20 s).
 > O verificador foi implantado pelo Caatinga junto com os outros contratos.\
 > *EN: The verifier was deployed by Caatinga along with the other contracts.*
 >
-> Na demo, o titular registra só a raiz e deposita mil TUSDC.\
-> *EN: In the demo, the owner registers only the root and deposits a thousand TUSDC.*
+> O titular registra só a raiz e deposita mil TUSDC. Ele some, o keeper abre a carência, dois guardiões confirmam, e o Gatilho libera o Cofre.\
+> *EN: The owner registers only the root and deposits a thousand TUSDC. They disappear, the keeper opens the grace period, two guardians confirm, and the Trigger releases the Vault.*
 >
-> O titular some, o keeper abre a carência, dois guardiões confirmam, e o Gatilho libera o Cofre.\
-> *EN: The owner disappears, the keeper opens the grace period, two guardians confirm, and the Trigger releases the Vault.*
+> Agora o herdeiro, sem terminal e sem carteira: escolhe o kit, o navegador gera a prova, e um clique recebe a parte, sem taxa.\
+> *EN: Now the heir, with no terminal and no wallet: picks the kit, the browser builds the proof, and one click receives the share, with no fee.*
 >
-> Um atacante com o segredo vazado tenta gerar uma prova para si: impossível.\
-> *EN: An attacker with the leaked secret tries to generate a proof for themselves: impossible.*
->
-> Prova adulterada: erro 110.\
-> *EN: Tampered proof: error 110.*
->
-> O herdeiro recebe 60%, mesmo com outra conta enviando a transação.\
-> *EN: The heir receives 60%, even with another account sending the transaction.*
->
-> A mesma prova de novo: erro 109.\
-> *EN: The same proof again: error 109.*
+> É testnet, e o serviço paga a taxa enquanto o orçamento diário durar.\
+> *EN: This is testnet, and the service pays the fee while its daily budget lasts.*
 
 ### 1:45–2:15 · Rejection recorded on the ledger
 **Screen:** stellar.expert for tx
@@ -113,6 +105,9 @@ Then the valid tx
 >
 > se o herdeiro perder a carteira registrada, a parte fica presa, e a cerimônia de desenvolvimento só serve para testnet.\
 > *EN: if an heir loses the registered wallet, the share is stuck, and the development ceremony is only fit for testnet.*
+>
+> E um admin único ainda pode atualizar os contratos, inclusive o verificador: está documentado, e mainnet exigiria multisig.\
+> *EN: And a single admin can still upgrade the contracts, the verifier included: it is documented, and mainnet would require multisig.*
 
 ### 2:45–3:00 · Friction log and close
 **Screen:** `docs/friction-log.md`, item 7.
@@ -122,10 +117,11 @@ Then the valid tx
 > Herança privada, verificável, na Stellar.\
 > *EN: Private, verifiable inheritance, on Stellar.*
 
-**Cut if over time:** the 2:30–2:45 block (the model appears in the bounty README).
+**Cut if over time:** the lines about the tampered root, share and recipient in 2:15–2:30 (they are in the test output), never the admin sentence.
 
 ## Before recording
 
 - [ ] A new `PLAN_ID=<next>` for the recorded run.
 - [ ] stellar.expert tabs for txs `57a9742c…` and `46bd5f7a…` open, with the events expanded.
 - [ ] Do not show `.demo/` or `input.json`.
+- [ ] Prepare the app segment first: [`heir-app.md`](heir-app.md).

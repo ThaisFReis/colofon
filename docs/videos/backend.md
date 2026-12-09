@@ -9,6 +9,7 @@
 | Continuous operation after a contract upgrade (live) | 1:50 |
 | Errors, retries and idempotency | 1:05 and 2:20 |
 | Key management with no secrets in the repo | 2:35 |
+| Fee sponsorship with budget and limits | 2:35 |
 | Runnable service | 0:40 |
 
 ## Screen layout
@@ -99,10 +100,16 @@ center: `artifact_change wasm_upgraded`; `ctg read trigger.version` → 3. Then 
 
 **Screen (add):** `docs/evidence/keeper-crash-restart.txt` (2 tests passing).
 
-### 2:35–2:50 · Keys
-**Screen:** `docs/keys.md`, key table and keeper section; `.gitignore`.
-> A chave do keeper fica em variável de ambiente ou no Stellar CLI, nunca no repositório, e trocar não exige mexer nos contratos.\
-> *EN: The keeper's key lives in an environment variable or in the Stellar CLI, never in the repository, and rotating it requires no contract changes.*
+### 2:35–2:50 · Sponsored claim and keys
+**Screen:** `curl localhost:8787/sponsor | jq` (`enabled`, `remaining_stroops`), then `docs/keys.md`.
+> O mesmo serviço paga a taxa do claim do herdeiro: com orçamento diário, limite de uso, simulação antes de enviar e uma ação por nullifier.\
+> *EN: The same service pays the heir's claim fee: with a daily budget, rate limits, simulation before sending and one action per nullifier.*
+>
+> Ele só paga a conta que está dentro da prova, e vem desligado por padrão.\
+> *EN: It only pays the account inside the proof, and it is off by default.*
+>
+> A chave do keeper fica em variável de ambiente ou no Stellar CLI, nunca no repositório.\
+> *EN: The keeper's key lives in an environment variable or in the Stellar CLI, never in the repository.*
 
 ### 2:50–3:00 · Close
 > Um keeper que qualquer um pode rodar, que sobrevive a queda de RPC e a upgrade de contrato.\
@@ -111,7 +118,7 @@ center: `artifact_change wasm_upgraded`; `ctg read trigger.version` → 3. Then 
 > É um keeper confiável e verificável, não um sistema de produção completo: só testnet.\
 > *EN: It is a reliable, verifiable keeper, not a complete production system: testnet only.*
 
-**Cut if over time:** the 2:35–2:50 block (keys stay documented in `docs/keys.md`, which the submission links).
+**Cut if over time:** the keys sentence in 2:35–2:50 (it stays in `docs/keys.md`, which the submission links), not the sponsor lines.
 
 ## Before recording
 
@@ -119,3 +126,4 @@ center: `artifact_change wasm_upgraded`; `ctg read trigger.version` → 3. Then 
 - [ ] `ctg upgrade trigger` only swaps the WASM if the code changed: before recording, bump the number
       in `trigger.version()` (e.g. 3 → 4) and adjust the narration.
 - [ ] `jq` in the center pane keeps the log readable.
+- [ ] For the 2:35 shot, start this keeper with `KEEPER_SPONSOR_DAILY_STROOPS=5000000`, otherwise `/sponsor` shows `enabled: false`.
