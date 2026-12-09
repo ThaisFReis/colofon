@@ -1,0 +1,56 @@
+Multisig contract admin check, 2026-12-09T04:20:24Z, network testnet, stellar 28.1.0 (c0f4d0da891bbf214c08b8c5035ae6db80e9a3bd)
+
+== [01:20:24] Create and fund throwaway accounts (friendbot)
+admin account: GCYB5ZV76JRIT2CSBVYHNP6OSSAPRS2IQILHITZNUFC2A7WZAYD73XHV
+s1: GALCLUBQPJE3JM366V6SG4VRI5YLZWLJK5OOXNKI6M4WKMQOOMMARR34
+s2: GBBTH7V7J6N5AQEROZUKYTYSH7JAFUNGKD3L5SNJHLWSWNGXISSDRI5Z
+s3: GD5ZSKAJTT4BTZ7RT5XY3V7P3YLTFKWI5TEO7P3FR3CQ7JIZ6GZYWRJA
+outsider: GAXP37ATREW2AXX3YGQZ5TU3MG32EJHQU75IRBNDRTMRNDHBV3JV4YWM
+
+== [01:20:57] Deploy a throwaway verifier whose admin is that account (a classic account, as in caatinga.config.ts)
+contract: CDIWBM7GP34KCIZDZRY4S5QTULSDDVYAPEHKM6P2DATT35MMEGKILSX4
+deployed code sha256: 25adf4c5df0ccbdacc8310938210809d9b0b6213a44da5bfca46cf66c8ba9807
+   -> deploy: PASS (live code matches the deployed file)
+
+== [01:21:10] Upload the code the admin will try to upgrade to
+new code: hash 731f2062bcd92135250a2b39197fe25676d668e5d6f257d62f69f970c567cd72, sha256 731f2062bcd92135250a2b39197fe25676d668e5d6f257d62f69f970c567cd72
+
+== [01:21:11] Make the admin a 2-of-3 multisig: add three signers while the master key still works, then zero the master
+added signer s1
+added signer s2
+added signer s3
+master weight 0, thresholds low 1 / medium 2 / high 2
+{"thresholds":{"low_threshold":1,"med_threshold":2,"high_threshold":2},"signers":[{"weight":1,"type":"ed25519_public_key"},{"weight":1,"type":"ed25519_public_key"},{"weight":1,"type":"ed25519_public_key"},{"weight":0,"type":"ed25519_public_key"}]}
+
+== [01:21:33] T1: the old master key alone (weight 0) tries to upgrade
+ℹ️  Transaction hash is 4f0bcca74598c7831eeeb48a903316009afcf7d5485e29f1f051d139a68d59c1
+🔗 https://stellar.expert/explorer/testnet/tx/4f0bcca74598c7831eeeb48a903316009afcf7d5485e29f1f051d139a68d59c1
+❌ error: transaction submission failed: TxBadAuth
+   -> T1-master: REJECTED (refused for authorization, code unchanged)
+
+== [01:21:35] T2: an outsider (not a signer) tries to upgrade
+ℹ️  Transaction hash is 4f0bcca74598c7831eeeb48a903316009afcf7d5485e29f1f051d139a68d59c1
+🔗 https://stellar.expert/explorer/testnet/tx/4f0bcca74598c7831eeeb48a903316009afcf7d5485e29f1f051d139a68d59c1
+❌ error: transaction submission failed: TxBadAuth
+   -> T2-outsider: REJECTED (refused for authorization, code unchanged)
+
+== [01:21:37] T3: one signer (s1, weight 1 of the 2 needed) tries to upgrade
+ℹ️  Transaction hash is 4f0bcca74598c7831eeeb48a903316009afcf7d5485e29f1f051d139a68d59c1
+❌ error: transaction submission failed: TxFailed(
+            OpBadAuth,
+   -> T3-one-signer: REJECTED (refused for authorization, code unchanged)
+
+== [01:21:39] T4: two signers (s1 and s3, weight 2) upgrade
+ℹ️  Transaction hash is 4f0bcca74598c7831eeeb48a903316009afcf7d5485e29f1f051d139a68d59c1
+🔗 https://stellar.expert/explorer/testnet/tx/4f0bcca74598c7831eeeb48a903316009afcf7d5485e29f1f051d139a68d59c1
+   -> T4-two-signers: ACCEPTED (code now matches the new file)
+
+== [01:21:47] Summary
+Check            | Result       | Detail
+deploy           | PASS         | live code matches the deployed file
+T1-master        | REJECTED     | refused for authorization, code unchanged
+T2-outsider      | REJECTED     | refused for authorization, code unchanged
+T3-one-signer    | REJECTED     | refused for authorization, code unchanged
+T4-two-signers   | ACCEPTED     | code now matches the new file
+
+Contract CDIWBM7GP34KCIZDZRY4S5QTULSDDVYAPEHKM6P2DATT35MMEGKILSX4 is throwaway testnet state; nothing from the real deployment was used.

@@ -6,7 +6,7 @@ product
 
 ## Product Purpose
 
-Colofon is a non-custodial crypto inheritance protocol on Stellar/Soroban. An owner keeps a vault, gives a periodic "sinal de vida" (check-in), names guardians who can confirm a death, and heirs receive their share only after a waiting period. The app is where owners create and maintain plans, guardians confirm, and heirs claim. It runs on testnet and is a prototype without audit.
+Colofon is a crypto inheritance protocol on Stellar/Soroban. No one on the team holds a key over the funds in daily use, but on testnet a single admin key can still replace contract code (`docs/keys.md`). An owner keeps a vault, gives a periodic "sinal de vida" (check-in), names guardians who can confirm a death, and heirs receive their share only after a waiting period. The app is where owners create and maintain plans, guardians confirm, and heirs claim. It runs on testnet and is a prototype without audit.
 
 ## Users
 

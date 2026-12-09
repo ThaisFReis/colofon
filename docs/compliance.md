@@ -15,9 +15,12 @@ before any use with real money.
    that person is only appointed after the death, the guardians designate the account then (see
    "Designation after death"). A revocable living trust can be fixed in advance. Direct distribution is
    the exception, and unclaimed shares go to the estate account.
-4. **Non-custodial.** No team member holds a key over the funds, chooses guardians or
-   charges a fee on the amount held. Maintenance functions (`start_grace`, `execute`, `bump`) can be
-   called by anyone.
+4. **No custody in daily operation, with one open exception.** No team member holds a key over the
+   funds in normal use, chooses guardians or charges a fee on the amount held. Maintenance functions
+   (`start_grace`, `execute`, `bump`) can be called by anyone. **Exception (testnet today):** a single
+   admin key (`heranca-titular`) can `upgrade` the code of every contract, including code that releases
+   funds. While that holds, the product must not be called "non-custodial" without this sentence. See
+   `docs/keys.md`, "Contract admin", for the controls required before mainnet.
 5. **No conversion to reais inside the app.** The heir cashes out in local currency at an
    authorized provider of their choice. The app shows options; it does not act as an intermediary.
 6. **Testnet.** Test assets only. No real funds.
@@ -77,8 +80,10 @@ Consequences:
 - In September 2026 the BCB proposed reporting to Coaf transfers of US$ 10 thousand or more to and from
   self-custodied wallets (Voto BCB 107/2026).
 
-**Reading:** with assumptions 4 and 5, the argument that the project falls outside the rule is defensible, but no
-BCB statement confirms it. What increases the risk, and how the product responds:
+**Reading:** with assumption 5 and **without** the admin exception in assumption 4, the argument that the project
+falls outside the rule would be defensible, but no BCB statement confirms it. With a single admin that can
+replace the code that moves funds, the argument does not hold today: it depends on the mainnet controls
+(multisig without the team as sole signer, timelock, or frozen contracts). What increases the risk, and how the product responds:
 
 | Factor | Risk | Design response |
 | --- | --- | --- |
