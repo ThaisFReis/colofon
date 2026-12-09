@@ -7,8 +7,10 @@ The plain-language version is on the heir screen of the app.
 
 1. **Your kit**, a file or a printed sheet the plan's creator gave you. It holds a secret that is yours alone.
 2. **The plan number**, written in the letter or will that names the plan.
-3. **A Stellar wallet** on your side, the same account whose address you gave the creator. The funds only
-   reach the account written in your kit; switching wallets afterwards makes the kit useless.
+3. **A Stellar account** whose address you gave the creator when the plan was made. The funds only reach the
+   account written in your kit; a different account afterwards makes the kit useless. The account must already
+   exist and accept the plan's asset (see "The receiving account"). You only need a wallet to *sign* if the fee-free
+   option is off.
 4. **A computer or phone with a browser.** No terminal, no installation.
 
 You never need to give anyone your recovery phrase. Nobody legitimate will ask for it.
@@ -19,7 +21,15 @@ You never need to give anyone your recovery phrase. Nobody legitimate will ask f
 | --- | --- | --- |
 | Wait for the plan to be released | Nobody; guardians confirm and the grace period runs | See the plan number on the public page |
 | Choose your kit (the file, or paste its text) | **You** | The heir screen of the app. The app builds the proof in your browser, in a few seconds, and checks it |
-| Review the amount and account, then sign | **You**, with your wallet | The heir screen. The wallet shows the fee first |
+| Review the amount and account, then finish | **You** | The heir screen. Press "Claim my share, no signing and no fee": the Colofon service sends it and pays the fee (it never sees your secret and can only pay the account in the proof). If that option is not offered, or you prefer it, sign with your wallet; the wallet shows the fee first |
+
+## The receiving account
+
+The claim never creates an account and never adds a trustline, so the account you gave the creator must exist and,
+for an asset other than XLM, already accept it. The screen tells you if it does not (an account that is also your
+connected wallet can be set up from there). Setting up that account is the one step the app does not do for you.
+A beginner can use any Stellar wallet app, created before the owner makes the plan; do not use an exchange deposit
+address unless the exchange states it supports Stellar smart-contract transfers and gives no memo requirement.
 
 ## Where the secret goes
 
