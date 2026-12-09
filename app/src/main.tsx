@@ -8,6 +8,7 @@ import { addTrustline, isSmartAccount, address, assetInfo, configScVal, connect,
 import { checkClaim, claimArgs, parseProof, type HeirProof } from './claim.ts';
 import { checkKitFits, readKit, type Kit } from './kit.ts';
 import { proveInBrowser, type Stage } from './prove.ts';
+import { sponsorAvailable, sponsoredClaim } from './sponsor.ts';
 import { FinalTransactionError, readPending, type PendingRecord } from './transactions.ts';
 import { AppError, detectLang, L, LANG_KEY, lang, locale, setLang, type Lang } from './i18n.ts';
 import { NoticeContact, ReportDeath } from './notices.tsx';
@@ -241,7 +242,7 @@ function App() {
         : view === 'encerrar' ? <ClosePlan key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} withdraw={() => navigate('cofre')}/>
         : view === 'confirmar' ? <><RoleGuide role="guardian" data={data}/><Guardian key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} designate={() => navigate('designar')}/></>
         : view === 'designar' ? <Estate key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction}/>
-        : view === 'parte' ? <><RoleGuide role="heir" data={data}/><ReportDeath planId={data.id}/><Heir key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} run={run} progress={setMessage}/></>
+        : view === 'parte' ? <><RoleGuide role="heir" data={data}/><ReportDeath planId={data.id}/><Heir key={data.id + wallet} data={data} wallet={wallet} disabled={disabled} action={planAction} run={run} progress={setMessage} sponsored={async hash => { setLastTx(hash); setMessage(L('Sua parte foi enviada e a transação foi confirmada na rede.', 'Your share was sent and the transaction was confirmed on the network.')); await refresh(data.id); }}/></>
         : <><Receive key={data.id} data={data} disabled={disabled || !wallet} action={planAction}/><ExecutorGuide data={data}/></>}
         {view === 'titular' && wallet && wallet === data.plan.owner && <NoticeContact planId={data.id} wallet={wallet} role="owner"/>}
         {view === 'confirmar' && wallet && data.plan.config.guardians.includes(wallet) && <NoticeContact planId={data.id} wallet={wallet} role="guardian"/>}
@@ -413,7 +414,7 @@ function Sweep({ data: s, disabled, action }: Omit<ScreenProps, 'wallet'>) {
     <button disabled={disabled || !!block} onClick={() => void action('sweep', [u64(s.id)], contracts.vault.contractId)}>{L('Enviar o restante ao espólio', 'Send the rest to the estate')}</button>
     {!block && <p>{L('Depois deste envio, nenhum herdeiro poderá mais receber a parte.', 'After this is sent, no heir will be able to claim their share.')}</p>}</>;
 }
-function Heir({ data: s, wallet, disabled, action, run, progress }: ScreenProps & { run: (f: () => Promise<void>) => Promise<void>; progress: (s: string) => void }) {
+function Heir({ data: s, wallet, disabled, action, run, progress, sponsored }: ScreenProps & { run: (f: () => Promise<void>) => Promise<void>; progress: (s: string) => void; sponsored?: (hash: string) => Promise<void> }) {
   const [recipient, setRecipient] = useState(wallet);
   const [proof, setProof] = useState<HeirProof | null>(null);
   const [problem, setProblem] = useState('');
@@ -421,8 +422,10 @@ function Heir({ data: s, wallet, disabled, action, run, progress }: ScreenProps 
   const [needsTrust, setNeedsTrust] = useState(false);
   const version = useRef(0);
   const pasted = useRef<HTMLTextAreaElement>(null);
+  const [sponsor, setSponsor] = useState(false);
   useEffect(() => () => { ++version.current; }, []);
   useEffect(() => setProblem(''), [lang()]);
+  useEffect(() => { let live = true; if (ready !== null) void sponsorAvailable().then(ok => { if (live) setSponsor(ok); }); return () => { live = false; }; }, [ready]);
   const [kind, root] = s.plan.config.destination;
   if (kind !== 'Heirs') return <section className="section"><p className="eyebrow">{L('Herdeiro', 'Heir')}</p><h2>{L('Este plano não tem partes privadas.', 'This plan has no private shares.')}</h2><p>{L('O valor segue para a conta do espólio ou do trust, que faz a divisão conforme o inventário.', 'The funds go to the estate or trust account, which divides them according to probate.')}</p></section>;
   if (paid(s)) return <section className="section"><p className="eyebrow">{L('Herdeiro', 'Heir')}</p><h2>{L('Não há mais partes a receber.', 'There are no more shares to claim.')}</h2><p>{s.vault.swept ? L('O restante já foi enviado ao espólio.', 'The rest has already been sent to the estate.') : L('Todo o valor deste plano já foi entregue.', 'Everything in this plan has already been delivered.')}</p></section>;
@@ -449,6 +452,14 @@ function Heir({ data: s, wallet, disabled, action, run, progress }: ScreenProps 
     setProof(built); setRecipient(to);
     await check(built, to);
   }
+  /** The keeper submits the claim and pays the fee: no wallet and no XLM needed. The proof binds the recipient. */
+  async function sponsoredAction() {
+    if (!proof) throw new AppError(L('Carregue o seu kit.', 'Load your kit.'));
+    progress(L('Enviando a sua reivindicação…', 'Sending your claim…'));
+    const sent = await sponsoredClaim(s.id, recipient, proof);
+    reset(); setProof(null);
+    await sponsored?.(sent.hash);
+  }
   async function kitFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; const input = e.target;
     if (!file) return;
@@ -465,7 +476,7 @@ function Heir({ data: s, wallet, disabled, action, run, progress }: ScreenProps 
     setReady(value); progress(L('Prova conferida. Revise o valor e a conta antes de assinar.', 'Proof checked. Review the amount and account before signing.'));
   }
   return <section className="section"><p className="eyebrow">{L('Herdeiro', 'Heir')}</p><h2>{L('A sua parte, só para a sua conta.', 'Your share, only to your account.')}</h2>
-    <p>{L('Para receber você precisa de duas coisas: o kit que o titular entregou (um arquivo ou uma folha só sua) e uma carteira Stellar para assinar. O app gera a sua prova aqui, no seu navegador, em alguns segundos (em aparelhos mais simples, até cerca de um minuto). O kit não sai do seu aparelho.', 'To claim you need two things: the kit the owner gave you (a file or a sheet that is yours alone) and a Stellar wallet to sign. The app builds your proof here, in your browser, in a few seconds (up to about a minute on simpler devices). The kit never leaves your device.')}</p>
+    <p>{L('Para receber você precisa do kit que o titular entregou (um arquivo ou uma folha só sua) e, para concluir, ou uma carteira Stellar para assinar, ou o envio sem taxa feito pelo próprio serviço do Colofon, quando estiver disponível. O app gera a sua prova aqui, no seu navegador, em alguns segundos (em aparelhos mais simples, até cerca de um minuto). O kit não sai do seu aparelho.', 'To claim you need the kit the owner gave you (a file or a sheet that is yours alone) and, to finish, either a Stellar wallet to sign or the fee-free sending done by the Colofon service itself, when it is available. The app builds your proof here, in your browser, in a few seconds (up to about a minute on simpler devices). The kit never leaves your device.')}</p>
     {!open && <p className="notice">{L('O recebimento só abre depois que o plano é liberado.', 'Claims only open after the plan is executed.')}</p>}
     <label htmlFor="heir-kit">{L('Seu kit', 'Your kit')}</label><input id="heir-kit" type="file" accept=".txt,.json,text/plain,application/json" disabled={disabled || !open} onChange={e => void kitFile(e)}/>
     <details><summary>{L('Prefere colar o texto do kit?', 'Prefer to paste the kit text?')}</summary><textarea id="heir-kit-text" ref={pasted} rows={6} autoComplete="off" spellCheck={false} disabled={disabled || !open} aria-label={L('Texto do kit', 'Kit text')}/><button type="button" className="secondary" disabled={disabled || !open} onClick={() => void run(() => buildProof(pasted.current?.value || '', () => { if (pasted.current) pasted.current.value = ''; }))}>{L('Gerar minha prova', 'Build my proof')}</button></details>
@@ -477,7 +488,7 @@ function Heir({ data: s, wallet, disabled, action, run, progress }: ScreenProps 
     <p>{L('Qualquer carteira pode assinar e pagar a taxa. O valor só vai para a conta acima.', 'Any wallet can sign and pay the fee. The funds only go to the account above.')}</p>
     {needsTrust && <div className="notice"><p>{L('Esta conta ainda não aceita', 'This account does not accept')} {s.asset.symbol}{L('.', ' yet.')}{s.asset.classic && <> {L('Emissor:', 'Issuer:')} <span className="identifier">{s.asset.classic.issuer}</span></>}</p>{recipient === wallet && s.asset.classic && !isSmartAccount(wallet) ? <button type="button" disabled={disabled} onClick={() => void run(async () => { await addTrustline(wallet, s.asset.classic!.code, s.asset.classic!.issuer, progress); setNeedsTrust(false); progress(L('Recebimento autorizado. Confira a prova novamente.', 'Trustline created. Check the proof again.')); })}>{L('Autorizar o recebimento (trustline)', 'Allow receiving (trustline)')}</button> : <p>{L('O responsável pela conta precisa autorizar o recebimento do ativo (trustline) antes.', 'The account holder needs to create the trustline first.')}</p>}</div>}
     {ready === null ? <><button disabled={disabled || !open || !proof || !recipient} onClick={() => void run(check)}>{L('Conferir prova', 'Check proof')}</button><Why text={!open ? L('O recebimento só abre depois que o plano é liberado.', 'Claims only open after the plan is released.') : !proof ? L('Escolha o seu kit para o app gerar a prova.', 'Choose your kit so the app can build the proof.') : !recipient ? L('Informe a conta que vai receber.', 'Enter the account that will receive.') : ''}/></>
-      : <div className="review"><p>{L('Você vai receber', 'You will receive')} <strong>{money(ready, s.asset.decimals)} {s.asset.symbol}</strong> {L('na conta', 'in account')} <span className="identifier">{recipient}</span>.</p><p>{L('Na rede pública ficam visíveis esta conta, a parte e o valor. Os outros herdeiros continuam ocultos.', 'This account, the share and the amount become visible on the public network. The other heirs stay hidden.')}</p><button disabled={disabled || !wallet || !open} onClick={() => void action('claim_zk', claimArgs(recipient, proof!), contracts.vault.contractId)}>{wallet ? L('Receber minha parte', 'Claim my share') : L('Conecte a carteira para assinar', 'Connect a wallet to sign')}</button></div>}
+      : <div className="review"><p>{L('Você vai receber', 'You will receive')} <strong>{money(ready, s.asset.decimals)} {s.asset.symbol}</strong> {L('na conta', 'in account')} <span className="identifier">{recipient}</span>.</p><p>{L('Na rede pública ficam visíveis esta conta, a parte e o valor. Os outros herdeiros continuam ocultos.', 'This account, the share and the amount become visible on the public network. The other heirs stay hidden.')}</p>{sponsor && <><button disabled={disabled || !open} onClick={() => void run(sponsoredAction)}>{L('Receber minha parte, sem assinar e sem taxa', 'Claim my share, no signing and no fee')}</button><p>{L('O serviço do Colofon envia por você e paga a taxa. Ele não vê o seu segredo e só consegue pagar a conta acima. Se preferir, assine com a sua carteira.', 'The Colofon service sends it for you and pays the fee. It never sees your secret and can only pay the account above. If you prefer, sign with your wallet.')}</p></>}<button className={sponsor ? 'secondary' : undefined} disabled={disabled || !wallet || !open} onClick={() => void action('claim_zk', claimArgs(recipient, proof!), contracts.vault.contractId)}>{wallet ? (sponsor ? L('Prefiro assinar com a minha carteira', 'I prefer to sign with my wallet') : L('Receber minha parte', 'Claim my share')) : sponsor ? L('Ou conecte uma carteira para assinar', 'Or connect a wallet to sign') : L('Conecte a carteira para assinar', 'Connect a wallet to sign')}</button></div>}
   </section>;
 }
 function Create({ wallet, disabled, run, call, progress, complete }: { wallet: string; disabled: boolean; run: (f: () => Promise<void>) => Promise<void>; call: (c: string, m: string, a: Parameters<typeof invoke>[3]) => ReturnType<typeof invoke>; progress: (s: string) => void; complete: (id: string) => Promise<void> }) {
