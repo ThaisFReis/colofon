@@ -1,0 +1,15 @@
+BASELINE test result: ok. 29 passed; 0 failed
+unfreeze_plan | Compliance authorization | privileged_operations_require_the_assigned_role | Caught
+freeze_note | Compliance authorization | privileged_operations_require_the_assigned_role | Caught
+set_compliance | Compliance authorization | privileged_operations_require_the_assigned_role | Caught
+unpause | Compliance authorization | privileged_operations_require_the_assigned_role | Caught
+upgrade | Admin authorization | privileged_operations_require_the_assigned_role | Caught
+verify_exit | Canonical nullifier check | exit_and_clawback_reject_non_canonical_nullifiers | Caught
+spend | Denomination spend limit | exhausted_denomination_rejects_an_otherwise_valid_note | Caught
+freeze_plan | Compliance authorization | admin_is_not_compliance | Caught
+pause | Compliance authorization | admin_is_not_compliance | Caught
+check_nullifier | Canonical withdrawal nullifier check | non_canonical_nullifier_cannot_double_spend | Caught
+withdraw | Note-root history check | old_root_in_history_is_accepted_and_unknown_root_is_not | Caught
+withdraw | Withdrawal proof verification | invalid_proof_is_rejected | Caught
+12/12 caught
+exit=0
