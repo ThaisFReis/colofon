@@ -809,3 +809,80 @@ fn spends_never_exceed_notes_per_denomination() {
     assert_eq!((n, spent), (2, 2));
     assert_eq!(s.pool_balance(), 3 * D10);
 }
+
+#[test]
+fn privileged_operations_require_the_assigned_role() {
+    use soroban_sdk::{
+        testutils::{MockAuth, MockAuthInvoke},
+        IntoVal,
+    };
+
+    let s = setup();
+    let admin = s.pool.admin();
+    let order = order(&s.env);
+    let plan_id = 1u64;
+    let nullifier = U256::from_u32(&s.env, 1);
+    let next = Address::generate(&s.env);
+    let wasm = s
+        .env
+        .deployer()
+        .upload_contract_wasm(note_verifier_wasm::WASM);
+    s.pool.freeze_plan(&plan_id, &order);
+    s.pool.pause(&order);
+
+    macro_rules! denied {
+        ($method:ident, $name:literal, $signer:expr, $($arg:expr),+) => {{
+            s.env.set_auths(&[]);
+            assert!(s.pool.$method($(&$arg),+).is_err(), "{} without authorization", $name);
+            let args = ($($arg.clone(),)+).into_val(&s.env);
+            let auth = MockAuthInvoke {
+                contract: &s.pool.address, fn_name: $name, args, sub_invokes: &[],
+            };
+            let entries = [MockAuth { address: &$signer, invoke: &auth }];
+            let client = s.pool.mock_auths(&entries);
+            assert!(client.$method($(&$arg),+).is_err(), "{} with the other role", $name);
+        }};
+    }
+
+    denied!(try_unfreeze_plan, "unfreeze_plan", admin, plan_id, order);
+    denied!(try_freeze_note, "freeze_note", admin, nullifier, order);
+    denied!(try_set_compliance, "set_compliance", admin, next);
+    denied!(try_unpause, "unpause", admin, order);
+    denied!(try_upgrade, "upgrade", s.compliance, wasm);
+}
+
+#[test]
+fn exit_and_clawback_reject_non_canonical_nullifiers() {
+    let s = setup();
+    let e = exit_of(&s.env, fixture!("e_d10"));
+    let alias = E {
+        nullifier: e.nullifier.add(&fr_modulus(&s.env)),
+        ..e.clone()
+    };
+    assert_eq!(s.exit(&alias), Err(Some(PoolError::NonCanonicalNullifier)));
+    s.pool.freeze_plan(&e.plan_id, &order(&s.env));
+    s.env
+        .ledger()
+        .set_timestamp(s.env.ledger().timestamp() + DELAY);
+    assert_eq!(
+        s.clawback(&alias),
+        Err(Some(PoolError::NonCanonicalNullifier))
+    );
+    assert_eq!(s.clawback(&e), Ok(()));
+}
+
+#[test]
+fn exhausted_denomination_rejects_an_otherwise_valid_note() {
+    let s = setup();
+    s.release_1_and_2();
+    // Reach the counter guard independently of the proof and replay guards.
+    s.env.as_contract(&s.pool.address, || {
+        let mut tree = Pool::tree(&s.env, D100);
+        tree.spent = tree.next_index;
+        Pool::save_tree(&s.env, D100, &tree);
+    });
+    let balance = s.pool_balance();
+    let w = withdrawal(&s.env, fixture!("w_a100"), R1);
+    assert_eq!(s.withdraw(&w), Err(Some(PoolError::PoolInvariant)));
+    assert_eq!(s.pool_balance(), balance);
+}
