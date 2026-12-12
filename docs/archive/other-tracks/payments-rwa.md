@@ -1,5 +1,9 @@
 # Payments & Real-World Assets — stablecoin inheritance that works with probate in Brazil
 
+> **Archived. Not part of the Zero-Knowledge & Privacy submission.** Colofon is submitted to that track only
+> ([`zk-privacy.md`](../../bounties/zk-privacy.md)). This page is kept as written for reference; its `<VIDEO_URL>`
+> placeholders are intentionally left unresolved because no video exists for this track.
+
 **Bounty:** Caatinga Bounties · Payments & Real-World Assets (200 USDC)
 **Repository:** [github.com/ThaisFReis/colofon](https://github.com/ThaisFReis/colofon) · **Video:** `<VIDEO_URL>`
 
@@ -31,9 +35,9 @@ promise "inheritance without lawyers".
 | --- | --- |
 | At least one Stellar asset integrated with a Soroban contract | Test asset **TUSDC** (classic asset issued by `heranca-emissor`) used through its Stellar Asset Contract [`CCXRUYQF…QUSJ73`](https://stellar.expert/explorer/testnet/contract/CCXRUYQF4IL4UUKYSGI5AGSEEALQACUMGLXYI2BVV3HTPWX7EJQUSJ73); the Vault moves it with `token.transfer`. The flags of Circle's real USDC on Stellar were checked on mainnet (`auth_revocable = true`, `auth_clawback_enabled = false`) and drive the risk analysis |
 | End-to-end financial transaction on testnet | **Heir plan (plan 1):** deposit 1,000 TUSDC [`392f9376…`](https://stellar.expert/explorer/testnet/tx/392f937693f7fa503243bae8d5027f8023f7b984cb7b9962601ae4ed81349ab1) → release by the Trigger [`1d38f5b9…`](https://stellar.expert/explorer/testnet/tx/1d38f5b90b9bcdb30441ca4ae41f6aef3137ac795b010a71e89c1533351d25bc) → heir 1 receives 600 [`230cd067…`](https://stellar.expert/explorer/testnet/tx/230cd0673dcda130383cc68f856df837bb952479eed3ad794637ba0820a053d2) → heir 2 receives 400 [`d99e7d36…`](https://stellar.expert/explorer/testnet/tx/d99e7d363d8e99f1168717785f876f4bb7c07b2dfc8ff741590e6cdc1c2cd943). **Designated estate (plan 2):** deposit [`86b29b14…`](https://stellar.expert/explorer/testnet/tx/86b29b14e87964de58af2c0959f9e6ad4420406e66d0dbb15b2016e3da71991a) → release [`64b5434f…`](https://stellar.expert/explorer/testnet/tx/64b5434f378bac271fc64ab5860f9e4dd4ecdb43afd3dc9cd362e9639dfc1bc5) → guardians propose [`1bada671…`](https://stellar.expert/explorer/testnet/tx/1bada67173a9c09b2292a4e963483c4ad1e44a6289fd1f75da382fb4ea55515e) and approve [`29ac95bf…`](https://stellar.expert/explorer/testnet/tx/29ac95bfef4f55fa329fc040dca835aa3779e4cbcada7c6023eb4f2f3ba959cc) the estate account → 100 TUSDC paid to it [`4c6c0e5f…`](https://stellar.expert/explorer/testnet/tx/4c6c0e5f3dbc9422cae0ee8bf0679ccd671f54d1e46af5546277e2839ce1e8c6). **Unclaimed shares (plan 4):** the keeper sweeps 100 TUSDC to the estate account [`29e6edec…`](https://stellar.expert/explorer/testnet/tx/29e6edec374630e13bf4b6bd30bf7cac4c6b984b136aa6d8d037cc24d2fb6d66) |
-| Off-ramp for the estate (extra) | The estate account withdraws through Stellar's test anchor (SEP-10 + SEP-24): 14 testnet XLM, status `completed`, payment [`5d4972bb…`](https://stellar.expert/explorer/testnet/tx/5d4972bb9a487f20982e991d51948c17d7231e5950a0294e308a931854c61d28) ([log](../evidence/anchor-withdraw.txt)). It is a script outside the app, with XLM rather than TUSDC (the anchor does not know our test asset), and the fiat leg is simulated |
+| Off-ramp for the estate (extra) | The estate account withdraws through Stellar's test anchor (SEP-10 + SEP-24): 14 testnet XLM, status `completed`, payment [`5d4972bb…`](https://stellar.expert/explorer/testnet/tx/5d4972bb9a487f20982e991d51948c17d7231e5950a0294e308a931854c61d28) ([log](../../evidence/anchor-withdraw.txt)). It is a script outside the app, with XLM rather than TUSDC (the anchor does not know our test asset), and the fiat leg is simulated |
 | Failed payments and partial states handled | See table below |
-| Transaction costs with `ctg estimate` | [`docs/costs.md`](../costs.md): `ctg estimate deploy` for each contract (0.029 XLM total), `ctg estimate verify` (14.6% of the instruction limit) and **fees actually charged** for every lifecycle call, read from Horizon (`scripts/costs-from-horizon.py`): ≈ 0.87 XLM per plan in total |
+| Transaction costs with `ctg estimate` | [`docs/costs.md`](../../costs.md): `ctg estimate deploy` for each contract (0.029 XLM total), `ctg estimate verify` (14.6% of the instruction limit) and **fees actually charged** for every lifecycle call, read from Horizon (`scripts/costs-from-horizon.py`): ≈ 0.87 XLM per plan in total |
 | Caatinga for deployment and operations | `ctg deploy`/`wire`/`upgrade`/`status`/`smoke`/`generate`; every call in the scripts goes through `ctg invoke`/`ctg read` with IDs from `caatinga.artifacts.json` |
 | No real funds | Testnet only; TUSDC is our own test asset |
 
@@ -52,12 +56,12 @@ promise "inheritance without lawyers".
 | A guardian swaps the proposed account | The other guardian's approval names the account, so it fails with `ProposalMismatch` (#312) | `approval_does_not_carry_over_to_a_swapped_proposal` |
 | Heir never claims | After the window anyone calls `sweep`; later claims get `ClaimWindowClosed` (#117) | testnet (plan 4); `claim_zk_after_sweep_is_rejected` |
 | Payouts would exceed the deposit | Capped: `paid` never exceeds `frozen` (`SharesExceeded`) | contract invariant |
-| Issuer freezes the Vault (USDC is `auth_revocable`) | Claims revert until the issuer unfreezes; no loss (no clawback) | [`docs/zk-threat-model.md`](../zk-threat-model.md) T21–T23 |
-| RPC down during the process | The keeper retries with backoff and resumes | [`keeper/README.md`](../../keeper/README.md) |
+| Issuer freezes the Vault (USDC is `auth_revocable`) | Claims revert until the issuer unfreezes; no loss (no clawback) | [`docs/zk-threat-model.md`](../../zk-threat-model.md) T21–T23 |
+| RPC down during the process | The keeper retries with backoff and resumes | [`keeper/README.md`](../../../keeper/README.md) |
 
 ## Compliance and risk assumptions
 
-[`docs/compliance.md`](../compliance.md) — research with sources, not legal advice:
+[`docs/compliance.md`](../../compliance.md) — research with sources, not legal advice:
 
 - **Brazil:** probate is still required (saisine, art. 1.784 CC; forced heirship of 50%); the plan is
   a **unilateral, revocable** act to stay clear of art. 426 CC (no contracts over a living person's
