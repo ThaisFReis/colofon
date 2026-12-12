@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "setup": "bash scripts/setup-test-circuits.sh",
     "zk:build": "ctg zk build heir_membership",
     "zk:prove": "ctg zk prove heir_membership",
     "build": "ctg build verifier && ctg build registry && ctg build vault && ctg build trigger",

@@ -1,8 +1,23 @@
 # Compliance and risk assumptions
 
-Version of 04/12/2026, for testnet. This document summarizes legal research with sources; **it is not
+Updated 2026-12-10 for the testnet prototype. This document summarizes legal research with sources; **it is not
 a legal opinion**. The points in the section "Only a lawyer can settle" need legal advice in Brazil and the US
 before any use with real money.
+
+## Who holds the keys
+
+| Role in the testnet demo | Control and visibility |
+| --- | --- |
+| Plan owner and upgrade admin | The owner account (`heranca-titular`) also controls the contract upgrade key. An upgrade can change the rules governing funds. |
+| Pool compliance | The three signing identities are `heranca-compliance`, `heranca-compliance-2` and `heranca-compliance-3`. Two signatures authorize a court-order operation. These are local demo key aliases. The run does not establish independent human custody. |
+| Keeper | The project team operates the demo keeper. Anyone can run one. When relaying a pool withdrawal, its operator sees the client IP, denomination, destination and submission time. If email notices are enabled, the operator also holds the configured contacts. |
+
+The public `order_hash` commits to the order document off-chain. In the demo the script hashes the text
+`court order, demo <timestamp>`. A matching hash establishes which bytes were referenced. The contract does
+not authenticate a court or determine the legal validity of the order.
+
+Sources: [demo script](../scripts/demo-pool.sh), [recorded testnet accounts and transactions](evidence/pool-testnet-20261209-200241.txt)
+and [pool visibility by role](zk-threat-model.md#who-sees-what-pool).
 
 ## Product assumptions
 
@@ -51,7 +66,7 @@ Consequences:
 The shielded pool (`contracts/pool`, private amounts) has a `compliance` role so that a court order can be
 obeyed: a freeze during a contested inventory (partilha contestada), an attachment (penhora), or an order to pay
 into a court account (conta judicial). The v1 Vault has no such role; adding one would change a deployed interface,
-so it stays on the roadmap, and plans that may need it should use the pool.
+so it stays on the roadmap. The pool is experimental and its court-order workflow still needs legal and operational validation.
 
 | Element | How it works |
 | --- | --- |
@@ -88,9 +103,9 @@ it. While this role exists, the pool is not "non-custodial" in the strict sense.
 
 | Topic | Status |
 | --- | --- |
-| ITCMD (state inheritance and gift tax) | Progressive rates required by EC 132/2023; 8% cap under Senate Resolution 9/1992; LC 227/2026 sets general rules without fixing rates. States are still adapting their laws. Jurisdiction may belong to the state where the probate inventory runs, not only the state of domicile. **The report gives an estimate with caveats, never a final amount** |
+| ITCMD (state inheritance and gift tax) | For inheritance of movable or intangible assets, LC 227/2026 generally points to the deceased’s domicile in Brazil, regardless of asset location. Cross-border cases require the applicable statutory rule. Confirm state law, effective dates, valuation and any deductions for the actual estate. The report provides an estimate. [LC 227/2026, arts. 148, 152–153 and 159](https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp227.htm) |
 | Income tax (IR) on transfer | Art. 23 of Law 9.532/1997 allows market value or the value declared in the tax return. The STJ (2nd Panel, Oct/2025) ruled out individual income tax (IRPF) on transfer at historical cost, in a case involving fund shares; applying it to crypto is an analogy |
-| DeCripto (IN RFB 2.291/2025) | Monthly reporting since 01/07/2026 by exchanges, including foreign ones operating in Brazil. It does not bind the vault owner; the owner still declares it in their income tax return |
+| DeCripto (IN RFB 2.291/2025) | Reporting can also apply to individuals or entities operating without a Brazilian exchange when monthly operations exceed BRL 35,000. Confirm whether a given operation is reportable, who must report it and what separate income-tax declarations apply. [Ministry of Finance guidance](https://www.gov.br/fazenda/pt-br/assuntos/noticias/2025/novembro/receita-federal-atualiza-regulamentacao-de-criptoativos-para-adapta-la-ao-padrao-internacional) |
 
 ### Virtual asset service provider (Central Bank)
 
@@ -103,8 +118,10 @@ it. While this role exists, the pool is not "non-custodial" in the strict sense.
 - Resolutions 519, 520 and 521 have been in force since 02/02/2026. The 270-day deadline for those already
   operating to apply for authorization ended around 30/10/2026. A new project has no transition period, and the
   provider must have its headquarters and management in Brazil.
-- In September 2026 the BCB proposed reporting to Coaf transfers of US$ 10 thousand or more to and from
-  self-custodied wallets (Voto BCB 107/2026).
+- Resolution BCB 591/2026 added reporting to Coaf for virtual asset transfers to or from self-custodied
+  wallets at or above the equivalent of USD 10,000 by institutions within the Circular’s scope.
+  Applicability to any proposed Colofon operator or payout depends on the regulated parties and the flow.
+  [Consolidated Circular 3,978, art. 49(V)](https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50905/Circ_3978_v6_L.pdf#page=19)
 
 **Reading:** with assumption 5 and **without** the admin exception in assumption 4, the argument that the project
 falls outside the rule would be defensible, but no BCB statement confirms it. With a single admin that can
@@ -130,10 +147,9 @@ Off-chain:
   (a printed kit is **not** encrypted);
 - `plan.json`, which holds every heir secret, is a local file with owner-only permissions, not encrypted;
 - **e-mail notices are optional, and then whoever runs the keeper holds the contacts in a plain file.**
-  That operator processes personal data: it needs a legal basis, consent from the guardians and a way
-  to delete it.
-
-Record the legal basis and processing before mainnet.
+  The notice service processes personal data. Before a pilot or mainnet, identify the controller and any processors,
+  select and document a lawful basis per purpose, and define retention, deletion, access and security controls.
+  Consent is one possible basis under article 7. Confirm the basis for the actual notice workflow. [LGPD](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm)
 
 ## United States
 
@@ -177,16 +193,43 @@ mainnet: one Vault per plan or per owner. Details in `docs/zk-threat-model.md` (
 
 ## Only a lawyer can settle
 
-**Brazil**
-- Whether the team, with no power over funds and no fee, "performs on behalf of third parties" (Res. 520, art. 4); formal inquiry to the BCB.
-- Scope of CC art. 426 over a unilateral and revocable on-chain plan.
-- How to tie direct distribution to a public will.
-- Jurisdiction and tax base of the ITCMD for crypto and assets abroad.
-- Whether any element of the product is a security (CVM).
-- Whether holding the `compliance` role (freeze and clawback on court order) makes the operator a custodian or a
-  virtual asset service provider, and which orders it must or may obey without a direct court summons.
+### Brazilian review against the lawyer agenda
 
-**US**
+The December 2026 analysis supplied to the project covers the legal agenda as desk research. The table
+records its findings and their application to the current design. The final column identifies decisions
+that still need validation before a pilot or mainnet. The agenda item IDs are preserved.
+
+| Item | What the analysis answers | What still needs validation |
+| --- | --- | --- |
+| 1.1 · Succession pact | A unilateral, revocable Mode 1 plan has a plausible argument under Civil Code art. 426. Testamentary form is a separate question. | Confirm whether that characterization holds for the actual agreement and whether the heir’s early public-key contribution in experimental Mode 2 changes it. |
+| 1.2 · Public will | A formal succession instrument should govern eligibility and shares. The analysis proposes referencing the contract and plan ID as technical access information and keeping secrets out of the will. | Obtain a clause reviewed by a succession lawyer and tested with a notary. Confirm when a will, formal partition or court-approved agreement permits direct payment. |
+| 1.3 · Forced heirship | The plan tree covers only its own balance. Assessing the reserved share requires the wider estate, liabilities and prior gifts subject to collation. | Agree on how the estate inventories and reconciles the assets before direct distributions. |
+| 1.4 · Guardians and proof of death | Guardian votes release the protocol on-chain. A document hash can link the record to a copy supplied off-chain. | Define who verifies the death certificate and the connection to the owner before release. Confirm the legal and evidentiary effect of the proposed process. |
+| 1.5 · Incapacity | Inactivity alone cannot distinguish death from incapacity. The prototype has no dedicated curator role in Mode 1. | Confirm the curator’s powers and any required judicial authorization. Design and validate a way to prevent premature release and preserve access to the owner’s funds. |
+| 1.6 · Executor documentation | The current hash commits to a document, with the Brazilian instrument used as an example. The STJ digital-estate incident concerns identification of digital assets. [REsp 2.124.424/SP](https://scon.stj.jus.br/SCON/pesquisar.jsp?O=JT&b=ACOR&livre=2124424) | Agree on sufficient proof of appointment and authority over the destination account for judicial and extrajudicial probate, and how to authenticate it. |
+| 2.1 · Probate disclosure | Public ledger privacy and disclosure to the estate, court and tax authorities are distinct. Omission from probate can create succession and tax exposure. | Set the minimum inventory data, recipients and handover process. Validate disclosure and filing duties for the case. |
+| 2.2 · Sealed list | A sealed handover is a candidate for controlled access to the experimental pool’s note secrets. Loss of access or collusion affects recovery and abuse risk. | Validate who can hold and release the material, including estates without a will. Review key recovery, separation of duties and encryption of local files. |
+| 2.3 · LGPD | A hash can remain personal data when it can be linked to someone. The notice service processes guardian contact details. [LGPD](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm) | Determine the actual processing roles and lawful basis, and test access controls, retention and deletion for off-chain data. Assess remaining linkage on the public chain. |
+| 2.4 · Printed kits | Exposure can disclose private information even when the payout proof binds the destination or the pool kit lacks the spending key. | Review the warning and delivery procedure with counsel and a notary, including liability and the handling of any exposed kit. |
+| 3.1 · Acting for third parties | Unilateral upgrade authority and relayer operations are relevant when assessing control and services provided to others. [Resolution BCB 520](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=520&tipo=resolu%C3%A7%C3%A3o+bcb) | Identify the proposed operating entity and its actual powers, assess authorization with regulatory counsel and decide whether and when to consult the BCB. |
+| 3.2 · Compliance keys and custody | The pool’s pause, freeze and clawback powers add control. They matter even when the intended use is judicial. | Assess custody and authorization for each mode, operator and signer under the proposed governance. |
+| 3.3 · Court orders | The hash attests to a document’s bytes when compared with a copy. Delivery, authenticity and authority must be assessed off-chain. | Confirm formal service, applicable deadlines, scope of each order, review and challenge procedures, signer authority and the records to retain. |
+| 3.4 · Open pool and AML | The analysis identifies a provenance risk in open deposits. Binding deposits to a plan would address part of that risk. [Pool threat model](zk-threat-model.md) | Determine who falls within AML and reporting rules. Establish whether the proposed controls cover identification, transaction monitoring and provenance before enabling the experimental pool for real assets. |
+| 3.5 · Self-custody reporting | The earlier proposal became an amendment to Circular 3,978 through Resolution BCB 591/2026. The rule applies to covered institutions and qualifying transfers. [Art. 49(V)](https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50905/Circ_3978_v6_L.pdf#page=19) | Determine the responsible institution, whether a particular heir payment or later intermediary transfer qualifies, and how it is valued and reported. |
+| 3.6 · Securities | The analysis sees limited securities risk for the described inheritance workflow without pooled investment returns, a project token or a fee on balances. [CVM Guidance 40](https://conteudo.cvm.gov.br/legislacao/pareceres-orientacao/pare040.html) | Review the actual commercial model and supported assets. Reassess if fees, token rights, returns or the marketing change. |
+| 4.1 · ITCMD | LC 227/2026 sets general domicile and market-value rules. The analysis found no single official crypto price feed for the product to apply. [LC 227/2026](https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp227.htm) | Obtain state-specific advice on applicable law and effective dates, valuation date and evidence, deductions and the actual filing. |
+| 4.2 · Assets abroad | For a deceased person domiciled in Brazil, the general Brazilian rule for movable assets applies regardless of asset location. US estate-tax situs is a separate analysis. [LC 227/2026, art. 159](https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp227.htm) | Confirm each cross-border case with Brazilian and US advisers, including USDC’s issuer and legal characterization, situs, and filing duties. |
+
+### Product and field research
+
+The analysis provides examples for interviews, including probate discovery and possible evidence for court
+orders. It contains no user or market evidence on demand for inheritance access versus privacy, current
+firm practices, willingness to offer the product to clients, willingness to pay, or what a court would
+accept for this protocol. Validate the first four with practitioners and the last with counsel and court
+practice. Preserve the public testnet demo as a technical example in those discussions.
+
+### United States
+
 - Whether USDC is debt (§2104(c)) or currency/stored value for situs purposes.
 - Whether the protocol is a "custodian" or an "online tool" under the law of the state of domicile.
 - What the executor must present (letters testamentary) and how the estate account recognizes that authority.

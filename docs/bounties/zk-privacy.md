@@ -3,6 +3,15 @@
 **Bounty:** Caatinga Bounties · Zero-Knowledge & Privacy (350 USDC)
 **Repository:** [github.com/ThaisFReis/colofon](https://github.com/ThaisFReis/colofon) · **Video:** `<VIDEO_URL>`
 
+## Verify in 60 s
+
+Open each Horizon record and compare its `successful` field. The linked run logs decode the contract errors.
+
+| Testnet operation | Tampered proof (false) | Valid proof (true) |
+| --- | --- | --- |
+| Vault claim | [`57a9742c…`](https://horizon-testnet.stellar.org/transactions/57a9742c931521e25e320d953f3b435bc0090c2536b56cab0c7cb07fb778d22d) • [#110 InvalidProof](../evidence/zk-onchain-verdicts-20261209.txt) | [`46bd5f7a…`](https://horizon-testnet.stellar.org/transactions/46bd5f7a9647faeb963cae27aeb0551b10b3c6328b0a98d645c7cfc1931cbc72) |
+| Experimental pool withdrawal | [`785e9be9…`](https://horizon-testnet.stellar.org/transactions/785e9be906346fa9b248f88eefdb4485ec104f3042fd954e1a5b55b7999cbae7) • [#414 InvalidProof](../evidence/pool-testnet-20261209-200241.txt) | [`03e17878…`](https://horizon-testnet.stellar.org/transactions/03e178784c2a6c3adfbe74c23571afd3a4c97dd4b5954d04583e03b8efb8fca4) |
+
 ## The problem
 
 When someone who self-custodies crypto dies, the key dies with them. On-chain wills fix access but
@@ -19,13 +28,23 @@ The heir's payout address is **inside the leaf**: a leaked secret (e.g. written 
 becomes a public probate record) is not enough to get paid — only the address the owner registered
 for that heir can receive.
 
-**Second mode: private amounts (shielded pool).** v1 still shows the deposit, the plan's balance and every payout.
-The pool hides those too: guardians do not see the value, and an heir does not see how much the others got. The owner
+**Experimental private-amounts mode (shielded pool).** The main product is the private heir claim described above.
+Its deposit, balance and payouts are public. The pool omits the plan ID from a withdrawal, but funding accounts,
+denominations, payees and timing remain visible. The demo used one depositor and does not demonstrate anonymity. The owner
 deposits fixed-denomination notes into a pool shared by all plans; each heir withdraws a note with a proof that names
 neither the note nor the plan, to a payee chosen at withdrawal time, using a spend key that only the heir holds. Two
 more original circuits, a pool contract with on-chain Poseidon Merkle trees, and a court-order role (freeze and
 delayed clawback) so that a contested inheritance can still be blocked by a judge. See
-[below](#second-mode-private-amounts-shielded-pool).
+[below](#experimental-mode-private-amounts-shielded-pool).
+
+## Related work
+
+| Project | Documented scope | Corresponding Colofon workflow |
+| --- | --- | --- |
+| [Nethermind, Stellar Private Payments](https://nethermindeth.github.io/stellar-private-payments/docs/introduction.html) | A shielded payment pool supports transfers with association-set proofs. | The heir proves entitlement to a share after the plan is released. |
+| [OpenZeppelin, Confidential Token](https://docs.openzeppelin.com/stellar-contracts/tokens/confidential/confidential) | A SEP-41 wrapper hides transfer amounts and balances while addresses remain visible. | The owner commits to the heir list. In the main mode, the balance and claimed share are public. |
+| [Remi](https://remi.ae/blog/remi-awarded-a-stellar-community-fund-grant-to-build-confidential-on-chain-settlement) | Remi describes confidential settlement for regulated remittance institutions. | The keeper sponsors an inheritance claim payable to the address committed by the owner. |
+| [Legacy Suite, Crypto & NFT Will](https://www.legacysuite.com/crypto) | Testnet vaults allocate tokens and NFTs to beneficiaries by percentage on Sepolia and Polygon Amoy. | On Stellar, a guardian quorum confirms death and each heir proves their allocation against a Merkle root. |
 
 ## Circuit (original, not the template)
 
@@ -58,13 +77,13 @@ reads the root from the Registry, takes `plan_id` from the call and computes
 | Verifier deployed to testnet with Caatinga | `ctg deploy` → verifier [`CDPWXTHI…743O`](https://stellar.expert/explorer/testnet/contract/CDPWXTHIWDVX54EKMDI6HA3Y3GDAQ3YCPR4RR4SZUSBG5HQ4FU7P743O), embedded VK, upgraded in place with `ctg upgrade verifier` |
 | **Valid proof accepted on-chain** | [`46bd5f7a…`](https://stellar.expert/explorer/testnet/tx/46bd5f7a9647faeb963cae27aeb0551b10b3c6328b0a98d645c7cfc1931cbc72) — `vault.claim_zk` → `verify_proof_embedded` → `true` → 60% paid (plan 5); also [`230cd067…`](https://stellar.expert/explorer/testnet/tx/230cd0673dcda130383cc68f856df837bb952479eed3ad794637ba0820a053d2) and [`d99e7d36…`](https://stellar.expert/explorer/testnet/tx/d99e7d363d8e99f1168717785f876f4bb7c07b2dfc8ff741590e6cdc1c2cd943) (plan 1, 60% + 40%) |
 | **Invalid proof rejected on-chain** | [`57a9742c…`](https://stellar.expert/explorer/testnet/tx/57a9742c931521e25e320d953f3b435bc0090c2536b56cab0c7cb07fb778d22d) — **failed in ledger 6065502**: diagnostic events show `verify_proof_embedded` → `false` → `Error(Contract, #110)` InvalidProof. Sent with `keeper/tools/onchain-claim.mjs` (simulates with the valid proof for footprint/resources, submits the tampered one, because `stellar contract invoke` won't submit a transaction whose simulation fails). Also via `ctg zk invoke` with a tampered `public.json` → `CAATINGA_ZK_VERIFICATION_FAILED` | Record: `docs/evidence/zk-onchain-verdicts-20261209.txt`.
-| Threat model | [`docs/zk-threat-model.md`](../zk-threat-model.md): what the proof guarantees and doesn't, trust assumptions, 27 threats with mitigation and evidence, residual privacy leaks |
+| Threat model | [`docs/zk-threat-model.md`](../zk-threat-model.md): what the proof guarantees and doesn't, trust assumptions, 47 threats (T1–T32 and P1–P15) with mitigation and evidence, residual privacy leaks |
 | Automated invalid-proof test | `scripts/test-circuit.sh` (8 cases: leaked secret with attacker address, other heir's address, tampered root/bps/nullifier/recipient — witness does not exist); `contracts/vault` tests with real proofs: swapped recipient, inflated share, forged nullifier, **non-canonical nullifier (`n + r`)**, other plan, other heir's proof, replay |
 | Reproducible deployment | [`README.md`](../../README.md#deploy-limpo-testnet) and `scripts/e2e-zk.sh` |
 | Friction log | [`docs/friction-log.md`](../friction-log.md) |
-| Private amounts (second mode) | Two more original circuits, `contracts/pool` (26 tests with real proofs), on-chain invalid proof `785e9be9…` (#414); [section below](#second-mode-private-amounts-shielded-pool) |
+| Experimental private amounts | Two more original circuits, `contracts/pool` (29 tests with real proofs), on-chain invalid proof `785e9be9…` (#414); [section below](#experimental-mode-private-amounts-shielded-pool) |
 
-## Second mode: private amounts (shielded pool)
+## Experimental mode: private amounts (shielded pool)
 
 | | `note_withdraw` (heir) | `note_exit` (owner, estate, court) |
 | --- | --- | --- |

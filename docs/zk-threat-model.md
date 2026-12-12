@@ -272,6 +272,9 @@ freeze of a note needs its nullifier. A freeze of a plan needs nothing beyond th
 | P10 | Issuer claws back the pool's balance | Notes would be left without backing. `scripts/pool-asset-check.sh` refuses issuers with `auth_clawback_enabled` before deploy; if one slips through, the pool fails with its own error (#415), not a SAC error | `issuer_clawback_leaves_notes_unbacked_with_an_explicit_error` |
 | P11 | `admin` upgrades the pool | Same as the Vault: it can move every note's money | For mainnet: multisig, timelock |
 | P12 | Rent of the stored leaves | Each note keeps a persistent entry (for the tool to rebuild paths) | For mainnet: events and an indexer instead |
+| P13 | Mixer use | Deposits are not bound to the depositor's own plan. Released plan IDs are public, so the contract can accept notes associated with a plan that was already released. A withdrawal to a fresh account does not establish inheritance provenance. | Pool contract: deposit and release checks |
+| P14 | Demo transactions are linkable | The same owner created a plan and funded the pool in consecutive ledgers (6166755–6166757). The first withdrawal followed the last release by 20 seconds. The observed depositor anonymity set was one. | [Recorded transactions](evidence/pool-testnet-20261209-200241.txt) |
+| P15 | Capacity and indefinite pause | The released tree has depth 8 and can allocate 256 distinct plan slots over its lifetime. A compliance pause has no expiry and requires an explicit unpause. | [Pool contract](../contracts/pool/src/lib.rs), released-slot allocation and pause controls |
 
 ### Testnet round
 
