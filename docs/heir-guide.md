@@ -19,7 +19,7 @@ You never need to give anyone your recovery phrase. Nobody legitimate will ask f
 
 | Step | Who | Where |
 | --- | --- | --- |
-| Wait for the plan to be released | Nobody; guardians confirm and the grace period runs | See the plan number on the public page |
+| Wait for the plan to be released | Nobody; guardians confirm and the grace period runs | Enter the plan number on the heir screen; it says when claims open |
 | Choose your kit (the file, or paste its text) | **You** | The heir screen of the app. The app builds the proof in your browser, in a few seconds, and checks it |
 | Review the amount and account, then finish | **You** | The heir screen. Press "Claim my share, no signing and no fee": the Colofon service sends it and pays the fee (it never sees your secret and can only pay the account in the proof). If that option is not offered, or you prefer it, sign with your wallet; the wallet shows the fee first |
 
