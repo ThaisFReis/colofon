@@ -9,6 +9,16 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 T=tools/pool/target/release/pool-tool
+# Preflight. Without the witness generators and the tool, every "must fail" case would
+# fail for the wrong reason and print `ok`. Refuse to run instead of passing vacuously.
+missing=0
+[ -x "$T" ] || { echo "MISSING $T (cargo build --release --manifest-path tools/pool/Cargo.toml)"; missing=1; }
+for c in note_withdraw note_exit; do
+  for f in generate_witness.js main.wasm; do
+    [ -f ".artifacts/zk/$c/main_js/$f" ] || { echo "MISSING .artifacts/zk/$c/main_js/$f (npm run setup)"; missing=1; }
+  done
+done
+[ "$missing" = 0 ] || { echo "ERROR: prerequisites missing, no case was run"; exit 2; }
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 for c in note_withdraw note_exit; do
   mkdir -p "$W/$c"; cp -r .artifacts/zk/$c/main_js/. "$W/$c/"
@@ -28,11 +38,17 @@ $T kit --notes "$W/notes8.json" --heir 0 --out "$W/kitB8.json" >/dev/null
 echo '["7","8"]' > "$W/released.json"      # plans 7 and 8 released
 echo '["8"]'     > "$W/only8.json"         # plan 7 not released
 echo '["0","8"]' > "$W/frozen7.json"       # plan 7 released, then frozen
-fail=0
+fail=0; ran=0
 run() { # $1 = circuit, $2 = description, $3 = expected (ok|fail), rest = pool-tool args
   local c=$1 desc=$2 want=$3; shift 3
-  if ! $T "$@" --out "$W/in.json" >/dev/null 2>&1; then got=fail
-  elif node "$W/$c/generate_witness.js" "$W/$c/main.wasm" "$W/in.json" "$W/w.wtns" >/dev/null 2>&1; then got=ok; else got=fail; fi
+  # A case only counts if the input was built. If the tool itself failed, the circuit
+  # was never exercised, so that is an error whatever the expectation.
+  if ! $T "$@" --out "$W/in.json" >/dev/null 2>&1; then
+    echo "ERROR $c: $desc: input generation failed, circuit not exercised"; fail=1; ran=$((ran+1)); return
+  fi
+  if node "$W/$c/generate_witness.js" "$W/$c/main.wasm" "$W/in.json" "$W/w.wtns" >/dev/null 2>&1 && [ -s "$W/w.wtns" ]; then got=ok; else got=fail; fi
+  rm -f "$W/w.wtns"
+  ran=$((ran+1))
   if [ "$got" = "$want" ]; then echo "ok    $c: $desc ($got)"; else echo "ERROR $c: $desc: expected $want, got $got"; fail=1; fi
 }
 WD=(withdraw-input --kit "$W/kitA.json" --key "$W/a.json" --tree "$W/tree.json" --recipient $TO)
@@ -54,4 +70,6 @@ run note_exit     "tampered plan_id"                            fail "${EX[@]}" 
 run note_exit     "tampered denom"                              fail "${EX[@]}" --note 0 --tamper denom
 run note_exit     "tampered nullifier"                          fail "${EX[@]}" --note 0 --tamper nullifier
 run note_exit     "tampered note_root"                          fail "${EX[@]}" --note 0 --tamper note_root
+echo "$ran cases run"
+[ "$ran" -ge 17 ] || { echo "ERROR: expected at least 17 cases"; fail=1; }
 exit $fail
