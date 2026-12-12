@@ -8,9 +8,10 @@ the family's private life: who inherits, how much each one gets and how much the
 decades. Colofon is an inheritance protocol on Stellar where the chain enforces the rules and zero-knowledge proofs
 keep that information private:
 
-- **Guardians** confirm the death, but do not learn who the heirs are or, in private-amounts mode, how much is in the
-  plan.
-- **Heirs** receive their own part without learning who the others are or how much they got.
+- **Guardians** confirm death without receiving the heir list. The main product (mode 1) has a public balance.
+  In the experimental pool, keeping the total private requires funding from an account the guardians cannot link
+  to the owner. Public denominations and timing can still identify transfers.
+- **Heirs** prove their own entitlement. In mode 1, each claim publishes its share and payout address.
 - **A leaked secret pays no one.** A kit written into a will that becomes a public probate record cannot be used by
   whoever reads it.
 - **Money never gets stuck,** and a court can still freeze a contested inheritance.
@@ -18,13 +19,23 @@ keep that information private:
 Everything runs on testnet, built, deployed and proven with [Caatinga](https://github.com/Dione-b/caatinga) (`ctg`).
 It is a prototype: no audit, and a development trusted setup.
 
+## See the app without installing it
+
+| Connect a wallet | Create a plan |
+| --- | --- |
+| [![Wallet entry screen](ux/shots/account.png)](ux/shots/account.png) | [![Plan creation form](ux/shots/create-plan.png)](ux/shots/create-plan.png) |
+
+| Heir claim entry | Public lookup |
+| --- | --- |
+| [![Heir claim entry screen](ux/shots/heir-claim.png)](ux/shots/heir-claim.png) | [![Public plan lookup](ux/shots/public-lookup.png)](ux/shots/public-lookup.png) |
+
 ## What stays private
 
 | What | Hidden from | How | Mode |
 | --- | --- | --- | --- |
 | Who the heirs are, how many, each share | Guardians, other heirs, the public, until each heir claims | Only a Merkle root goes on-chain; each heir proves membership with `heir_membership` | 1 |
-| The plan's amount | Guardians and the public | Notes of fixed denominations in a pool shared by all plans; the plan records no amount | 2 |
-| How much each heir received | The other heirs | Each withdrawal proves "some note, of some released plan" with `note_withdraw`, to a payee chosen at that moment | 2 |
+| The link between a plan and its deposits | Observers who cannot link funding accounts, denominations or timing | Notes of fixed denominations in a pool shared by all plans; the plan records no amount | 2 |
+| The link between a withdrawal and a plan | Observers who cannot correlate public transfers | Each withdrawal proves "some note, of some released plan" with `note_withdraw`, to a payee chosen at that moment | 2 |
 | The heir's ability to spend | Anyone holding the kit, including owner and executor | Mode 1: the payee is inside the leaf. Mode 2: a spend key that only the heir generates and holds | 1, 2 |
 
 What is **not** hidden is listed with the same care: see [Limits](#limits) and the
@@ -47,7 +58,7 @@ hold a leaf, and the **Vault** pays that share to the address inside the leaf. T
 - Shares stay hidden until each heir claims; at claim time that heir's share, amount and payee become public.
 - Unclaimed shares go to the estate account after the claim window, never stuck.
 
-### Mode 2: private amounts (shielded pool)
+### Experimental mode 2: private amounts (shielded pool)
 
 1. Each heir runs `pool-tool keygen` on their own device and gives the owner only a public key (`pk`). The spend key
    `sk` never leaves the heir.
@@ -142,6 +153,7 @@ Requirements: Node 22+, Rust 1.91.1+ with `wasm32v1-none`, Stellar CLI 23+ (28 r
 
 ```bash
 npm ci && (cd keeper && npm ci) && (cd tools/prove && npm ci)
+npm run setup                 # compile the three local witness generators
 npm test                      # circuits, contracts, tools, keeper (includes npm run test:pool)
 ```
 
@@ -169,7 +181,7 @@ PLAN_A=<next Registry id> scripts/demo-pool.sh   # mode 2, about 7 minutes (incl
 | `scripts/test-circuit.sh` | 8 | The witness only exists for valid inputs: leaked secret with another recipient, tampered root, share, nullifier and recipient fail |
 | `scripts/test-pool-circuits.sh` | 17 | Leaked kit with a thief's key, another heir's key, unreleased or frozen plan, tampered denomination, nullifier and roots |
 | `contracts/vault` | 22 | With real proofs: 60/40 payout, replay, swapped recipient, inflated share, forged or **non-canonical nullifier**, proof from another plan, failed payment reverting everything; property test (never pays more than the deposit) |
-| `contracts/pool` | 26 | With real proofs: fresh payee, replay, non-canonical nullifier, swapped payee, invalid proof, root history, unreleased plan, exit and estate rules, a note leaves once, freezes, delayed clawback, pause, `admin` is not `compliance`, issuer freeze and clawback, on-chain roots equal the tool's, never more paid than deposited |
+| `contracts/pool` | 29 | With real proofs: fresh payee, replay, non-canonical nullifier, swapped payee, invalid proof, root history, unreleased plan, exit and estate rules, a note leaves once, freezes, delayed clawback, pause, `admin` is not `compliance`, issuer freeze and clawback, on-chain roots equal the tool's, never more paid than deposited |
 | `contracts/trigger`, `registry`, `verifier` | 23, 7, 6 | Lifecycle, guardians, cross-contract authorization, plan validation |
 | `tools/heir-tree`, `tools/pool`, `tools/seal`, `tools/prove` | 4, 3, 8, 3 | Paths and roots, note split, sealing, proof generation |
 | `keeper` | 50 | Scheduling, idempotency, sponsored claims and pool withdrawals (no plan id; keeps no payee, only an HMAC of the IP for an hour) |
@@ -191,6 +203,8 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `npm test` on e
 
 Not done, not claimed:
 
+- Browser flow to create a mode 1 plan with a private heir list. Today creation uses the CLI.
+- Legal and user research before any pilot or mainnet launch ([open questions](docs/compliance.md#only-a-lawyer-can-settle)).
 - App screens for mode 2: "Generate my key" for the heir, pool withdrawal in the browser, creating a private plan.
 - Seal the pool kit with `tools/seal` (today `pool-tool kit` writes plain JSON with 0600 permissions).
 - Mode 1 display hygiene: hide the plan balance from guardians and "received X of Y" from heirs in the app.
