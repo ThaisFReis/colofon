@@ -25,9 +25,9 @@ It is a prototype: no audit, and a development trusted setup.
 | --- | --- |
 | [![Wallet entry screen](ux/shots/account.png)](ux/shots/account.png) | [![Plan creation form](ux/shots/create-plan.png)](ux/shots/create-plan.png) |
 
-| Heir claim entry | Public lookup |
-| --- | --- |
-| [![Heir claim entry screen](ux/shots/heir-claim.png)](ux/shots/heir-claim.png) | [![Public plan lookup](ux/shots/public-lookup.png)](ux/shots/public-lookup.png) |
+| Heir claim entry |
+| --- |
+| [![Heir claim entry screen](ux/shots/heir-claim.png)](ux/shots/heir-claim.png) |
 
 ## What stays private
 

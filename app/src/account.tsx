@@ -193,7 +193,7 @@ export function Account({ locked, unlock, wallet, wallets, profile, setProfile, 
       <section className="tools" aria-labelledby="account-tools-title">
         <h3 id="account-tools-title">{L('Consultar ou comunicar', 'Look up or report')}</h3>
         <div className="tiles">
-          <div className="tile"><h3>{L('Consultar um plano', 'Look up a plan')}</h3><p>{L('Veja o estado e o histórico de qualquer plano pelo número.', 'See the state and history of any plan by its number.')}</p>
+          <div className="tile"><h3>{L('Consultar um plano', 'Look up a plan')}</h3><p>{L('Titular e guardiões veem o estado e o histórico do plano pelo número.', 'Owners and guardians see a plan\'s state and history by its number.')}</p>
             <label htmlFor="dash-lookup">{L('Número do plano', 'Plan number')}</label>
             <div className="inline"><input id="dash-lookup" placeholder={L("Ex.: 12", "e.g. 12")} inputMode="numeric" value={lookup} onChange={(e) => setLookup(e.target.value.replace(/\D/g, ''))}/><button disabled={disabled || !lookup} onClick={() => open('publico', lookup)}>{L('Consultar', 'Look up')}</button></div></div>
           <ReportByNumber/>
