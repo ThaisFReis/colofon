@@ -210,7 +210,8 @@ Not done, not claimed:
 - Mode 1 display hygiene: hide the plan balance from guardians and "received X of Y" from heirs in the app.
 - Freeze and clawback in the v1 Vault (would change a deployed interface).
 - Before mainnet: MPC ceremony, audit of the circuits and the pool, multisig and timelock on `upgrade`, several notes
-  per proof, events plus an indexer instead of stored leaves.
+  per proof, events plus an indexer instead of stored leaves. The full list is in
+  [`docs/production-path.md`](docs/production-path.md).
 
 ## Documents
 
@@ -220,6 +221,7 @@ Not done, not claimed:
 - [`docs/costs.md`](docs/costs.md): `ctg estimate` and fees actually charged.
 - [`docs/compliance.md`](docs/compliance.md): legal assumptions (Brazil and US) and court orders.
 - [`docs/friction-log.md`](docs/friction-log.md): what got stuck in Caatinga.
+- [`docs/production-path.md`](docs/production-path.md): what separates the prototype from a mainnet pilot.
 - [`docs/architecture.md`](docs/architecture.md), [`docs/keys.md`](docs/keys.md), [`docs/heir-guide.md`](docs/heir-guide.md): architecture, key management, a guide for heirs.
 
 ## License
