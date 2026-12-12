@@ -1,6 +1,6 @@
 # Colofon — private crypto inheritance on Stellar
 
-**Caatinga Bounties (Dec 2026) · Zero-Knowledge & Privacy.** Video: `<VIDEO_URL>` · Rules mapped to evidence:
+**Caatinga Bounties (Dec 2026) · Zero-Knowledge & Privacy.** Video: [youtu.be/4yt0iOQTC_o](https://youtu.be/4yt0iOQTC_o) · Rules mapped to evidence:
 [`docs/bounties/zk-privacy.md`](docs/bounties/zk-privacy.md)
 
 When someone who self-custodies crypto dies, the key dies with them. On-chain wills solve access, but they publish
