@@ -50,10 +50,11 @@ CSP build active (WalletConnect/Nido hosts go in `VITE_CSP_EXTRA_CONNECT`); if i
 
 1. Export each video ≤ 3:00, 1080p, with pt-BR narration and English subtitles burned in or as a sidecar.
 2. Upload as **unlisted** (YouTube or Vimeo). Open each link in an anonymous window and confirm it plays.
-3. Put the four URLs in `docs/bounties/*.md` and the README, replacing every `<VIDEO_URL>`:
+3. Put the ZK video URL in `docs/bounties/zk-privacy.md` and the README, replacing every `<VIDEO_URL>` there
+   (the archived pages in `docs/archive/other-tracks/` keep theirs):
 
 ```bash
-grep -rn "VIDEO_URL" docs README.md     # must print nothing when done
+grep -rn "VIDEO_URL" docs README.md --exclude-dir=archive     # must print nothing when done
 ```
 
 4. Commit, merge, tag the release, and submit each track with a description saying which part is judged

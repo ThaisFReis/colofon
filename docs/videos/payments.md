@@ -53,7 +53,7 @@ Common opening (`README.md` in this folder), with one addition:
 
 ### 1:10–1:30 · Failures and partial states
 **Screen:** the parts of the demo with `#13`, `#109` and the partial state; then the "Failed payments and
-partial states" table in `docs/bounties/payments-rwa.md`.
+partial states" table in `docs/archive/other-tracks/payments-rwa.md`.
 > O herdeiro dois não tem trustline: a transferência falha, a transação inteira volta, nada fica gravado.\
 > *EN: Heir two has no trustline: the transfer fails, the whole transaction reverts, nothing is written.*
 >

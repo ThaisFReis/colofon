@@ -1,5 +1,9 @@
 # Backend, Automation & Agents — the inheritance keeper
 
+> **Archived. Not part of the Zero-Knowledge & Privacy submission.** Colofon is submitted to that track only
+> ([`zk-privacy.md`](../../bounties/zk-privacy.md)). This page is kept as written for reference; its `<VIDEO_URL>`
+> placeholders are intentionally left unresolved because no video exists for this track.
+
 **Bounty:** Caatinga Bounties · Backend, Automation & Agents (150 USDC)
 **Repository:** [github.com/ThaisFReis/colofon](https://github.com/ThaisFReis/colofon) · **Video:** `<VIDEO_URL>`
 
@@ -21,20 +25,20 @@ The keeper is the reliable "anyone": it holds no power over funds, and more than
 - **API:** `GET /health`, `/contracts`, `/actions`, `/plans`, `/plans/:id`, `/plans/:id/events`.
 
 Node 24 runs the TypeScript directly (no build); SQLite is Node's built-in `node:sqlite`; the only
-dependency is `@stellar/stellar-sdk`. Details: [`keeper/README.md`](../../keeper/README.md).
+dependency is `@stellar/stellar-sdk`. Details: [`keeper/README.md`](../../../keeper/README.md).
 
 ## Rules → evidence
 
 | Rule | Evidence |
 | --- | --- |
-| Deploy at least one contract with Caatinga | Four (`ctg deploy` of the graph + `ctg wire`); IDs in [`caatinga.artifacts.json`](../../caatinga.artifacts.json) |
+| Deploy at least one contract with Caatinga | Four (`ctg deploy` of the graph + `ctg wire`); IDs in [`caatinga.artifacts.json`](../../../caatinga.artifacts.json) |
 | Resolve contract IDs from Caatinga artifacts, not hardcoded | `keeper/src/artifacts.ts` reads `caatinga.artifacts.json` at start, every cycle and on file change (watching the directory to catch atomic writes); no ID in code or `.env`; a broken file keeps the previous version. Tests: `artifacts: detects upgrade (wasmHash) and ID change without restarting` |
 | **Continued operation after a contract upgrade** | Live demo: with the keeper running, `ctg upgrade trigger` replaced the WASM (same contract ID; new `version()` returns 3). The keeper logged `wasm_upgraded` without restarting and then executed the plan on the upgraded contract: `execute` [`64b5434f…`](https://stellar.expert/explorer/testnet/tx/64b5434f378bac271fc64ab5860f9e4dd4ecdb43afd3dc9cd362e9639dfc1bc5). `ctg deploy --upgrade` (new ID) is also handled (`contract_id_changed`) |
 | Error handling, retries, idempotency | See below |
-| Secure key management, no secrets committed | [`docs/keys.md`](../keys.md): keeper key only in `KEEPER_SECRET` (env/CI secret) or a Stellar CLI identity outside the repo; the keeper account can only pay fees; rotation needs no contract change; `.gitignore` covers secrets, demo data and the keeper DB |
+| Secure key management, no secrets committed | [`docs/keys.md`](../../keys.md): keeper key only in `KEEPER_SECRET` (env/CI secret) or a Stellar CLI identity outside the repo; the keeper account can only pay fees; rotation needs no contract change; `.gitignore` covers secrets, demo data and the keeper DB |
 | Runnable backend service | `cd keeper && npm install && KEEPER_IDENTITY=<identity> npm start` |
-| Evidence of failure handling | [`keeper-demo-v2.jsonl`](../evidence/keeper-demo-v2.jsonl), [`demo-keeper-v2.txt`](../evidence/demo-keeper-v2.txt), [`demo-sweep.txt`](../evidence/demo-sweep.txt) |
-| Video + friction log | `<VIDEO_URL>`, [`docs/friction-log.md`](../friction-log.md) |
+| Evidence of failure handling | [`keeper-demo-v2.jsonl`](../../evidence/keeper-demo-v2.jsonl), [`demo-keeper-v2.txt`](../../evidence/demo-keeper-v2.txt), [`demo-sweep.txt`](../../evidence/demo-sweep.txt) |
+| Video + friction log | `<VIDEO_URL>`, [`docs/friction-log.md`](../../friction-log.md) |
 
 ## Reliability
 

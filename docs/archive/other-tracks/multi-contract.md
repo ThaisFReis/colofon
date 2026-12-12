@@ -1,5 +1,9 @@
 # Multi-Contract & Composable DeFi — a four-contract inheritance protocol
 
+> **Archived. Not part of the Zero-Knowledge & Privacy submission.** Colofon is submitted to that track only
+> ([`zk-privacy.md`](../../bounties/zk-privacy.md)). This page is kept as written for reference; its `<VIDEO_URL>`
+> placeholders are intentionally left unresolved because no video exists for this track.
+
 **Bounty:** Caatinga Bounties · Multi-Contract & Composable DeFi (300 USDC)
 **Repository:** [github.com/ThaisFReis/colofon](https://github.com/ThaisFReis/colofon) · **Video:** `<VIDEO_URL>`
 
@@ -24,22 +28,22 @@ Plus `contracts/types` (`heranca-types`): shared structs and `#[contractclient]`
 change breaks compilation of every contract instead of failing at runtime.
 
 Diagrams (contracts, lifecycle state machine, sequence, deploy graph):
-[`docs/architecture.md`](../architecture.md).
+[`docs/architecture.md`](../../architecture.md).
 
 ## Rules → evidence
 
 | Rule | Evidence |
 | --- | --- |
 | ≥ 3 contracts with real cross-contract calls | 4 contracts; `create_plan → trigger.register`, `execute → vault.release`, `update_plan → trigger.state`, `claim_zk → registry.get_plan + verifier`, `claim_estate`/`sweep → trigger.estate_of`; on testnet: `execute` [`1d38f5b9…`](https://stellar.expert/explorer/testnet/tx/1d38f5b90b9bcdb30441ca4ae41f6aef3137ac795b010a71e89c1533351d25bc) invokes `vault.release` from the Trigger; `claim_estate` [`4c6c0e5f…`](https://stellar.expert/explorer/testnet/tx/4c6c0e5f3dbc9422cae0ee8bf0679ccd671f54d1e46af5546277e2839ce1e8c6) and `sweep` [`29e6edec…`](https://stellar.expert/explorer/testnet/tx/29e6edec374630e13bf4b6bd30bf7cac4c6b984b136aa6d8d037cc24d2fb6d66) ask the Trigger for the estate account |
-| Deployment order and wiring in Caatinga config | [`caatinga.config.ts`](../../caatinga.config.ts): `dependsOn` (registry, verifier → vault → trigger); acyclic edges through constructors (`deployArgs` with `${contracts.<name>.contractId}`); the two cycle-closing edges through `postDeploy` |
+| Deployment order and wiring in Caatinga config | [`caatinga.config.ts`](../../../caatinga.config.ts): `dependsOn` (registry, verifier → vault → trigger); acyclic edges through constructors (`deployArgs` with `${contracts.<name>.contractId}`); the two cycle-closing edges through `postDeploy` |
 | Multi-contract deployment and `ctg wire` | `ctg deploy --upgrade` deployed the whole graph in order, resolved IDs into constructors, ran the wire hooks (`registry.set_trigger` [`73e4fc3c…`](https://stellar.expert/explorer/testnet/tx/73e4fc3cb4ffa55e0548ba7777cd8561976845ebaff340640c43c6eff77969dd), `vault.set_trigger` [`775ad252…`](https://stellar.expert/explorer/testnet/tx/775ad252016f9c2a132dd5f3b3b9d9d1ed39de033a6b9b0d118df794a3b13dc6)) and three `postDeployRead` checks in one command; `ctg wire` is idempotent (`set_trigger` accepts the same address, refuses a different one) |
 | Tests covering cross-contract authorization | `contracts/trigger/src/test.rs`: `only_the_registry_can_register_a_plan`, `only_the_trigger_can_release_the_vault`, `confirm_death_requires_the_guardian_signature`, `execute_release_works_without_any_signature` — negative tests assert a **host auth failure** (`Err(Err(_))`), not a contract error, so they can't pass by accident; plus `update_plan_only_while_active` (Registry asks the Trigger) and full lifecycle |
-| Composability risks (dependency upgrades, reentrancy) | [`docs/composability-risks.md`](../composability-risks.md): incompatible data after upgrading one dependency, malicious upgrade, new ID breaking links, VK changes, reentrancy (max call stack of each entry point), cross-contract auth, wiring window, **error codes colliding across contracts**, the asset as a dependency (issuer freeze), TTL of dependencies |
-| Architecture diagram | [`docs/architecture.md`](../architecture.md) (Mermaid) |
-| `caatinga.config.ts` and generated artifacts | [`caatinga.config.ts`](../../caatinga.config.ts), [`caatinga.artifacts.json`](../../caatinga.artifacts.json) (current IDs + history of previous deployments), [`bindings/`](../../bindings) (`ctg generate`) |
-| Reproducible clean deployment | [`README.md`](../../README.md#deploy-limpo-testnet) |
+| Composability risks (dependency upgrades, reentrancy) | [`docs/composability-risks.md`](../../composability-risks.md): incompatible data after upgrading one dependency, malicious upgrade, new ID breaking links, VK changes, reentrancy (max call stack of each entry point), cross-contract auth, wiring window, **error codes colliding across contracts**, the asset as a dependency (issuer freeze), TTL of dependencies |
+| Architecture diagram | [`docs/architecture.md`](../../architecture.md) (Mermaid) |
+| `caatinga.config.ts` and generated artifacts | [`caatinga.config.ts`](../../../caatinga.config.ts), [`caatinga.artifacts.json`](../../../caatinga.artifacts.json) (current IDs + history of previous deployments), [`bindings/`](../../../bindings) (`ctg generate`) |
+| Reproducible clean deployment | [`README.md`](../../../README.md#deploy-limpo-testnet) |
 | Consistent `ctg status` on testnet | `ctg status --network testnet --strict` exits 0 (4 contracts deployed, bindings fresh); `ctg smoke` passes 3 wiring reads |
-| Video + friction log | `<VIDEO_URL>`, [`docs/friction-log.md`](../friction-log.md) |
+| Video + friction log | `<VIDEO_URL>`, [`docs/friction-log.md`](../../friction-log.md) |
 
 ## Things we learned composing contracts on Soroban
 
@@ -49,7 +53,7 @@ Diagrams (contracts, lifecycle state machine, sequence, deploy graph):
 - **Who pays rent matters.** Renewing a contract's code + instance for 180 days costs ~33–51 XLM on
   testnet (proportional to WASM size). In our first version any call could trigger it — an heir
   claiming a share could pay 51 XLM. Now user calls only renew their own plan entries; code and
-  instance rent is paid only in `bump`, called by the keeper ([`docs/costs.md`](../costs.md)).
+  instance rent is paid only in `bump`, called by the keeper ([`docs/costs.md`](../../costs.md)).
 - **Cycles go through `ctg wire`, the rest through constructors.** This keeps the set-once links
   verifiable (`postDeployRead`) and the window before wiring safe (`NotLinked`, nothing happens).
 - **`execute` needs no signature.** The Trigger authorizes the Vault by being the direct invoker, so
