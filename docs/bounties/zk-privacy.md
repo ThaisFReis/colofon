@@ -1,7 +1,7 @@
 # Zero-Knowledge & Privacy — private heir claims for a crypto inheritance protocol
 
 **Bounty:** Caatinga Bounties · Zero-Knowledge & Privacy (350 USDC)
-**Repository:** [github.com/ThaisFReis/colofon](https://github.com/ThaisFReis/colofon) · **Video:** `<VIDEO_URL>`
+**Repository:** [github.com/ThaisFReis/colofon](https://github.com/ThaisFReis/colofon) · **Video:** [youtu.be/4yt0iOQTC_o](https://youtu.be/4yt0iOQTC_o)
 
 ## Verify in 60 s
 
